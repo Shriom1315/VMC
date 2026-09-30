@@ -16,10 +16,6 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Public routes */}
-          <Route path="/login"        element={<LoginPage />} />
-          <Route path="/unauthorized" element={<UnauthorizedPage />} />
-
           {/* Admin — requires authentication */}
           <Route
             path="/admin/*"
@@ -30,7 +26,9 @@ export default function App() {
             }
           />
 
-          {/* Public site */}
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+          {/* Public site (handles /, /about, /contact, /login, /privacy, /terms, etc.) */}
           <Route path="/*" element={<MainLayout />} />
         </Routes>
       </Router>

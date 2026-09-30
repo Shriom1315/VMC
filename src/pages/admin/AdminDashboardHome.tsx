@@ -151,21 +151,21 @@ function AdminDashboard({ name }: { name: string }) {
         </div>
       )}
 
-      {/* Quick actions */}
+      {/* Quick actions
       <div>
         <SectionTitle title="Quick Actions" subtitle="Jump directly to key modules" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
-          <QuickLink to="/admin/basic-registration/party"         icon={Users}         label="Party Registration"    desc="Add or manage client records"                color="bg-blue-100 text-blue-700" />
-          <QuickLink to="/admin/basic-registration/gauge-info"    icon={Gauge}         label="Gauge Info"            desc="Register and manage gauge master data"       color="bg-purple-100 text-purple-700" />
-          <QuickLink to="/admin/transactions/quotation"           icon={FileText}      label="Quotation"             desc="Create and export client quotations"         color="bg-orange-100 text-orange-700" />
-          <QuickLink to="/admin/transactions/purchase-order"      icon={ShoppingBag}   label="Purchase Order"        desc="Log and manage purchase orders"              color="bg-green-100 text-green-700" />
-          <QuickLink to="/admin/transactions/sales-invoice"       icon={Receipt}       label="Sales Invoice"         desc="Generate and manage GST invoices"            color="bg-amber-100 text-amber-700" />
-          <QuickLink to="/admin/reports/sales-gst"                icon={BarChart2}     label="GST Report"            desc="Monthly CGST/SGST/IGST summary"              color="bg-red-100 text-red-700" />
-          <QuickLink to="/admin/reports/outstanding"              icon={AlertCircle}   label="Outstanding"           desc="Unpaid invoices and ageing analysis"         color="bg-rose-100 text-rose-700" />
-          <QuickLink to="/admin/reports/ledger"                   icon={TrendingUp}    label="Ledger"                desc="Client-wise account statement"               color="bg-indigo-100 text-indigo-700" />
-          <QuickLink to="/admin/users"                            icon={Settings}      label="User Management"       desc="Manage staff accounts and roles"             color="bg-gray-100 text-gray-700" />
+          <QuickLink to="/admin/basic-registration/party" icon={Users} label="Party Registration" desc="Add or manage client records" color="bg-blue-100 text-blue-700" />
+          <QuickLink to="/admin/basic-registration/gauge-info" icon={Gauge} label="Gauge Info" desc="Register and manage gauge master data" color="bg-purple-100 text-purple-700" />
+          <QuickLink to="/admin/transactions/quotation" icon={FileText} label="Quotation" desc="Create and export client quotations" color="bg-orange-100 text-orange-700" />
+          <QuickLink to="/admin/transactions/purchase-order" icon={ShoppingBag} label="Purchase Order" desc="Log and manage purchase orders" color="bg-green-100 text-green-700" />
+          <QuickLink to="/admin/transactions/sales-invoice" icon={Receipt} label="Sales Invoice" desc="Generate and manage GST invoices" color="bg-amber-100 text-amber-700" />
+          <QuickLink to="/admin/reports/sales-gst" icon={BarChart2} label="GST Report" desc="Monthly CGST/SGST/IGST summary" color="bg-red-100 text-red-700" />
+          <QuickLink to="/admin/reports/outstanding" icon={AlertCircle} label="Outstanding" desc="Unpaid invoices and ageing analysis" color="bg-rose-100 text-rose-700" />
+          <QuickLink to="/admin/reports/ledger" icon={TrendingUp} label="Ledger" desc="Client-wise account statement" color="bg-indigo-100 text-indigo-700" />
+          <QuickLink to="/admin/users" icon={Settings} label="User Management" desc="Manage staff accounts and roles" color="bg-gray-100 text-gray-700" />
         </div>
-      </div>
+      </div> */}
     </motion.div>
   );
 }
@@ -241,7 +241,7 @@ function ManagerDashboard({ name }: { name: string }) {
         </div>
       </div>
 
-      {/* Quick access */}
+      {/* Quick access
       <div>
         <SectionTitle title="Quick Access" subtitle="Your most-used modules" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
@@ -255,7 +255,7 @@ function ManagerDashboard({ name }: { name: string }) {
           <QuickLink to="/admin/reports/outstanding"              icon={AlertCircle}   label="Outstanding"           desc="Unpaid invoices and ageing"                  color="bg-red-100 text-red-700" />
           <QuickLink to="/admin/basic-registration/party"         icon={Users}         label="Party Registration"    desc="Manage client and party records"             color="bg-gray-100 text-gray-700" />
         </div>
-      </div>
+      </div> */}
     </motion.div>
   );
 }
@@ -347,11 +347,11 @@ function StaffDashboard({ name }: { name: string }) {
       <div>
         <SectionTitle title="Other Tasks" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
-          <QuickLink to="/admin/transactions/dispatch"            icon={Truck}         label="Dispatch"              desc="Log outgoing instrument dispatches"          color="bg-teal-100 text-teal-700" />
-          <QuickLink to="/admin/reports/cert-history"             icon={BarChart2}     label="Certificate History"   desc="Search and reprint calibration certificates" color="bg-indigo-100 text-indigo-700" />
-          <QuickLink to="/admin/basic-registration/party"         icon={Users}         label="View Parties"          desc="Look up client and party records"            color="bg-gray-100 text-gray-700" />
-          <QuickLink to="/admin/basic-registration/gauge-info"    icon={Gauge}         label="Gauge Info"            desc="Look up gauge master records"                color="bg-purple-100 text-purple-700" />
-          <QuickLink to="/admin/transactions/purchase-order"      icon={ShoppingBag}   label="View POs"              desc="Check authorized purchase orders"            color="bg-green-100 text-green-700" />
+          <QuickLink to="/admin/transactions/dispatch" icon={Truck} label="Dispatch" desc="Log outgoing instrument dispatches" color="bg-teal-100 text-teal-700" />
+          <QuickLink to="/admin/reports/cert-history" icon={BarChart2} label="Certificate History" desc="Search and reprint calibration certificates" color="bg-indigo-100 text-indigo-700" />
+          <QuickLink to="/admin/basic-registration/party" icon={Users} label="View Parties" desc="Look up client and party records" color="bg-gray-100 text-gray-700" />
+          <QuickLink to="/admin/basic-registration/gauge-info" icon={Gauge} label="Gauge Info" desc="Look up gauge master records" color="bg-purple-100 text-purple-700" />
+          <QuickLink to="/admin/transactions/purchase-order" icon={ShoppingBag} label="View POs" desc="Check authorized purchase orders" color="bg-green-100 text-green-700" />
         </div>
       </div>
 
@@ -385,7 +385,7 @@ export default function AdminDashboardHome() {
   const { user } = useAuth();
   const name = user?.name ?? "User";
 
-  if (user?.role === "staff")   return <StaffDashboard   name={name} />;
+  if (user?.role === "staff") return <StaffDashboard name={name} />;
   if (user?.role === "manager") return <ManagerDashboard name={name} />;
   return <AdminDashboard name={name} />;
 }

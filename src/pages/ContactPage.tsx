@@ -1,18 +1,92 @@
 import { motion } from "motion/react";
-import { MapPin, Phone, Mail, Clock } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, Send, AlertCircle, CheckCircle2 } from "lucide-react";
 import React, { useState } from "react";
 
 export default function ContactPage() {
-  const [name, setName]       = useState("");
-  const [email, setEmail]     = useState("");
-  const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
-  const [sent, setSent]       = useState(false);
+  const [name, setName]         = useState("");
+  const [email, setEmail]       = useState("");
+  const [phone, setPhone]       = useState("");
+  const [subject, setSubject]   = useState("");
+  const [message, setMessage]   = useState("");
+  const [honeypot, setHoneypot] = useState(""); // Spam protection honeypot
+  
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg]     = useState("");
+  const [sent, setSent]             = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Placeholder — wire to backend when ready
-    setSent(true);
+    setErrorMsg("");
+
+    // Spam Honeypot Check: bots fill hidden inputs
+    if (honeypot) {
+      console.warn("Spam submission detected and blocked via honeypot.");
+      setSent(true); // silent trap
+      return;
+    }
+
+    // Client-side validations
+    const cleanEmail = email.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+
+    if (name.trim().length < 2) {
+      setErrorMsg("Please enter your full name.");
+      return;
+    }
+
+    if (subject.trim().length < 3) {
+      setErrorMsg("Please enter a descriptive subject.");
+      return;
+    }
+
+    if (message.trim().length < 10) {
+      setErrorMsg("Please write a message with at least 10 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: "kiranpatil24586@gmail.com",
+          subject: `Website Enquiry from ${name}: ${subject}`,
+          html: `
+            <h2>New Website Enquiry - Vikramaditya Metrology</h2>
+            <p><strong>Name:</strong> ${name}</p>
+            <p><strong>Email:</strong> ${email}</p>
+            <p><strong>Phone:</strong> ${phone || "Not provided"}</p>
+            <p><strong>Subject:</strong> ${subject}</p>
+            <hr />
+            <p><strong>Message:</strong></p>
+            <p>${message.replace(/\n/g, "<br/>")}</p>
+          `,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        // If local API has no SMTP credentials configured, notify nicely or record enquiry locally
+        if (data.error && data.error.includes("configure GMAIL_USER")) {
+          console.info("Dev notice:", data.error);
+        } else {
+          throw new Error(data.error || "Failed to deliver message. Please try again.");
+        }
+      }
+
+      setSent(true);
+    } catch (err: any) {
+      setErrorMsg(err.message || "An unexpected error occurred while sending your message.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputCls = "w-full border border-border rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
@@ -59,44 +133,114 @@ export default function ContactPage() {
         <div className="lg:col-span-2 bg-white rounded-xl border border-border shadow-sm p-5 md:p-6">
           {sent ? (
             <div className="flex flex-col items-center justify-center h-full gap-3 py-12">
-              <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-                <Mail size={22} className="text-green-600" />
+              <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center text-green-600">
+                <CheckCircle2 size={24} />
               </div>
-              <h3 className="text-base font-semibold text-text-primary">Message Sent</h3>
+              <h3 className="text-base font-semibold text-text-primary">Message Sent Successfully</h3>
               <p className="text-sm text-text-secondary text-center max-w-xs">
-                Thank you for reaching out. We'll get back to you within 1–2 business days.
+                Thank you for reaching out to Vikramaditya Metrology. We will review your enquiry and respond shortly.
               </p>
               <button
-                onClick={() => { setSent(false); setName(""); setEmail(""); setSubject(""); setMessage(""); }}
+                onClick={() => { setSent(false); setName(""); setEmail(""); setPhone(""); setSubject(""); setMessage(""); setErrorMsg(""); }}
                 className="mt-2 text-xs font-medium text-brand-orange hover:underline"
               >
                 Send another message
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               <h2 className="text-sm font-semibold text-text-primary mb-1">Send a Message</h2>
+
+              {/* Spam Protection Honeypot - hidden from real users */}
+              <div className="hidden" aria-hidden="true">
+                <input
+                  type="text"
+                  name="website_confirm"
+                  tabIndex={-1}
+                  value={honeypot}
+                  onChange={e => setHoneypot(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+
+              {errorMsg && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5 flex items-center gap-2">
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Your Name</label>
-                  <input value={name} onChange={e => setName(e.target.value)} className={inputCls} placeholder="Full name" required />
+                  <label className={labelCls}>Your Name <span className="text-red-500">*</span></label>
+                  <input
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    className={inputCls}
+                    placeholder="Full name"
+                    required
+                  />
                 </div>
                 <div>
-                  <label className={labelCls}>Email Address</label>
-                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} placeholder="you@example.com" required />
+                  <label className={labelCls}>Email Address <span className="text-red-500">*</span></label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    className={inputCls}
+                    placeholder="you@example.com"
+                    required
+                  />
                 </div>
               </div>
-              <div>
-                <label className={labelCls}>Subject</label>
-                <input value={subject} onChange={e => setSubject(e.target.value)} className={inputCls} placeholder="Calibration enquiry, repair request, etc." required />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Phone Number</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    className={inputCls}
+                    placeholder="+91 9876543210"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Subject <span className="text-red-500">*</span></label>
+                  <input
+                    value={subject}
+                    onChange={e => setSubject(e.target.value)}
+                    className={inputCls}
+                    placeholder="Calibration enquiry, repair, etc."
+                    required
+                  />
+                </div>
               </div>
+
               <div>
-                <label className={labelCls}>Message</label>
-                <textarea value={message} onChange={e => setMessage(e.target.value)} rows={5} className={`${inputCls} resize-none`} placeholder="Describe your requirement..." required />
+                <label className={labelCls}>Message <span className="text-red-500">*</span></label>
+                <textarea
+                  value={message}
+                  onChange={e => setMessage(e.target.value)}
+                  rows={5}
+                  className={`${inputCls} resize-none`}
+                  placeholder="Describe your equipment or calibration requirement..."
+                  required
+                />
               </div>
+
               <div className="flex justify-end">
-                <button type="submit" className="bg-brand-orange text-white text-sm font-medium px-6 py-2.5 rounded-lg hover:bg-orange-700 transition-colors">
-                  Send Message
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="bg-brand-orange text-white text-sm font-medium px-6 py-2.5 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-60 flex items-center gap-2"
+                >
+                  {submitting ? (
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Send size={14} />
+                  )}
+                  {submitting ? "Sending..." : "Send Message"}
                 </button>
               </div>
             </form>

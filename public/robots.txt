@@ -1,0 +1,15 @@
+# User-agent configuration for Vikramaditya Metrology Center
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /contact
+Allow: /privacy
+Allow: /terms
+Allow: /login
+
+# Disallow administrative and private routes
+Disallow: /admin/
+Disallow: /unauthorized
+Disallow: /api/
+
+Sitemap: https://vikramadityametrology.com/sitemap.xml

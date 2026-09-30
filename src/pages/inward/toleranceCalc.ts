@@ -562,10 +562,10 @@ export function calcPlugGauge(D: number, UT: number, LT: number): CalcResult {
   const largeSize = D > 180;
 
   // Go gauge
-  const goMax  = r4(K + Z + halfH);
-  const goMin  = r4(K + Z - halfH);
-  // Wear limit: K - Y  (≤180 mm);  K + Y + @  (>180 mm per sheet note)
-  const wear   = largeSize ? r4(K + Y + at) : r4(K - Y);
+  const goMax = r4(K + Z + halfH);
+  const goMin = r4(K + Z - halfH);
+  // Wear limit: K + Y (≤180 mm); K + Y + @ (>180 mm per sheet formula)
+  const wear = largeSize ? r4(K + Y + at) : r4(K + Y);
 
   // No-Go gauge
   // ≤180: G ± H/2
@@ -614,12 +614,14 @@ export function calcSnapGauge(D: number, UT: number, LT: number): CalcResult {
   const goBase   = largeSize ? r4(G + Y1 - at) : r4(G - Z1);
   const goMax    = r4(goBase + halfH1);
   const goMin    = r4(goBase - halfH1);
-  // Wear limit: G + Y1  (shaft gauge wears toward larger)
-  const wear     = r4(G + Y1);
+  // Wear limit: G + Y1 (≤180); G + Y1 - @ (>180)
+  const wear     = largeSize ? r4(G + Y1 - at) : r4(G + Y1);
 
-  // No-Go gauge: K ± H1/2  (same for all sizes)
-  const noGoMax  = r4(K + halfH1);
-  const noGoMin  = r4(K - halfH1);
+  // No-Go gauge (≤180): K ± H1/2
+  // No-Go gauge (>180): (K + @) ± H1/2
+  const noGoBase = largeSize ? r4(K + at) : K;
+  const noGoMax  = r4(noGoBase + halfH1);
+  const noGoMin  = r4(noGoBase - halfH1);
 
   return {
     kind: "snap",
