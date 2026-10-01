@@ -353,6 +353,13 @@ export default function BulkDataImportPage() {
         const { data: existing } = await supabase.from("scopes").select("gauge_type, range_from, range_to");
         const set = new Set((existing || []).map(s => `${(s.gauge_type || "").trim().toLowerCase()}|${(s.range_from || "").trim()}|${(s.range_to || "").trim()}`));
 
+        // Look up gauges to auto-link foreign key gauge_id
+        const { data: allGauges } = await supabase.from("gauges").select("id, gauge_name");
+        const gaugeMap = new Map<string, string>();
+        (allGauges || []).forEach(g => {
+          if (g.gauge_name) gaugeMap.set(g.gauge_name.trim().toLowerCase(), g.id);
+        });
+
         const payload: any[] = [];
         for (const r of rawRows) {
           const eqType = String(r["Eq Type"] || r["gauge_type"] || "").trim();
@@ -386,8 +393,10 @@ export default function BulkDataImportPage() {
           const uncertainty = String(r["Uncertanty"] || r["uncertainty_measurement"] || "").trim();
           const location = String(r["Cal Location"] || r["calib_location"] || "Site Facility").trim();
           const remark = String(r["Remark"] === "-" ? "" : (r["Remark"] || r["remark"] || "")).trim();
+          const matchedGaugeId = gaugeMap.get(eqType.toLowerCase()) || null;
 
           payload.push({
+            gauge_id: matchedGaugeId,
             gauge_type: eqType,
             range_from: rangeFrom,
             range_to: rangeTo,
