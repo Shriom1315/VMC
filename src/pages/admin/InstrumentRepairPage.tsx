@@ -6,7 +6,7 @@ import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import ComboSelect from "../../components/ComboSelect";
 
 interface RepairRecord {
-  id: number;
+  id: string;
   equipmentName: string;
   codeNo: string;
   faultDescription: string;
@@ -38,7 +38,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 export default function InstrumentRepairPage() {
   const [records,     setRecords]     = useState<RepairRecord[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));

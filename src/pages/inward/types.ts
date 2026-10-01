@@ -1,5 +1,6 @@
 export interface InwardBill {
-  id: number;
+  id: string;
+  partyId?: string;
   clientName: string;
   billingTo: string;
   deliveryTo: string;
@@ -22,11 +23,13 @@ export interface InwardBill {
   customerAuthPerson: string;
   contact: string;
   billingFirm: string;
+  billingFirmId?: string | null;
 }
 
 export interface InwardItem {
-  id: number;
-  inwardBillId: number;
+  id: string;
+  inwardBillId: string;
+  gaugeId?: string | null;
   gaugeName: string;
   class: string;
   gaugeType: string;

@@ -13,12 +13,21 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
   const val   = "text-[9.5pt] text-black";
 
   // Actual sizes from results
-  const goA    = job.results.find(r => r.parameter === "Go"    && r.row === "A");
-  const goB    = job.results.find(r => r.parameter === "Go"    && r.row === "B");
-  const noGoA  = job.results.find(r => r.parameter === "No Go" && r.row === "A");
-  const noGoB  = job.results.find(r => r.parameter === "No Go" && r.row === "B");
-  const goActual    = goA && goB    ? `${goA.avg.toFixed(3)} / ${goB.avg.toFixed(3)}`    : "";
-  const noGoActual  = noGoA && noGoB ? `${noGoA.avg.toFixed(3)} / ${noGoB.avg.toFixed(3)}` : "";
+  const params = job.parameters && job.parameters.length > 0
+    ? job.parameters
+    : [
+        { parameter: "Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null },
+        { parameter: "No Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null }
+      ];
+
+  const getActualSizeStr = (paramName: string) => {
+    const rA = job.results.find(r => r.parameter === paramName && r.row === "A");
+    const rB = job.results.find(r => r.parameter === paramName && r.row === "B");
+    if (rA && rB) return `${rA.avg.toFixed(3)} / ${rB.avg.toFixed(3)}`;
+    if (rA) return `${rA.avg.toFixed(3)}`;
+    if (rB) return `${rB.avg.toFixed(3)}`;
+    return "-";
+  };
 
   return (
     <div className="font-sans text-[9.5pt] text-black bg-white relative"
@@ -178,7 +187,7 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
             </tr>
           </thead>
           <tbody>
-            {job.parameters.map((p, i) => (
+            {params.map((p, i) => (
               <tr key={i}>
                 <td className={`${cell} font-bold`}>{p.parameter}</td>
                 <td className={`${cell} text-center`}>{p.basicSize}</td>
@@ -186,7 +195,7 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
                 <td className={`${cell} text-center`}>{p.specLimitMin.toFixed(4)}</td>
                 <td className={`${cell} text-center`}>{p.wearLimit !== null ? p.wearLimit.toFixed(4) : "-"}</td>
                 <td className={`${cell} text-center`}>
-                  {p.parameter === "Go" ? goActual : noGoActual}
+                  {getActualSizeStr(p.parameter)}
                 </td>
               </tr>
             ))}

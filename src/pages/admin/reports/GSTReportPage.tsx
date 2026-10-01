@@ -16,12 +16,12 @@ export default function GSTReportPage() {
   useEffect(() => {
     const fetch = async () => {
       setLoading(true); setError(null);
-      const { data, error: err } = await supabase.from("invoices").select("*").order("invoice_date", { ascending: false });
+      const { data, error: err } = await supabase.from("invoices").select("*, parties(name)").order("invoice_date", { ascending: false });
       if (err) { setError(err.message); }
       else {
         setRows((data ?? []).map((r: any) => {
           const taxable = Number(r.amount ?? 0);
-          return { invoiceNo: r.invoice_no ?? "", party: r.party ?? "", date: r.invoice_date ?? "", taxable, cgst: taxable * 0.09, sgst: taxable * 0.09, igst: 0, total: taxable * 1.18 };
+          return { invoiceNo: r.invoice_no ?? "", party: r.parties?.name ?? r.party ?? "", date: r.invoice_date ?? "", taxable, cgst: taxable * 0.09, sgst: taxable * 0.09, igst: 0, total: taxable * 1.18 };
         }));
       }
       setLoading(false);

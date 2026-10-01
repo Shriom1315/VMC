@@ -7,7 +7,7 @@ import { supabase } from "../../lib/supabase";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Equipment {
-  id: number;
+  id: string;
   equipmentName: string;
   codeNo: string;
   serialNo: string;
@@ -43,7 +43,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function NewEquipmentPage() {
   const [equipments,   setEquipments]   = useState<Equipment[]>([]);
-  const [editingId,    setEditingId]    = useState<number | null>(null);
+  const [editingId,    setEditingId]    = useState<string | null>(null);
   const [searchQuery,  setSearchQuery]  = useState("");
   const [currentPage,  setCurrentPage]  = useState(1);
   const [visibleCols,  setVisibleCols]  = useState(COLUMNS.map(c => c.key));
@@ -70,16 +70,24 @@ export default function NewEquipmentPage() {
   const fetchEquipments = async () => {
     setLoading(true);
     setError(null);
-    const { data, error: err } = await supabase
+    const { data: eqData, error: err } = await supabase
       .from("equipments")
       .select("*")
-      .order("id", { ascending: true });
+      .order("created_at", { ascending: true });
+
+    const { data: rangeData } = await supabase.from("equipment_ranges").select("*");
+    const rangeMap: Record<string, EquipmentRange[]> = {};
+    (rangeData ?? []).forEach((r: any) => {
+      if (!rangeMap[r.equipment_id]) rangeMap[r.equipment_id] = [];
+      rangeMap[r.equipment_id].push({ range: `${r.range_from} - ${r.range_to}`, maxError: r.accuracy ?? "" });
+    });
+
     if (err) {
       setError(err.message);
       setEquipments([]);
     } else {
       setEquipments(
-        (data ?? []).map((r: any) => ({
+        (eqData ?? []).map((r: any) => ({
           id:                 r.id,
           equipmentName:      r.equipment_name,
           codeNo:             r.code_no,
@@ -93,7 +101,7 @@ export default function NewEquipmentPage() {
           sizeRange:          r.size_range ?? "",
           periodicityNo:      r.periodicity_no ?? "",
           equipmentLocation:  r.equipment_location ?? "",
-          ranges:             Array.isArray(r.ranges) ? r.ranges : [],
+          ranges:             rangeMap[r.id] ?? [],
         }))
       );
     }
@@ -123,14 +131,30 @@ export default function NewEquipmentPage() {
     size_range:           sizeRange,
     periodicity_no:       periodicityNo,
     equipment_location:   equipmentLocation,
-    ranges,
   });
+
+  const saveRanges = async (equipmentId: string) => {
+    await supabase.from("equipment_ranges").delete().eq("equipment_id", equipmentId);
+    if (ranges.length > 0) {
+      const rows = ranges.map(r => {
+        const parts = r.range.split("-");
+        return {
+          equipment_id: equipmentId,
+          range_from:   parts[0]?.trim() ?? r.range,
+          range_to:     parts[1]?.trim() ?? "",
+          accuracy:     r.maxError ?? "",
+        };
+      });
+      await supabase.from("equipment_ranges").insert(rows);
+    }
+  };
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     if (!equipmentName.trim()) return;
-    const { error: err } = await supabase.from("equipments").insert(buildPayload());
+    const { data, error: err } = await supabase.from("equipments").insert(buildPayload()).select("id").single();
     if (err) { setError(err.message); return; }
+    if (data?.id) await saveRanges(data.id);
     resetForm(); fetchEquipments();
   };
 
@@ -138,6 +162,7 @@ export default function NewEquipmentPage() {
     if (editingId === null) return;
     const { error: err } = await supabase.from("equipments").update(buildPayload()).eq("id", editingId);
     if (err) { setError(err.message); return; }
+    await saveRanges(editingId);
     resetForm(); fetchEquipments();
   };
 

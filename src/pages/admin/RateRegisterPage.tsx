@@ -8,7 +8,7 @@ import ComboSelect from "../../components/ComboSelect";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Rate {
-  id: number;
+  id: string;
   gaugeType: string;
   processType: string;
   calibType: string;        // NABL / Non-NABL / ILC
@@ -49,7 +49,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function RateRegisterPage() {
   const [rates,       setRates]       = useState<Rate[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));

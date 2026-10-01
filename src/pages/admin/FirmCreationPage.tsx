@@ -6,7 +6,7 @@ import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import ComboSelect from "../../components/ComboSelect";
 
 interface Firm {
-  id: number;
+  id: string;
   firmName: string;
   address: string;
   phone: string;
@@ -34,7 +34,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function FirmCreationPage() {
   const [firms,       setFirms]       = useState<Firm[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));

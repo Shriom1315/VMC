@@ -99,17 +99,30 @@ export async function sendEmail(opts: EmailOptions): Promise<void> {
 /**
  * Fetch party's registered email address from Supabase `parties` table by name.
  */
-export async function fetchPartyEmail(partyName: string): Promise<string> {
-  if (!partyName.trim()) return "";
+export async function fetchPartyEmail(partyNameOrId: string): Promise<string> {
+  if (!partyNameOrId || !partyNameOrId.trim()) return "";
+  const queryStr = partyNameOrId.trim();
   try {
-    const { data, error } = await supabase
+    // Check if queryStr is a UUID format
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(queryStr);
+    if (isUuid) {
+      const { data } = await supabase
+        .from("parties")
+        .select("email")
+        .eq("id", queryStr)
+        .maybeSingle();
+      if (data?.email && data.email !== "-") return data.email;
+    }
+
+    const { data } = await supabase
       .from("parties")
       .select("email")
-      .ilike("name", partyName.trim())
+      .ilike("name", queryStr)
       .limit(1)
-      .single();
-    if (error || !data) return "";
-    return data.email ?? "";
+      .maybeSingle();
+
+    if (data?.email && data.email !== "-") return data.email;
+    return "";
   } catch {
     return "";
   }

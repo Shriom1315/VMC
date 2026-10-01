@@ -154,10 +154,13 @@ export default function CertificateHistoryPage() {
     const fetchCerts = async () => {
       setLoading(true);
       setError(null);
-      const { data, error: err } = await supabase
-        .from("calib_jobs")
-        .select("*")
-        .eq("status", "generated");
+      const [{ data, error: err }, { data: empData }] = await Promise.all([
+        supabase.from("calib_jobs").select("*, parties(id, name, email)").eq("status", "generated"),
+        supabase.from("employees").select("id, name"),
+      ]);
+      const empMap: Record<string, string> = {};
+      (empData ?? []).forEach((e: any) => { empMap[e.id] = e.name; });
+
       if (err) {
         setError(err.message);
       } else {
@@ -165,12 +168,12 @@ export default function CertificateHistoryPage() {
           (data ?? []).map((r: any) => ({
             id:         String(r.id),
             certNo:     r.cert_no ?? "",
-            party:      r.client_name ?? "",
+            party:      r.parties?.name ?? r.client_name ?? "",
             instrument: r.name ?? "",
             serialNo:   r.identification_no ?? "",
             calibDate:  r.calib_date ?? "",
             dueDate:    r.next_calib_date ?? "",
-            technician: r.calibrated_by ?? "",
+            technician: empMap[r.calibrated_by_id] ?? r.calibrated_by ?? "",
             result:     "pass" as const,
           }))
         );

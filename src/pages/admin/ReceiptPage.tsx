@@ -23,7 +23,9 @@ const MODE_COLOR: Record<Receipt["mode"], string> = {
 
 export default function ReceiptPage() {
   const [receipts,       setReceipts]       = useState<Receipt[]>([]);
-  const [invoiceOptions, setInvoiceOptions] = useState<InvoiceOption[]>([]);
+  const [invoiceOptions, setInvoiceOptions] = useState<{ id: string; invoiceNo: string; party: string; partyId: string; total: number; outstanding: number }[]>([]);
+  const [partyOptions,   setPartyOptions]   = useState<{ id: string; name: string }[]>([]);
+  const [partyMap,       setPartyMap]       = useState<Record<string, string>>({});
   const [search,         setSearch]         = useState("");
   const [loading,        setLoading]        = useState(true);
   const [error,          setError]          = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function ReceiptPage() {
     if (err) { setError(err.message); }
     else {
       setReceipts((data ?? []).map((r: any) => ({
-        id: String(r.id), receiptNo: r.receipt_no ?? "", party: r.party ?? "",
+        id: String(r.id), receiptNo: r.receipt_no ?? "", party: partyMap[r.party_id] ?? r.party_id ?? "",
         invoiceRef: r.invoice_ref ?? "", receiptDate: r.receipt_date ?? "",
         amount: Number(r.amount ?? 0), mode: r.mode ?? "cash", reference: r.reference ?? "",
       })));
@@ -56,25 +58,34 @@ export default function ReceiptPage() {
 
   // Fetch outstanding invoices to populate the dropdown
   const fetchInvoiceOptions = async () => {
-    const [invRes, rcpRes] = await Promise.all([
-      supabase.from("invoices").select("invoice_no, party, total").neq("status", "paid"),
+    const [invRes, rcpRes, pRes] = await Promise.all([
+      supabase.from("invoices").select("id, invoice_no, party_id, total").neq("status", "paid"),
       supabase.from("receipts").select("invoice_ref, amount"),
+      supabase.from("parties").select("id, name"),
     ]);
+    const pOpts = (pRes.data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
+    setPartyOptions(pOpts);
+    const pMap: Record<string, string> = {};
+    pOpts.forEach(p => { pMap[p.id] = p.name; });
+    setPartyMap(pMap);
+
     const paidMap: Record<string, number> = {};
     (rcpRes.data ?? []).forEach((r: any) => {
       paidMap[r.invoice_ref] = (paidMap[r.invoice_ref] ?? 0) + Number(r.amount ?? 0);
     });
     setInvoiceOptions(
       (invRes.data ?? []).map((r: any) => ({
+        id:          r.id,
         invoiceNo:   r.invoice_no,
-        party:       r.party,
+        partyId:     r.party_id,
+        party:       pMap[r.party_id] ?? "",
         total:       Number(r.total ?? 0),
         outstanding: Number(r.total ?? 0) - (paidMap[r.invoice_no] ?? 0),
       })).filter(o => o.outstanding > 0)
     );
   };
 
-  useEffect(() => { fetchReceipts(); fetchInvoiceOptions(); }, []);
+  useEffect(() => { fetchReceipts(); fetchInvoiceOptions(); }, [partyOptions.length]);
 
   // When invoice is selected, auto-fill party and amount
   const handleInvoiceSelect = (inv: string) => {
@@ -89,22 +100,32 @@ export default function ReceiptPage() {
     setMode("cash"); setReference(""); setEditingId(null);
   };
 
+  const getPayload = () => {
+    const invOpt = invoiceOptions.find(o => o.invoiceNo === invoiceRef);
+    const partyObj = partyOptions.find(p => p.name === party || p.id === party) ?? (invOpt ? { id: invOpt.partyId } : null);
+    return {
+      receipt_no:   receiptNo,
+      party_id:     partyObj?.id ?? null,
+      invoice_id:   invOpt?.id ?? null,
+      invoice_ref:  invoiceRef,
+      receipt_date: receiptDate || null,
+      amount:       parseFloat(amount) || 0,
+      mode,
+      reference,
+    };
+  };
+
   const handleSave = async () => {
     if (!receiptNo.trim() || !invoiceRef.trim()) {
       setError("Receipt No. and Invoice Reference are required."); return;
     }
     setError(null);
-    const amountNum = parseFloat(amount) || 0;
+    const payload = getPayload();
+    if (!payload.party_id || !payload.invoice_id) {
+      setError("Please select a valid outstanding invoice reference."); return;
+    }
 
-    const { error: err } = await supabase.from("receipts").insert({
-      receipt_no:   receiptNo,
-      party,
-      invoice_ref:  invoiceRef,
-      receipt_date: receiptDate || null,
-      amount:       amountNum,
-      mode,
-      reference,
-    });
+    const { error: err } = await supabase.from("receipts").insert(payload);
     if (err) { setError(err.message); return; }
 
     // Auto-check if invoice is now fully paid
@@ -116,11 +137,8 @@ export default function ReceiptPage() {
   const handleUpdate = async () => {
     if (!editingId) return;
     setError(null);
-    const amountNum = parseFloat(amount) || 0;
-    const { error: err } = await supabase.from("receipts").update({
-      receipt_no: receiptNo, party, invoice_ref: invoiceRef,
-      receipt_date: receiptDate || null, amount: amountNum, mode, reference,
-    }).eq("id", editingId);
+    const payload = getPayload();
+    const { error: err } = await supabase.from("receipts").update(payload).eq("id", editingId);
     if (err) { setError(err.message); return; }
     await checkAndMarkPaid(invoiceRef);
     resetForm(); setShowForm(false); fetchReceipts(); fetchInvoiceOptions();

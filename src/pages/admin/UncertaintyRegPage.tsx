@@ -8,6 +8,7 @@ import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 
 interface UncertaintyRecord {
   id: string;
+  equipment_id?: string;
   master_equipment_name:   string;
   accuracy_value:          string;
   accuracy_factor:         string;
@@ -22,6 +23,7 @@ interface UncertaintyRecord {
   repeatability_value:     string;
   repeatability_factor:    string;
   created_at?: string;
+  equipments?: { id: string; equipment_name: string };
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -66,7 +68,8 @@ export default function UncertaintyRegPage() {
   const rowsPerPage = 10;
 
   // ── Equipment names for dropdown ──
-  const [equipmentList, setEquipmentList] = useState<string[]>([]);
+  const [equipmentList, setEquipmentList] = useState<{ id: string; name: string }[]>([]);
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>("");
 
   // ── Form fields ──
   const [masterEquipmentName,   setMasterEquipmentName]   = useState("");
@@ -89,10 +92,16 @@ export default function UncertaintyRegPage() {
     setError(null);
     const { data, error: err } = await supabase
       .from("uncertainty_records")
-      .select("*")
+      .select("*, equipments(id, equipment_name)")
       .order("created_at", { ascending: false });
     if (err) { setError(err.message); }
-    else      { setRecords(data ?? []); }
+    else {
+      setRecords((data ?? []).map((r: any) => ({
+        ...r,
+        master_equipment_name: r.equipments?.equipment_name || r.master_equipment_name || "",
+        equipment_id: r.equipment_id || r.equipments?.id || "",
+      })));
+    }
     setLoading(false);
   };
 
@@ -100,9 +109,9 @@ export default function UncertaintyRegPage() {
     // Pull from the equipments table (created by NewEquipmentPage)
     const { data } = await supabase
       .from("equipments")
-      .select("equipment_name")
+      .select("id, equipment_name")
       .order("equipment_name", { ascending: true });
-    if (data) setEquipmentList(data.map((r: any) => r.equipment_name));
+    if (data) setEquipmentList(data.map((r: any) => ({ id: r.id, name: r.equipment_name })));
   };
 
   useEffect(() => { fetchRecords(); fetchEquipment(); }, []);
@@ -110,6 +119,7 @@ export default function UncertaintyRegPage() {
   // ── Form helpers ───────────────────────────────────────────────────────────
   const resetForm = () => {
     setMasterEquipmentName("");
+    setSelectedEquipmentId("");
     setAccuracyValue("");        setAccuracyFactor("");
     setUncertaintyCertValue(""); setUncertaintyCertFactor("");
     setKFactorValue("");         setKFactorFactor("");
@@ -119,21 +129,26 @@ export default function UncertaintyRegPage() {
     setEditingId(null);
   };
 
-  const buildPayload = () => ({
-    master_equipment_name:   masterEquipmentName,
-    accuracy_value:          accuracyValue,
-    accuracy_factor:         accuracyFactor,
-    uncertainty_cert_value:  uncertaintyCertValue,
-    uncertainty_cert_factor: uncertaintyCertFactor,
-    k_factor_value:          kFactorValue,
-    k_factor_factor:         kFactorFactor,
-    list_count_iuc_value:    listCountIucValue,
-    list_count_iuc_factor:   listCountIucFactor,
-    resolution_value:        resolutionValue,
-    resolution_factor:       resolutionFactor,
-    repeatability_value:     repeatabilityValue,
-    repeatability_factor:    repeatabilityFactor,
-  });
+  const buildPayload = () => {
+    const matched = equipmentList.find(e => e.name === masterEquipmentName);
+    const eqId = selectedEquipmentId || matched?.id || null;
+    return {
+      equipment_id:            eqId,
+      master_equipment_name:   masterEquipmentName,
+      accuracy_value:          accuracyValue,
+      accuracy_factor:         accuracyFactor,
+      uncertainty_cert_value:  uncertaintyCertValue,
+      uncertainty_cert_factor: uncertaintyCertFactor,
+      k_factor_value:          kFactorValue,
+      k_factor_factor:         kFactorFactor,
+      list_count_iuc_value:    listCountIucValue,
+      list_count_iuc_factor:   listCountIucFactor,
+      resolution_value:        resolutionValue,
+      resolution_factor:       resolutionFactor,
+      repeatability_value:     repeatabilityValue,
+      repeatability_factor:    repeatabilityFactor,
+    };
+  };
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
   const handleSave = async () => {
@@ -165,6 +180,7 @@ export default function UncertaintyRegPage() {
 
   const handleSelect = (r: UncertaintyRecord) => {
     setEditingId(r.id);
+    setSelectedEquipmentId(r.equipment_id || "");
     setMasterEquipmentName(r.master_equipment_name);
     setAccuracyValue(r.accuracy_value);               setAccuracyFactor(r.accuracy_factor);
     setUncertaintyCertValue(r.uncertainty_cert_value); setUncertaintyCertFactor(r.uncertainty_cert_factor);
@@ -240,12 +256,17 @@ export default function UncertaintyRegPage() {
             </label>
             <select
               value={masterEquipmentName}
-              onChange={e => setMasterEquipmentName(e.target.value)}
+              onChange={e => {
+                const name = e.target.value;
+                setMasterEquipmentName(name);
+                const found = equipmentList.find(item => item.name === name);
+                setSelectedEquipmentId(found?.id || "");
+              }}
               className={`${selectCls} w-96`}
             >
               <option value="">-- Select Equipment --</option>
               {equipmentList.map(eq => (
-                <option key={eq} value={eq}>{eq}</option>
+                <option key={eq.id} value={eq.name}>{eq.name}</option>
               ))}
             </select>
           </div>

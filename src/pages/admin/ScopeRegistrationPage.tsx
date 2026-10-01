@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabase";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Scope {
-  id: number;
+  id: string;
   gaugeType: string;
   leastCount: string;
   rangeFrom: string;
@@ -25,7 +25,7 @@ interface Scope {
 }
 
 interface EquipmentItem {
-  id: number;
+  id: string;
   name: string;
   code: string;
   range: string;
@@ -35,14 +35,14 @@ interface EquipmentItem {
 // ─── Static equipment list ────────────────────────────────────────────────────
 
 const SAMPLE_EQUIPMENT: EquipmentItem[] = [
-  { id: 1, name: "AIR PLUG GAUGE",    code: "VMC-APG-01",  range: "20.000",       uncertaintyValue: "± 0.030" },
-  { id: 2, name: "AIR PLUG GAUGE",    code: "VMC-APG-02",  range: "20.000",       uncertaintyValue: "± 0.030" },
-  { id: 3, name: "AIR PLUG GAUGE",    code: "VMC-APG-03",  range: "20.000",       uncertaintyValue: "± 0.080" },
-  { id: 4, name: "THICKNESS FOILS",   code: "VMC-CTFS-01", range: "0-1.817",      uncertaintyValue: "± 1.817" },
-  { id: 5, name: "COMPARATOR STAND",  code: "VMC-CS-01",   range: "1000X100X150", uncertaintyValue: "" },
-  { id: 6, name: "COMPARATOR STAND",  code: "VMC-CS-02",   range: "600X90X95",    uncertaintyValue: "" },
-  { id: 7, name: "DIAL INDICATOR",    code: "VMC-DI-01",   range: "0-10",         uncertaintyValue: "± 2" },
-  { id: 8, name: "DIGITAL VERNIER",   code: "VMC-DVC-01",  range: "0-150",        uncertaintyValue: "± 20" },
+  { id: "1", name: "AIR PLUG GAUGE",    code: "VMC-APG-01",  range: "20.000",       uncertaintyValue: "± 0.030" },
+  { id: "2", name: "AIR PLUG GAUGE",    code: "VMC-APG-02",  range: "20.000",       uncertaintyValue: "± 0.030" },
+  { id: "3", name: "AIR PLUG GAUGE",    code: "VMC-APG-03",  range: "20.000",       uncertaintyValue: "± 0.080" },
+  { id: "4", name: "THICKNESS FOILS",   code: "VMC-CTFS-01", range: "0-1.817",      uncertaintyValue: "± 1.817" },
+  { id: "5", name: "COMPARATOR STAND",  code: "VMC-CS-01",   range: "1000X100X150", uncertaintyValue: "" },
+  { id: "6", name: "COMPARATOR STAND",  code: "VMC-CS-02",   range: "600X90X95",    uncertaintyValue: "" },
+  { id: "7", name: "DIAL INDICATOR",    code: "VMC-DI-01",   range: "0-10",         uncertaintyValue: "± 2" },
+  { id: "8", name: "DIGITAL VERNIER",   code: "VMC-DVC-01",  range: "0-150",        uncertaintyValue: "± 20" },
 ];
 
 // ─── Options ──────────────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function ScopeRegistrationPage() {
   const [scopes,       setScopes]       = useState<Scope[]>([]);
-  const [editingId,    setEditingId]    = useState<number | null>(null);
+  const [editingId,    setEditingId]    = useState<string | null>(null);
   const [searchQuery,  setSearchQuery]  = useState("");
   const [currentPage,  setCurrentPage]  = useState(1);
   const [visibleCols,  setVisibleCols]  = useState(COLUMNS.map(c => c.key));
@@ -92,7 +92,7 @@ export default function ScopeRegistrationPage() {
   const [confidanceLevel,         setConfidanceLevel]         = useState("");
   const [calibLocation,           setCalibLocation]           = useState("Site Facility");
   const [remark,                  setRemark]                  = useState("");
-  const [selectedEquipment,       setSelectedEquipment]       = useState<number[]>([]);
+  const [selectedEquipment,       setSelectedEquipment]       = useState<string[]>([]);
   const [masterEquipmentList,     setMasterEquipmentList]     = useState("");
   const [equipmentSearchQuery,    setEquipmentSearchQuery]    = useState("");
   const [effectiveFrom,           setEffectiveFrom]           = useState(new Date().toISOString().split("T")[0]);
@@ -193,18 +193,18 @@ export default function ScopeRegistrationPage() {
     setIsActive(s.isActive);
     const eqIds = s.equipmentUseForCali.map(eq => {
       const code = eq.split("||")[1];
-      return SAMPLE_EQUIPMENT.find(e => e.code === code)?.id ?? 0;
-    }).filter(id => id > 0);
+      return SAMPLE_EQUIPMENT.find(e => e.code === code)?.id ?? "";
+    }).filter(Boolean);
     setSelectedEquipment(eqIds);
   };
 
   // ── Equipment picker helpers ───────────────────────────────────────────────
-  const toggleEquipment = (eqId: number) => {
+  const toggleEquipment = (eqId: string) => {
     setSelectedEquipment(prev =>
       prev.includes(eqId) ? prev.filter(id => id !== eqId) : [...prev, eqId]
     );
   };
-  const removeEquipment = (eqId: number) =>
+  const removeEquipment = (eqId: string) =>
     setSelectedEquipment(prev => prev.filter(id => id !== eqId));
 
   const filteredEquipment = SAMPLE_EQUIPMENT.filter(eq =>

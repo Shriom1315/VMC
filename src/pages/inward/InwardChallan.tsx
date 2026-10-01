@@ -29,8 +29,9 @@ function fmtDate(iso: string) {
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-function padDoc(id: number) {
-  return String(id).padStart(6, "0");
+function padDoc(id: string | number) {
+  if (typeof id === "number") return String(id).padStart(6, "0");
+  return id ? String(id).slice(0, 8).toUpperCase() : "";
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────

@@ -6,10 +6,10 @@ import ComboSelect from "../../components/ComboSelect";
 import { supabase } from "../../lib/supabase";
 
 interface Party {
-  id: number; name: string; address: string; contact: string; gstNo: string; email: string;
+  id: string; name: string; address: string; contact: string; gstNo: string; email: string;
   gstType: string; otherAccess: string; billingRateType: string; discountRate: string;
   collabMethod: string; reportingMethod: string; collationMethod: string; dispatchMethod: string;
-  compliance: string; decisionRule: string; billingFirm: string;
+  compliance: string; decisionRule: string; billingFirm: string; billingFirmId?: string | null;
 }
 
 const PARTY_COLUMNS: ColumnDef[] = [
@@ -40,10 +40,12 @@ export default function PartyRegistrationPage() {
   const [compliance,      setCompliance]      = useState("Required");
   const [decisionRule,    setDecisionRule]    = useState("Yes");
   const [billingFirm,     setBillingFirm]     = useState("Vikramaditya Calibration");
+  const [billingFirmId,   setBillingFirmId]   = useState<string | null>(null);
+  const [firmOptions,     setFirmOptions]     = useState<{ id: string; name: string }[]>([]);
 
   const [parties,     setParties]     = useState<Party[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(PARTY_COLUMNS.map(c => c.key));
   const [loading,     setLoading]     = useState(true);
@@ -53,7 +55,12 @@ export default function PartyRegistrationPage() {
   // ── Fetch ──────────────────────────────────────────────────────────────────
   const fetchParties = async () => {
     setLoading(true); setError(null);
-    const { data, error: err } = await supabase.from("parties").select("*").order("id", { ascending: true });
+    const { data: firmsData } = await supabase.from("firms").select("id, firm_name");
+    if (firmsData && firmsData.length > 0) {
+      setFirmOptions(firmsData.map(f => ({ id: f.id, name: f.firm_name })));
+    }
+
+    const { data, error: err } = await supabase.from("parties").select("*").order("created_at", { ascending: true });
     if (err) { setError(err.message); }
     else {
       setParties((data ?? []).map((r: any) => ({
@@ -63,7 +70,9 @@ export default function PartyRegistrationPage() {
         discountRate: r.discount_rate, collabMethod: r.collab_method,
         reportingMethod: r.reporting_method, collationMethod: r.collation_method,
         dispatchMethod: r.dispatch_method, compliance: r.compliance,
-        decisionRule: r.decision_rule, billingFirm: r.billing_firm,
+        decisionRule: r.decision_rule,
+        billingFirm: r.billing_firm ?? r.billing_firm_id ?? "Vikramaditya Calibration",
+        billingFirmId: r.billing_firm_id,
       })));
     }
     setLoading(false);
@@ -78,22 +87,25 @@ export default function PartyRegistrationPage() {
     setGstType("CGST/SGST"); setOtherAccess("No"); setBillingRateType("Fixed Discount %");
     setDiscountRate(""); setCollabMethod("Lab Method"); setReportingMethod("Lab Format");
     setCollationMethod("By Hand"); setDispatchMethod("By Hand"); setCompliance("Required");
-    setDecisionRule("Yes"); setBillingFirm("Vikramaditya Calibration");
+    setDecisionRule("Yes"); setBillingFirm(firmOptions[0]?.name ?? "Vikramaditya Calibration");
+    setBillingFirmId(firmOptions[0]?.id ?? null);
   };
 
-  const buildPayload = () => ({
-    name: companyName, address, contact, gst_no: gstNo, email,
-    gst_type: gstType, other_access: otherAccess, billing_rate_type: billingRateType,
-    discount_rate: discountRate, collab_method: collabMethod,
-    reporting_method: reportingMethod, collation_method: collationMethod,
-    dispatch_method: dispatchMethod, compliance, decision_rule: decisionRule,
-    billing_firm: billingFirm,
-  });
+  const buildPayload = () => {
+    const selectedFirm = firmOptions.find(f => f.name === billingFirm);
+    return {
+      name: companyName, address, contact, gst_no: gstNo, email,
+      gst_type: gstType, other_access: otherAccess, billing_rate_type: billingRateType,
+      discount_rate: discountRate ? Number(discountRate) : 0, collab_method: collabMethod,
+      reporting_method: reportingMethod, collation_method: collationMethod,
+      dispatch_method: dispatchMethod, compliance, decision_rule: decisionRule,
+      billing_firm_id: selectedFirm?.id ?? billingFirmId ?? null,
+    };
+  };
 
   // ── CRUD — Save and Update are now separate ────────────────────────────────
   const handleSave = async () => {
     if (!companyName.trim()) return;
-    // id is omitted → DB serial sequence auto-generates it
     const { error: err } = await supabase.from("parties").insert(buildPayload());
     if (err) { setError(err.message); return; }
     resetForm(); fetchParties();
@@ -124,6 +136,7 @@ export default function PartyRegistrationPage() {
     setCollationMethod(p.collationMethod ?? "By Hand"); setDispatchMethod(p.dispatchMethod ?? "By Hand");
     setCompliance(p.compliance ?? "Required"); setDecisionRule(p.decisionRule ?? "Yes");
     setBillingFirm(p.billingFirm ?? "Vikramaditya Calibration");
+    setBillingFirmId(p.billingFirmId ?? null);
   };
 
   const filtered   = parties.filter(p => [p.name, p.address, p.gstNo, p.email].some(v => (v ?? "").toLowerCase().includes(searchQuery.toLowerCase())));
@@ -141,6 +154,10 @@ export default function PartyRegistrationPage() {
       <ComboSelect value={value} onChange={onChange} options={options} />
     </div>
   );
+
+  const firmNameOptions = firmOptions.length > 0
+    ? firmOptions.map(f => f.name)
+    : ["Vikramaditya Calibration", "Vikramaditya Enterprises", "Central Calibration Lab"];
 
   if (loading) return <div className="flex items-center justify-center py-20"><div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" /></div>;
 
@@ -162,7 +179,7 @@ export default function PartyRegistrationPage() {
           </div>
           {editingId !== null && (
             <span className="text-xs bg-brand-orange-light text-brand-orange font-medium px-2 py-0.5 rounded-full">
-              Reg. No: {editingId}
+              Reg. No: {editingId.slice(0, 8)}...
             </span>
           )}
         </div>
@@ -173,7 +190,7 @@ export default function PartyRegistrationPage() {
           <div>
             <label className={labelCls}>Reg. No (Auto-generated)</label>
             <input
-              value={editingId !== null ? String(editingId) : "Auto"}
+              value={editingId !== null ? editingId : "Auto"}
               readOnly
               className={readonlyCls}
             />
@@ -195,7 +212,7 @@ export default function PartyRegistrationPage() {
           <SelectField label="Method of Dispatch" value={dispatchMethod} onChange={setDispatchMethod} options={["By Hand","Courier","Email"]} />
           <SelectField label="Compliance Statement" value={compliance} onChange={setCompliance} options={["Required","Not Required"]} />
           <SelectField label="Decision Rule Discussed & Accepted" value={decisionRule} onChange={setDecisionRule} options={["Yes","No"]} />
-          <SelectField label="Billing Firm" value={billingFirm} onChange={setBillingFirm} options={["Vikramaditya Calibration","Vikramaditya Enterprises","Central Calibration Lab"]} />
+          <SelectField label="Billing Firm" value={billingFirm} onChange={setBillingFirm} options={firmNameOptions} />
         </div>
 
         <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">

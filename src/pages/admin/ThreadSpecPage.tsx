@@ -6,7 +6,7 @@ import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import ComboSelect from "../../components/ComboSelect";
 
 interface ThreadSpec {
-  id: number;
+  id: string;
   gaugeType: string;
   designation: string;
   pitch: string;
@@ -36,7 +36,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function ThreadSpecPage() {
   const [records,     setRecords]     = useState<ThreadSpec[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));

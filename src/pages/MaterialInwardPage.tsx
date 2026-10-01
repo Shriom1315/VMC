@@ -37,12 +37,12 @@ export default function MaterialInwardPage() {
   // ── View state ──
   const [view,           setView]           = useState<View>("list");
   const [showForm,       setShowForm]       = useState(false);
-  const [activeBillId,   setActiveBillId]   = useState<number | null>(null);
-  const [expandedRow,    setExpandedRow]    = useState<number | null>(null);
+  const [activeBillId,   setActiveBillId]   = useState<string | null>(null);
+  const [expandedRow,    setExpandedRow]    = useState<string | null>(null);
 
   // ── Bills state ──
   const [bills,          setBills]          = useState<InwardBill[]>([]);
-  const [editingBillId,  setEditingBillId]  = useState<number | null>(null);
+  const [editingBillId,  setEditingBillId]  = useState<string | null>(null);
   const [billSearch,     setBillSearch]     = useState("");
   const [billPage,       setBillPage]       = useState(1);
   const [billVisibleCols,setBillVisibleCols]= useState(BILL_COLS.map(c => c.key));
@@ -52,7 +52,7 @@ export default function MaterialInwardPage() {
   // ── Items state ──
   const [items,          setItems]          = useState<InwardItem[]>([]);
   const [itemForm,       setItemForm]       = useState<Omit<InwardItem,"id"|"inwardBillId">>(EMPTY_ITEM);
-  const [editingItemId,  setEditingItemId]  = useState<number | null>(null);
+  const [editingItemId,  setEditingItemId]  = useState<string | null>(null);
   const [itemSearch,     setItemSearch]     = useState("");
   const [itemPage,       setItemPage]       = useState(1);
   const [itemVisibleCols,setItemVisibleCols]= useState(ITEM_COLS.map(c => c.key));
@@ -63,6 +63,11 @@ export default function MaterialInwardPage() {
   const [partyNames,     setPartyNames]     = useState<string[]>([]);
   const [gaugeNames,     setGaugeNames]     = useState<string[]>([]);
   const [partyAddressMap, setPartyAddressMap] = useState<Record<string, string>>({});
+  const [partyMap,       setPartyMap]       = useState<Record<string, { id: string; name: string }>>({});
+  const [firmMap,        setFirmMap]        = useState<Record<string, string>>({});
+  const [firmList,        setFirmList]       = useState<{ id: string; name: string }[]>([]);
+  const [partyList,       setPartyList]      = useState<{ id: string; name: string }[]>([]);
+  const [employeeList,    setEmployeeList]   = useState<{ id: string; name: string }[]>([]);
 
   // ── Job modal ──
   const [jobModalItem,   setJobModalItem]   = useState<InwardItem | null>(null);
@@ -71,11 +76,26 @@ export default function MaterialInwardPage() {
 
   // ── Fetch master data ──
   useEffect(() => {
-    supabase.from("parties").select("name, address").order("name").then(({ data }) => {
+    supabase.from("parties").select("id, name, address").order("name").then(({ data }) => {
       setPartyNames((data ?? []).map((r: any) => r.name));
+      setPartyList((data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
       const addrMap: Record<string, string> = {};
-      (data ?? []).forEach((r: any) => { addrMap[r.name] = r.address ?? ""; });
+      const pMap: Record<string, { id: string; name: string }> = {};
+      (data ?? []).forEach((r: any) => {
+        addrMap[r.name] = r.address ?? "";
+        pMap[r.id] = { id: r.id, name: r.name };
+      });
       setPartyAddressMap(addrMap);
+      setPartyMap(pMap);
+    });
+    supabase.from("firms").select("id, firm_name").order("firm_name").then(({ data }) => {
+      setFirmList((data ?? []).map((r: any) => ({ id: r.id, name: r.firm_name })));
+      const fMap: Record<string, string> = {};
+      (data ?? []).forEach((r: any) => { fMap[r.id] = r.firm_name; });
+      setFirmMap(fMap);
+    });
+    supabase.from("employees").select("id, name").order("name").then(({ data }) => {
+      setEmployeeList((data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
     });
     supabase.from("gauges").select("gauge_name").order("gauge_name").then(({ data }) => {
       setGaugeNames((data ?? []).map((r: any) => r.gauge_name));
@@ -85,30 +105,43 @@ export default function MaterialInwardPage() {
   // ── Fetch bills ──
   const fetchBills = async () => {
     setBillLoading(true); setBillError(null);
-    const { data, error } = await supabase.from("inward_bills").select("*").order("id");
+    const { data, error } = await supabase.from("inward_bills").select("*").order("created_at", { ascending: false });
     if (error) { setBillError(error.message); }
     else {
       setBills((data ?? []).map((r: any) => ({
-        id: r.id, clientName: r.client_name, billingTo: r.billing_to,
-        deliveryTo: r.delivery_to, otherAccessTo: r.other_access_to,
-        clientDcNo: r.client_dc_no, clientDcDate: r.client_dc_date ?? "",
-        through: r.through, inwardDate: r.inward_date ?? "",
-        receiveDate: r.receive_date ?? "", commitDate: r.commit_date ?? "",
-        calibMethod: r.calib_method, methodOfReporting: r.method_of_reporting,
-        modeOfCollection: r.mode_of_collection, modeOfDispatch: r.mode_of_dispatch,
-        compliance: r.compliance, decisionRule: r.decision_rule,
-        anySpecificReq: r.any_specific_req, labAuthorizedPerson: r.lab_authorized_person,
-        designation: r.designation, customerAuthPerson: r.customer_auth_person,
-        contact: r.contact, billingFirm: r.billing_firm,
+        id: r.id,
+        partyId: r.party_id ?? undefined,
+        clientName: partyMap[r.party_id]?.name ?? r.party_id ?? "",
+        billingTo: partyMap[r.party_id]?.name ?? "",
+        deliveryTo: partyMap[r.party_id]?.name ?? "",
+        otherAccessTo: "",
+        clientDcNo: r.client_dc_no ?? "",
+        clientDcDate: r.client_dc_date ?? "",
+        through: r.through ?? "",
+        inwardDate: r.inward_date ?? "",
+        receiveDate: r.receive_date ?? "",
+        commitDate: r.commit_date ?? "",
+        calibMethod: r.calib_method ?? "Lab Method",
+        methodOfReporting: r.method_of_reporting ?? "Lab Format",
+        modeOfCollection: r.mode_of_collection ?? "By Hand",
+        modeOfDispatch: r.mode_of_dispatch ?? "By Hand",
+        compliance: r.compliance ?? "Required",
+        decisionRule: r.decision_rule ?? "Yes",
+        anySpecificReq: r.any_specific_req ?? "",
+        labAuthorizedPerson: employeeList.find(e => e.id === r.lab_authorized_person_id)?.name ?? "",
+        designation: "",
+        customerAuthPerson: r.customer_auth_person ?? "",
+        contact: r.contact ?? "",
+        billingFirm: firmMap[r.billing_firm_id] ?? "",
       })));
     }
     setBillLoading(false);
   };
 
-  useEffect(() => { fetchBills(); }, []);
+  useEffect(() => { fetchBills(); }, [partyList.length, firmList.length]);
 
   // ── Fetch items for a bill ──
-  const fetchItems = async (billId: number) => {
+  const fetchItems = async (billId: string) => {
     setItemLoading(true); setItemError(null);
     const { data, error } = await supabase.from("inward_items").select("*").eq("inward_bill_id", billId).order("id");
     if (error) { setItemError(error.message); }
@@ -129,25 +162,40 @@ export default function MaterialInwardPage() {
     setItemLoading(false);
   };
 
+  const getPayload = (data: Omit<InwardBill, "id">) => {
+    const partyObj = partyList.find(p => p.name === data.clientName);
+    const firmObj  = firmList.find(f => f.name === data.billingFirm);
+    const empObj   = employeeList.find(e => e.name === data.labAuthorizedPerson);
+    return {
+      party_id: partyObj?.id ?? null,
+      billing_firm_id: firmObj?.id ?? null,
+      client_dc_no: data.clientDcNo || null,
+      client_dc_date: data.clientDcDate || null,
+      through: data.through || null,
+      inward_date: data.inwardDate || null,
+      receive_date: data.receiveDate || null,
+      commit_date: data.commitDate || null,
+      calib_method: data.calibMethod || "Lab Method",
+      method_of_reporting: data.methodOfReporting || "Lab Format",
+      mode_of_collection: data.modeOfCollection || "By Hand",
+      mode_of_dispatch: data.modeOfDispatch || "By Hand",
+      compliance: data.compliance || "Required",
+      decision_rule: data.decisionRule || "Yes",
+      any_specific_req: data.anySpecificReq || null,
+      lab_authorized_person_id: empObj?.id ?? null,
+      customer_auth_person: data.customerAuthPerson || null,
+      contact: data.contact || null,
+    };
+  };
+
   // ── Bill CRUD ──
   const handleBillSave = async (data: Omit<InwardBill, "id">) => {
     if (!data.clientName) return;
-    const payload = {
-      client_name: data.clientName, billing_to: data.billingTo,
-      delivery_to: data.deliveryTo, other_access_to: data.otherAccessTo,
-      client_dc_no: data.clientDcNo, client_dc_date: data.clientDcDate || null,
-      through: data.through, inward_date: data.inwardDate || null,
-      receive_date: data.receiveDate || null, commit_date: data.commitDate || null,
-      calib_method: data.calibMethod, method_of_reporting: data.methodOfReporting,
-      mode_of_collection: data.modeOfCollection, mode_of_dispatch: data.modeOfDispatch,
-      compliance: data.compliance, decision_rule: data.decisionRule,
-      any_specific_req: data.anySpecificReq, lab_authorized_person: data.labAuthorizedPerson,
-      designation: data.designation, customer_auth_person: data.customerAuthPerson,
-      contact: data.contact, billing_firm: data.billingFirm,
-    };
+    const payload = getPayload(data);
+    if (!payload.party_id) { setBillError("Selected client / party not found in system."); return; }
     const { data: row, error } = await supabase.from("inward_bills").insert(payload).select("id").single();
     if (error) { setBillError(error.message); return; }
-    const newBillId = row?.id as number;
+    const newBillId = row?.id as string;
     setShowForm(false);
     await fetchBills();
     setActiveBillId(newBillId);
@@ -159,19 +207,7 @@ export default function MaterialInwardPage() {
 
   const handleBillUpdate = async (data: Omit<InwardBill, "id">) => {
     if (editingBillId === null) return;
-    const payload = {
-      client_name: data.clientName, billing_to: data.billingTo,
-      delivery_to: data.deliveryTo, other_access_to: data.otherAccessTo,
-      client_dc_no: data.clientDcNo, client_dc_date: data.clientDcDate || null,
-      through: data.through, inward_date: data.inwardDate || null,
-      receive_date: data.receiveDate || null, commit_date: data.commitDate || null,
-      calib_method: data.calibMethod, method_of_reporting: data.methodOfReporting,
-      mode_of_collection: data.modeOfCollection, mode_of_dispatch: data.modeOfDispatch,
-      compliance: data.compliance, decision_rule: data.decisionRule,
-      any_specific_req: data.anySpecificReq, lab_authorized_person: data.labAuthorizedPerson,
-      designation: data.designation, customer_auth_person: data.customerAuthPerson,
-      contact: data.contact, billing_firm: data.billingFirm,
-    };
+    const payload = getPayload(data);
     const { error } = await supabase.from("inward_bills").update(payload).eq("id", editingBillId);
     if (error) { setBillError(error.message); return; }
     setEditingBillId(null); setShowForm(false); fetchBills();
@@ -194,9 +230,37 @@ export default function MaterialInwardPage() {
     ? (bills.find(b => b.id === editingBillId) ?? EMPTY_BILL)
     : EMPTY_BILL;
 
+  // ── Auto-generate Next Unique Lab ID ──
+  const generateNextLabId = async (): Promise<string> => {
+    const [itemsRes, jobsRes] = await Promise.all([
+      supabase.from("inward_items").select("lab_id"),
+      supabase.from("calib_jobs").select("lab_id"),
+    ]);
+    const allIds = [
+      ...(itemsRes.data ?? []).map((r: any) => r.lab_id),
+      ...(jobsRes.data ?? []).map((r: any) => r.lab_id),
+    ].filter(Boolean);
+
+    let maxNum = 0;
+    for (const id of allIds) {
+      const match = String(id).match(/VMC[-_]?(\d+)/i);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (!isNaN(num) && num > maxNum) maxNum = num;
+      }
+    }
+    const nextNum = maxNum + 1;
+    return `VMC${String(nextNum).padStart(4, "0")}`;
+  };
+
   // ── Item CRUD ──
   const handleItemSave = async () => {
     if (!itemForm.gaugeName || activeBillId === null) return;
+    setItemError(null);
+    let finalLabId = itemForm.labId?.trim();
+    if (!finalLabId) {
+      finalLabId = await generateNextLabId();
+    }
     const payload = {
       inward_bill_id: activeBillId, gauge_name: itemForm.gaugeName,
       class: itemForm.class, gauge_type: itemForm.gaugeType,
@@ -205,8 +269,8 @@ export default function MaterialInwardPage() {
       unit: itemForm.unit, calib_location: itemForm.calibLocation, calib_under: itemForm.calibUnder,
       gauge_condition: itemForm.gaugeCondition, method: itemForm.method,
       size: itemForm.size, upper_tolerance: itemForm.upperTolerance, lower_tolerance: itemForm.lowerTolerance,
-      specification: itemForm.specification, parameters: itemForm.parameters,
-      lab_id: itemForm.labId,
+      specification: itemForm.specification,
+      lab_id: finalLabId,
     };
     const { error } = await supabase.from("inward_items").insert(payload);
     if (error) { setItemError(error.message); return; }
@@ -222,14 +286,14 @@ export default function MaterialInwardPage() {
       unit: itemForm.unit, calib_location: itemForm.calibLocation, calib_under: itemForm.calibUnder,
       gauge_condition: itemForm.gaugeCondition, method: itemForm.method,
       size: itemForm.size, upper_tolerance: itemForm.upperTolerance, lower_tolerance: itemForm.lowerTolerance,
-      specification: itemForm.specification, parameters: itemForm.parameters,
+      specification: itemForm.specification,
     };
     const { error } = await supabase.from("inward_items").update(payload).eq("id", editingItemId);
     if (error) { setItemError(error.message); return; }
     setItemForm(EMPTY_ITEM); setEditingItemId(null); setView("items"); fetchItems(activeBillId);
   };
 
-  const handleItemDelete = async (itemId: number) => {
+  const handleItemDelete = async (itemId: string) => {
     if (activeBillId === null) return;
     const { error } = await supabase.from("inward_items").delete().eq("id", itemId);
     if (error) { setItemError(error.message); return; }

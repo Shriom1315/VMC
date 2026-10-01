@@ -30,14 +30,16 @@ export default function TotalQuotationsPage() {
     const fetch = async () => {
       setLoading(true); setError(null);
       const { data, error: err } = await supabase
-        .from("quotations").select("*").order("created_at", { ascending: false });
+        .from("quotations")
+        .select("*, parties(name), quotation_items(id)")
+        .order("created_at", { ascending: false });
       if (err) { setError(err.message); }
       else {
         setQuotations((data ?? []).map((r: any) => ({
           id: String(r.id), quotationNo: r.quotation_no ?? "",
-          date: r.date ?? "", clientName: r.client_name ?? "",
+          date: r.date ?? "", clientName: r.parties?.name ?? r.client_name ?? "",
           netTotal: Number(r.net_total ?? 0), roundedTotal: Number(r.rounded_total ?? 0),
-          itemCount: Array.isArray(r.items) ? r.items.length : 0,
+          itemCount: Array.isArray(r.quotation_items) ? r.quotation_items.length : (Array.isArray(r.items) ? r.items.length : 0),
           createdAt: r.created_at,
         })));
       }

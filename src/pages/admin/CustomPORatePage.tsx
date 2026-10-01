@@ -8,7 +8,7 @@ import ComboSelect from "../../components/ComboSelect";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface CustomPORate {
-  id: number;
+  id: string;
   partyName: string;
   gaugeType: string;
   processType: string;
@@ -46,13 +46,14 @@ const COLUMNS: ColumnDef[] = [
 
 export default function CustomPORatePage() {
   const [records,     setRecords]     = useState<CustomPORate[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState<string | null>(null);
   const [partyNames,  setPartyNames]  = useState<string[]>([]);
+  const [partyList,   setPartyList]   = useState<{ id: string; name: string }[]>([]);
   const rowsPerPage = 10;
 
   // Form
@@ -68,12 +69,15 @@ export default function CustomPORatePage() {
 
   const fetch = async () => {
     setLoading(true); setError(null);
-    const { data, error: err } = await supabase.from("custom_po_rates").select("*").order("id");
+    const { data, error: err } = await supabase
+      .from("custom_po_rates")
+      .select("*, parties(id, name)")
+      .order("id");
     if (err) { setError(err.message); setRecords([]); }
     else {
       setRecords((data ?? []).map((r: any) => ({
         id:              r.id,
-        partyName:       r.party_name       ?? "",
+        partyName:       r.parties?.name ?? r.party_name ?? "",
         gaugeType:       r.gauge_type       ?? "",
         processType:     r.process_type     ?? "",
         calibType:       r.calib_type       ?? "",
@@ -89,9 +93,11 @@ export default function CustomPORatePage() {
 
   useEffect(() => {
     fetch();
-    supabase.from("parties").select("name").order("name").then(({ data }) =>
-      setPartyNames((data ?? []).map((r: any) => r.name))
-    );
+    supabase.from("parties").select("id, name").order("name").then(({ data }) => {
+      const list = (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
+      setPartyList(list);
+      setPartyNames(list.map(p => p.name));
+    });
   }, []);
 
   const resetForm = () => {
@@ -101,17 +107,21 @@ export default function CustomPORatePage() {
     setRemark(""); setEditingId(null);
   };
 
-  const payload = () => ({
-    party_name:       partyName,
-    gauge_type:       gaugeType,
-    process_type:     processType,
-    calib_type:       calibType,
-    repair_rate:      parseFloat(repairRate)      || 0,
-    calib_rate:       parseFloat(calibRate)       || 0,
-    discount_percent: parseFloat(discountPercent) || 0,
-    effective_from:   effectiveFrom || null,
-    remark,
-  });
+  const payload = () => {
+    const matchedParty = partyList.find(p => p.name === partyName);
+    return {
+      party_id:         matchedParty?.id ?? null,
+      party_name:       partyName,
+      gauge_type:       gaugeType,
+      process_type:     processType,
+      calib_type:       calibType,
+      repair_rate:      parseFloat(repairRate)      || 0,
+      calib_rate:       parseFloat(calibRate)       || 0,
+      discount_percent: parseFloat(discountPercent) || 0,
+      effective_from:   effectiveFrom || null,
+      remark,
+    };
+  };
 
   const handleSave = async () => {
     if (!partyName || !gaugeType) { setError("Party and Gauge Type are required."); return; }

@@ -1,12 +1,8 @@
-/**
- * CreateJobModal — pre-fills a calib_job from an inward item.
- * Opens as a slide-in panel from the inward items view.
- */
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { X, ClipboardCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { InwardBill, InwardItem } from "./types";
+import { calcPlugGauge, calcSnapGauge } from "./toleranceCalc";
 
 interface Props {
   bill:    InwardBill;
@@ -34,72 +30,137 @@ export default function CreateJobModal({ bill, item, onClose, onSaved }: Props) 
   const [remark,          setRemark]           = useState("");
   const [saving,          setSaving]           = useState(false);
   const [error,           setError]            = useState<string | null>(null);
+  const [existingJobId,   setExistingJobId]    = useState<string | null>(null);
+
+  // Master employees list for FK resolution
+  const [employeeOptions, setEmployeeOptions] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    supabase.from("employees").select("id, name").order("name").then(({ data }) => {
+      if (data) setEmployeeOptions(data.map((r: any) => ({ id: r.id, name: r.name })));
+    });
+
+    supabase.from("calib_jobs").select("*").eq("inward_item_id", item.id).maybeSingle().then(({ data }) => {
+      if (data) {
+        setExistingJobId(data.id);
+        if (data.lab_id) setLabId(data.lab_id);
+        if (data.calib_date) setCalibDate(data.calib_date);
+        if (data.next_calib_date) setNextCalibDate(data.next_calib_date);
+        if (data.cert_no) setCertNo(data.cert_no);
+        if (data.ulr_no) setUlrNo(data.ulr_no);
+        if (data.sr_no) setSrNo(data.sr_no);
+        if (data.make) setMake(data.make);
+        if (data.lc) setLc(data.lc);
+        if (data.condition_of_gauge) setConditionOfGauge(data.condition_of_gauge);
+        if (data.remark) setRemark(data.remark);
+      }
+    });
+  }, [item.id]);
 
   const handleSave = async () => {
     if (!labId.trim()) { setError("Lab ID is required."); return; }
     setSaving(true); setError(null);
 
-    // ── Snapshot the current active scope for this gauge type ──
-    let scopeSnapshot = {};
-    const { data: scopeData } = await supabase
-      .from("scopes")
-      .select("*")
-      .eq("gauge_type", item.gaugeType)
-      .eq("is_active", true)
-      .order("effective_from", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (scopeData) {
-      scopeSnapshot = {
-        gauge_type:              scopeData.gauge_type,
-        range_from:              scopeData.range_from,
-        range_to:                scopeData.range_to,
-        least_count:             scopeData.least_count,
-        uncertainty_measurement: scopeData.uncertainty_measurement,
-        confidance_level:        scopeData.confidance_level,
-        calib_location:          scopeData.calib_location,
-        effective_from:          scopeData.effective_from,
-        snapshotted_at:          new Date().toISOString(),
-      };
+    const calByEmp  = employeeOptions.find(e => e.name === calibratedBy || e.id === calibratedBy);
+    const appByEmp  = employeeOptions.find(e => e.name === approvedBy || e.id === approvedBy);
+
+    let pId = bill.partyId || null;
+    if (!pId && bill.clientName) {
+      const { data: pData } = await supabase.from("parties").select("id").ilike("name", bill.clientName.trim()).maybeSingle();
+      if (pData?.id) pId = pData.id;
     }
 
     const payload = {
+      inward_item_id:     item.id,
+      party_id:           pId,
       lab_id:             labId,
       name:               item.gaugeName,
-      identification_no:  item.identificationNo,
-      specification:      item.specification,
-      manu_sr:            item.manuSrNo,
-      process:            item.process,
-      dc_no:              bill.clientDcNo,
+      identification_no:  item.identificationNo || null,
+      specification:      item.specification || null,
+      manu_sr:            item.manuSrNo || null,
+      process:            item.process || "Calibration",
+      dc_no:              bill.clientDcNo || null,
       dc_date:            bill.clientDcDate || null,
       calib_date:         calibDate || null,
       next_calib_date:    nextCalibDate || null,
-      cert_no:            certNo,
+      cert_no:            certNo || null,
       cert_issue_date:    calibDate || null,
-      ulr_no:             ulrNo,
-      sr_no:              srNo,
-      make,
-      lc,
+      ulr_no:             ulrNo || null,
+      sr_no:              srNo || null,
+      make:               make || null,
+      lc:                 lc || null,
       ref_is_std:         "",
-      calib_method_use:   item.method,
-      standard_equipment: [],
-      client_name:        bill.clientName,
-      client_address:     "",
-      condition_of_gauge: conditionOfGauge,
+      calib_method_use:   item.method || "Tolerance Method",
+      condition_of_gauge: conditionOfGauge || "Visually Ok",
       date_received:      bill.receiveDate || null,
       calib_temp:         calibTemp,
-      uncertainty,
-      calib_location:     item.calibLocation,
-      remark,
-      calibrated_by:      calibratedBy,
-      approved_by:        approvedBy,
-      status:             "pending",
-      scope_snapshot:     scopeSnapshot,
-      parameters:         item.parameters,
+      uncertainty:        uncertainty,
+      calib_location:     item.calibLocation || "Permanent Facility",
+      remark:             remark || null,
+      calibrated_by_id:   calByEmp?.id ?? null,
+      approved_by_id:     appByEmp?.id ?? null,
+      status:             "pending" as const,
     };
 
-    const { error: err } = await supabase.from("calib_jobs").insert(payload);
-    if (err) { setError(err.message); setSaving(false); return; }
+    let targetJobId = existingJobId;
+    if (existingJobId) {
+      const { error: err } = await supabase.from("calib_jobs").update(payload).eq("id", existingJobId);
+      if (err) { setError(err.message); setSaving(false); return; }
+    } else {
+      const { data: insData, error: err } = await supabase.from("calib_jobs").insert(payload).select().single();
+      if (err) {
+        if (err.message?.includes("unique") || err.code === "23505") {
+          const { data: exJob } = await supabase.from("calib_jobs").select("id").eq("inward_item_id", item.id).single();
+          if (exJob) {
+            targetJobId = exJob.id;
+            await supabase.from("calib_jobs").update(payload).eq("id", exJob.id);
+          } else {
+            setError(err.message); setSaving(false); return;
+          }
+        } else {
+          setError(err.message); setSaving(false); return;
+        }
+      } else {
+        targetJobId = insData?.id;
+      }
+    }
+
+    // Insert parameters into calib_job_parameters if not present
+    if (targetJobId) {
+      const { data: exParams } = await supabase.from("calib_job_parameters").select("id").eq("job_id", targetJobId);
+      if (!exParams || exParams.length === 0) {
+        let paramsToInsert: { parameter: string; basicSize: string; specLimitMax: string; specLimitMin: string; wearLimit?: string | null }[] = [];
+        if (Array.isArray(item.parameters) && item.parameters.length > 0) {
+          paramsToInsert = item.parameters;
+        } else if (item.size) {
+          const s = Number(item.size);
+          const ut = Number(item.upperTolerance || 0);
+          const lt = Number(item.lowerTolerance || 0);
+          if (!isNaN(s) && s > 0) {
+            const isSnap = item.gaugeType?.toLowerCase().includes("snap");
+            const calc = isSnap ? calcSnapGauge(s, ut, lt) : calcPlugGauge(s, ut, lt);
+            paramsToInsert = [
+              { parameter: "Go", basicSize: String(calc.go.basicSize), specLimitMax: String(calc.go.specLimitMax), specLimitMin: String(calc.go.specLimitMin), wearLimit: String(calc.go.wearLimit) },
+              { parameter: "No Go", basicSize: String(calc.noGo.basicSize), specLimitMax: String(calc.noGo.specLimitMax), specLimitMin: String(calc.noGo.specLimitMin), wearLimit: null },
+            ];
+          }
+        }
+        for (let idx = 0; idx < paramsToInsert.length; idx++) {
+          const p = paramsToInsert[idx];
+          await supabase.from("calib_job_parameters").insert({
+            job_id: targetJobId,
+            parameter_name: p.parameter,
+            nominal_value: p.basicSize,
+            spec_limit_max: p.specLimitMax,
+            spec_limit_min: p.specLimitMin,
+            wear_limit: p.wearLimit && p.wearLimit !== "-" ? p.wearLimit : null,
+            unit: item.unit || "mm",
+            display_order: idx + 1,
+          });
+        }
+      }
+    }
+
     setSaving(false);
     onSaved();
     onClose();
@@ -237,7 +298,7 @@ export default function CreateJobModal({ bill, item, onClose, onSaved }: Props) 
             disabled={saving}
             className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex-1"
           >
-            {saving ? "Creating..." : "Create Job Card"}
+            {saving ? "Saving..." : existingJobId ? "Update Job Card" : "Create Job Card"}
           </button>
           <button
             onClick={onClose}

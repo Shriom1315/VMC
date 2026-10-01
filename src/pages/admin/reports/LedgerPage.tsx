@@ -19,14 +19,14 @@ export default function LedgerPage() {
     const fetchData = async () => {
       setLoading(true); setError(null);
       const [invRes, rcpRes] = await Promise.all([
-        supabase.from("invoices").select("*"),
-        supabase.from("receipts").select("*"),
+        supabase.from("invoices").select("*, parties(name)"),
+        supabase.from("receipts").select("*, parties(name)"),
       ]);
       if (invRes.error) { setError(invRes.error.message); setLoading(false); return; }
       if (rcpRes.error) { setError(rcpRes.error.message); setLoading(false); return; }
 
-      const invoiceEntries: LedgerEntry[] = (invRes.data ?? []).map((r: any) => ({ date: r.invoice_date ?? "", type: "Invoice" as const, ref: r.invoice_no ?? "", party: r.party ?? "", debit: Number(r.total ?? 0), credit: 0, balance: Number(r.total ?? 0) }));
-      const receiptEntries: LedgerEntry[] = (rcpRes.data ?? []).map((r: any) => ({ date: r.receipt_date ?? "", type: "Receipt" as const, ref: r.receipt_no ?? "", party: r.party ?? "", debit: 0, credit: Number(r.amount ?? 0), balance: 0 }));
+      const invoiceEntries: LedgerEntry[] = (invRes.data ?? []).map((r: any) => ({ date: r.invoice_date ?? "", type: "Invoice" as const, ref: r.invoice_no ?? "", party: r.parties?.name ?? r.party ?? "", debit: Number(r.total ?? 0), credit: 0, balance: Number(r.total ?? 0) }));
+      const receiptEntries: LedgerEntry[] = (rcpRes.data ?? []).map((r: any) => ({ date: r.receipt_date ?? "", type: "Receipt" as const, ref: r.receipt_no ?? "", party: r.parties?.name ?? r.party ?? "", debit: 0, credit: Number(r.amount ?? 0), balance: 0 }));
       const combined = [...invoiceEntries, ...receiptEntries].sort((a, b) => a.date.localeCompare(b.date));
 
       const balanceMap: Record<string, number> = {};

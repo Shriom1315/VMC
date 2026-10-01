@@ -34,7 +34,7 @@ export default function OutstandingPage() {
     const fetchData = async () => {
       setLoading(true); setError(null);
       const [invRes, rcpRes] = await Promise.all([
-        supabase.from("invoices").select("*").neq("status", "paid"),
+        supabase.from("invoices").select("*, parties(name)").neq("status", "paid"),
         supabase.from("receipts").select("invoice_ref, amount"),
       ]);
       if (invRes.error) { setError(invRes.error.message); setLoading(false); return; }
@@ -49,7 +49,7 @@ export default function OutstandingPage() {
         const total = Number(r.total ?? 0);
         const paid  = paidMap[r.invoice_no] ?? 0;
         return {
-          party:     r.party ?? "",
+          party:     r.parties?.name ?? r.party ?? "",
           invoiceNo: r.invoice_no ?? "",
           date:      r.invoice_date ?? "",
           total,

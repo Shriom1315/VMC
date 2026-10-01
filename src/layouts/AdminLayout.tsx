@@ -34,6 +34,7 @@ import TaperThreadPage from "../pages/admin/TaperThreadPage";
 import ReadingMastersPage from "../pages/admin/ReadingMastersPage";
 import DialTablePage from "../pages/admin/DialTablePage";
 import EmployeesPage from "../pages/admin/EmployeesPage";
+import BulkDataImportPage from "../pages/admin/BulkDataImportPage";
 import { useAuth, can } from "../context/AuthContext";
 
 function Breadcrumb() {
@@ -242,6 +243,9 @@ export default function AdminLayout() {
                 ? <UserManagementPage />
                 : <Navigate to="/unauthorized" replace />
             } />
+
+            {/* Direct Data Import (URL-only route — no menu links) */}
+            <Route path="/data-import" element={<BulkDataImportPage />} />
           </Routes>
         </main>
       </div>

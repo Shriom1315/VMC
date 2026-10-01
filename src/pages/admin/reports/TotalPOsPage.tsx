@@ -30,14 +30,16 @@ export default function TotalPOsPage() {
     const fetch = async () => {
       setLoading(true); setError(null);
       const { data, error: err } = await supabase
-        .from("purchase_orders").select("*").order("created_at", { ascending: false });
+        .from("purchase_orders")
+        .select("*, parties(name), purchase_order_items(id)")
+        .order("created_at", { ascending: false });
       if (err) { setError(err.message); }
       else {
         setPos((data ?? []).map((r: any) => ({
           id: String(r.id), poNumber: r.po_number ?? "",
-          poDate: r.po_date ?? "", customerName: r.customer_name ?? "",
+          poDate: r.po_date ?? "", customerName: r.parties?.name ?? r.customer_name ?? "",
           totalQty: Number(r.total_qty ?? 0), totalAmount: Number(r.total_amount ?? 0),
-          itemCount: Array.isArray(r.items) ? r.items.length : 0,
+          itemCount: Array.isArray(r.purchase_order_items) ? r.purchase_order_items.length : (Array.isArray(r.items) ? r.items.length : 0),
           createdAt: r.created_at,
         })));
       }

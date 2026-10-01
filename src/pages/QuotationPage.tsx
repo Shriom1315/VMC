@@ -83,24 +83,68 @@ export default function QuotationPage() {
   const netTotal = baseTotal - discountAmount;
   const roundedTotal = Math.round(netTotal);
 
+  // Master parties map for relational lookups
+  const [partyList, setPartyList] = useState<{ id: string; name: string; address: string; gst_no: string }[]>([]);
+  const [partyMap, setPartyMap]   = useState<Record<string, { id: string; name: string; address: string; gst_no: string }>>({});
+
+  useEffect(() => {
+    supabase.from("parties").select("id, name, address, gst_no").order("name").then(({ data }) => {
+      const list = (data ?? []).map((r: any) => ({ id: r.id, name: r.name, address: r.address ?? "", gst_no: r.gst_no ?? "" }));
+      setPartyList(list);
+      const map: Record<string, { id: string; name: string; address: string; gst_no: string }> = {};
+      list.forEach(p => { map[p.id] = p; });
+      setPartyMap(map);
+    });
+  }, []);
+
   // ── Fetch saved quotations ──
   const fetchSaved = async () => {
     if (!canSave) return;
     setListLoading(true);
-    const { data } = await supabase.from("quotations").select("*").order("created_at", { ascending: false });
-    setSavedList((data ?? []).map((r: any) => ({
-      id: r.id, quotationNo: r.quotation_no, date: r.date ?? "",
-      clientName: r.client_name ?? "", clientAddress: r.client_address ?? "",
-      clientGstin: r.client_gstin ?? "", kindAttn: r.kind_attn ?? "",
-      clientDcNo: r.client_dc_no ?? "", clientDcDate: r.client_dc_date ?? "",
-      poNo: r.po_no ?? "", discountPercent: Number(r.discount_percent ?? 0),
-      netTotal: Number(r.net_total ?? 0), roundedTotal: Number(r.rounded_total ?? 0),
-      items: Array.isArray(r.items) ? r.items : [], createdAt: r.created_at,
-    })));
+    const [qRes, itemRes] = await Promise.all([
+      supabase.from("quotations").select("*").order("created_at", { ascending: false }),
+      supabase.from("quotation_items").select("*"),
+    ]);
+
+    const itemGroup: Record<string, any[]> = {};
+    (itemRes.data ?? []).forEach((it: any) => {
+      if (!itemGroup[it.quotation_id]) itemGroup[it.quotation_id] = [];
+      itemGroup[it.quotation_id].push({
+        id: it.id,
+        desc: it.description ?? "",
+        identification: "",
+        size: "",
+        hsn: "",
+        repair: 0,
+        calib: Number(it.unit_rate ?? 0),
+        qty: Number(it.qty ?? 1),
+      });
+    });
+
+    setSavedList((qRes.data ?? []).map((r: any) => {
+      const partyObj = partyMap[r.party_id];
+      return {
+        id: r.id,
+        quotationNo: r.quotation_no,
+        date: r.date ?? "",
+        clientName: partyObj?.name ?? r.party_id ?? "",
+        clientAddress: partyObj?.address ?? "",
+        clientGstin: partyObj?.gst_no ?? "",
+        kindAttn: r.kind_attn ?? "",
+        clientDcNo: r.client_dc_no ?? "",
+        clientDcDate: r.client_dc_date ?? "",
+        poNo: r.po_no ?? "",
+        discountPercent: Number(r.discount_percent ?? 0),
+        netTotal: Number(r.net_total ?? 0),
+        roundedTotal: Number(r.rounded_total ?? 0),
+        items: itemGroup[r.id] ?? (Array.isArray(r.items) ? r.items : []),
+        createdAt: r.created_at,
+      };
+    }));
     setListLoading(false);
   };
 
-  useEffect(() => { fetchSaved(); }, [canSave]);
+  useEffect(() => { fetchSaved(); }, [canSave, partyList.length]);
 
   // Unified PDF generator — creates identical PDF for both download and email attachment
   const buildQuotationPdfDoc = (data?: {
@@ -298,25 +342,40 @@ export default function QuotationPage() {
   const handleSaveQuotation = async () => {
     if (!canSave) return;
     setSaveMsg("");
-    const { error } = await supabase.from("quotations").upsert({
+    const partyObj = partyList.find(p => p.name === clientName);
+    if (!partyObj) { setSaveMsg("Error: Selected party not found in system registration."); return; }
+
+    const payload = {
       quotation_no:    quotationNo,
       date:            date || null,
-      client_name:     clientName,
-      client_address:  clientAddress,
-      client_gstin:    clientGSTIN,
-      kind_attn:       kindAttn,
-      client_dc_no:    clientDCNo,
+      party_id:        partyObj.id,
+      kind_attn:       kindAttn || null,
+      client_dc_no:    clientDCNo || null,
       client_dc_date:  clientDate || null,
-      po_no:           poNo,
+      po_no:           poNo || null,
       discount_percent: discountPercent,
       base_total:      baseTotal,
       discount_amount: discountAmount,
       net_total:       netTotal,
       rounded_total:   roundedTotal,
-      items:           items,
       created_by:      user?.email ?? "",
-    }, { onConflict: "quotation_no" });
+    };
+
+    const { data: qRow, error } = await supabase.from("quotations").upsert(payload, { onConflict: "quotation_no" }).select("id").single();
     if (error) { setSaveMsg("Error: " + error.message); return; }
+
+    if (qRow?.id && items.length > 0) {
+      await supabase.from("quotation_items").delete().eq("quotation_id", qRow.id);
+      const itemRows = items.map(it => ({
+        quotation_id: qRow.id,
+        description:  it.desc || "Calibration / Repair Service",
+        qty:          Number(it.qty) || 1,
+        unit_rate:    (Number(it.repair) + Number(it.calib)) || 0,
+        total_amount: ((Number(it.repair) + Number(it.calib)) * (Number(it.qty) || 1)) || 0,
+      }));
+      await supabase.from("quotation_items").insert(itemRows);
+    }
+
     setSaveMsg("Quotation saved successfully.");
     fetchSaved();
     setTimeout(() => setSaveMsg(""), 3000);

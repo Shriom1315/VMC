@@ -14,7 +14,8 @@ interface RangeRow {
 }
 
 interface EquipmentHistory {
-  id: number;
+  id: string;
+  equipmentId?: string | null;
   masterEquipmentName: string;
   calBy: string;
   calibrationDate: string;
@@ -58,20 +59,22 @@ const COLUMNS: ColumnDef[] = [
 
 export default function EquipmentHistoryPage() {
   const [records,     setRecords]     = useState<EquipmentHistory[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [form,        setForm]        = useState<Omit<EquipmentHistory, "id">>(EMPTY_FORM);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState<string | null>(null);
-  const [equipNames,  setEquipNames]  = useState<string[]>([]);
+  const [equipOptions, setEquipOptions] = useState<{ id: string; name: string }[]>([]);
   const rowsPerPage = 10;
 
-  // ── Fetch master equipment names (from gauges table) ──
+  // ── Fetch master equipment names (from equipments table) ──
   useEffect(() => {
-    supabase.from("gauges").select("gauge_name").order("gauge_name").then(({ data }) => {
-      setEquipNames((data ?? []).map((r: any) => r.gauge_name));
+    supabase.from("equipments").select("id, equipment_name").order("equipment_name").then(({ data }) => {
+      if (data && data.length > 0) {
+        setEquipOptions(data.map(r => ({ id: r.id, name: r.equipment_name })));
+      }
     });
   }, []);
 
@@ -82,14 +85,15 @@ export default function EquipmentHistoryPage() {
     const { data, error: err } = await supabase
       .from("equipment_history")
       .select("*")
-      .order("id", { ascending: true });
+      .order("created_at", { ascending: true });
     if (err) {
       setError(err.message);
     } else {
       setRecords(
         (data ?? []).map((r: any) => ({
           id:                   r.id,
-          masterEquipmentName:  r.master_equipment_name,
+          equipmentId:          r.equipment_id ?? r.equipment?.id ?? null,
+          masterEquipmentName:  r.equipment?.equipment_name ?? r.master_equipment_name ?? "",
           calBy:                r.cal_by ?? "",
           calibrationDate:      r.calibration_date ?? "",
           remark:               r.remark ?? "",
@@ -137,17 +141,20 @@ export default function EquipmentHistoryPage() {
   };
 
   // ── CRUD ──
-  const buildPayload = () => ({
-    master_equipment_name: form.masterEquipmentName,
-    cal_by:                form.calBy,
-    calibration_date:      form.calibrationDate || null,
-    remark:                form.remark,
-    calibration_due_dt:    form.calibrationDueDt || null,
-    format_no:             form.formatNo,
-    cal_certi_no:          form.calCertiNo,
-    traceability:          form.traceability,
-    ranges:                form.ranges,
-  });
+  const buildPayload = () => {
+    const matchedEquip = equipOptions.find(e => e.name === form.masterEquipmentName);
+    return {
+      equipment_id:          matchedEquip?.id ?? form.equipmentId ?? null,
+      cal_by:                form.calBy,
+      calibration_date:      form.calibrationDate || null,
+      remark:                form.remark,
+      calibration_due_dt:    form.calibrationDueDt || null,
+      format_no:             form.formatNo,
+      cal_certi_no:          form.calCertiNo,
+      traceability:          form.traceability,
+      ranges:                form.ranges,
+    };
+  };
 
   const handleSave = async () => {
     if (!form.masterEquipmentName.trim()) return;
@@ -176,6 +183,7 @@ export default function EquipmentHistoryPage() {
   const handleSelect = (rec: EquipmentHistory) => {
     setEditingId(rec.id);
     setForm({
+      equipmentId:         rec.equipmentId,
       masterEquipmentName: rec.masterEquipmentName,
       calBy:               rec.calBy,
       calibrationDate:     rec.calibrationDate,
@@ -252,7 +260,7 @@ export default function EquipmentHistoryPage() {
             <ComboSelect
               value={form.masterEquipmentName}
               onChange={v => setField("masterEquipmentName", v)}
-              options={equipNames}
+              options={equipOptions.map(e => e.name)}
               placeholder="Select an Option"
             />
           </div>

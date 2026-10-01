@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabase";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Gauge {
-  id: number;
+  id: string;
   gaugeName: string;
   isNo: string;
   nonNablNo: string;
@@ -51,7 +51,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function GaugeInfoPage() {
   const [gauges,      setGauges]      = useState<Gauge[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));

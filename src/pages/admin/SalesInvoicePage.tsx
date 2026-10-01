@@ -70,7 +70,8 @@ export default function SalesInvoicePage() {
   const [editingId,  setEditingId]  = useState<string | null>(null);
 
   // Dropdown data
-  const [partyNames,   setPartyNames]   = useState<string[]>([]);
+  const [partyOptions, setPartyOptions] = useState<{ id: string; name: string }[]>([]);
+  const [partyMap,     setPartyMap]     = useState<Record<string, string>>({});
   const [dispatchNos,  setDispatchNos]  = useState<string[]>([]);
 
   // Form state
@@ -90,7 +91,7 @@ export default function SalesInvoicePage() {
     if (err) { setError(err.message); }
     else {
       setInvoices((data ?? []).map((r: any) => ({
-        id: String(r.id), invoiceNo: r.invoice_no ?? "", party: r.party ?? "",
+        id: String(r.id), invoiceNo: r.invoice_no ?? "", party: partyMap[r.party_id] ?? r.party_id ?? "",
         dcRef: r.dc_ref ?? "—", invoiceDate: r.invoice_date ?? "",
         amount: Number(r.amount ?? 0), gstAmount: Number(r.gst_amount ?? 0),
         total: Number(r.total ?? 0), status: r.status ?? "draft",
@@ -100,14 +101,19 @@ export default function SalesInvoicePage() {
   };
 
   useEffect(() => {
-    fetchInvoices();
-    supabase.from("parties").select("name").order("name").then(({ data }) =>
-      setPartyNames((data ?? []).map((r: any) => r.name))
-    );
+    supabase.from("parties").select("id, name").order("name").then(({ data }) => {
+      const opts = (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
+      setPartyOptions(opts);
+      const map: Record<string, string> = {};
+      opts.forEach(p => { map[p.id] = p.name; });
+      setPartyMap(map);
+    });
     supabase.from("dispatches").select("dc_no").order("dispatch_date", { ascending: false }).then(({ data }) =>
       setDispatchNos((data ?? []).map((r: any) => r.dc_no).filter(Boolean))
     );
   }, []);
+
+  useEffect(() => { fetchInvoices(); }, [partyOptions.length]);
 
   const resetForm = () => {
     setInvoiceNo(""); setParty(""); setDcRef(""); setAmount("");
@@ -115,16 +121,19 @@ export default function SalesInvoicePage() {
     setStatus("draft"); setEditingId(null);
   };
 
-  const buildPayload = () => ({
-    invoice_no:   invoiceNo,
-    party,
-    dc_ref:       dcRef,
-    invoice_date: invoiceDate || null,
-    amount:       parseFloat(amount) || 0,
-    gst_amount:   gstAmount,
-    total,
-    status,
-  });
+  const buildPayload = () => {
+    const selectedParty = partyOptions.find(p => p.name === party || p.id === party);
+    return {
+      invoice_no:   invoiceNo,
+      party_id:     selectedParty?.id ?? null,
+      dc_ref:       dcRef,
+      invoice_date: invoiceDate || null,
+      amount:       parseFloat(amount) || 0,
+      gst_amount:   gstAmount,
+      total,
+      status,
+    };
+  };
 
   const handleSave = async () => {
     if (!invoiceNo.trim() || !party.trim()) { setError("Invoice No. and Party are required."); return; }
@@ -222,7 +231,7 @@ export default function SalesInvoicePage() {
               <label className={labelCls}>Party <span className="text-red-500">*</span></label>
               <select value={party} onChange={e => setParty(e.target.value)} className={`${fieldCls} appearance-none cursor-pointer`}>
                 <option value="">-- Select Party --</option>
-                {partyNames.map(n => <option key={n} value={n}>{n}</option>)}
+                {partyOptions.map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
               </select>
             </div>
             <div>

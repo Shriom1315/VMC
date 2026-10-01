@@ -12,7 +12,7 @@ type BillData = Omit<InwardBill, "id">;
 
 interface Props {
   initial:    BillData;          // initial values (EMPTY_BILL for new, bill data for edit)
-  editingId:  number | null;
+  editingId:  string | null;
   partyNames: string[];
   onSave:     (data: BillData) => void;
   onUpdate:   (data: BillData) => void;

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Plus, Search, Truck } from "lucide-react";
 import { useAuth, can } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
+import ComboSelect from "../../components/ComboSelect";
 
 interface DispatchEntry {
   id: string;
@@ -45,13 +46,31 @@ export default function DispatchPage() {
   const [trackingNo,   setTrackingNo]   = useState("");
   const [receivedBy,   setReceivedBy]   = useState("");
 
+  // Relational options
+  const [partyOptions, setPartyOptions] = useState<{ id: string; name: string }[]>([]);
+  const [partyMap,     setPartyMap]     = useState<Record<string, string>>({});
+  const [jobOptions,   setJobOptions]   = useState<{ id: string; lab_id: string; client_name: string; name: string }[]>([]);
+
+  useEffect(() => {
+    supabase.from("parties").select("id, name").order("name").then(({ data }) => {
+      const opts = (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
+      setPartyOptions(opts);
+      const map: Record<string, string> = {};
+      opts.forEach(p => { map[p.id] = p.name; });
+      setPartyMap(map);
+    });
+    supabase.from("calib_jobs").select("id, lab_id, client_name, name").order("lab_id", { ascending: false }).then(({ data }) => {
+      setJobOptions((data ?? []).map((r: any) => ({ id: r.id, lab_id: r.lab_id, client_name: r.client_name ?? "", name: r.name ?? "" })));
+    });
+  }, []);
+
   const fetchDispatches = async () => {
     setLoading(true);
     setError(null);
     const { data, error: err } = await supabase
       .from("dispatches")
       .select("*")
-      .order("dispatch_date", { ascending: false });
+      .order("created_at", { ascending: false });
     if (err) {
       setError(err.message);
     } else {
@@ -59,7 +78,7 @@ export default function DispatchPage() {
         (data ?? []).map((r: any) => ({
           id:           String(r.id),
           jobId:        r.job_id ?? "",
-          party:        r.party ?? "",
+          party:        partyMap[r.party_id] ?? r.party_id ?? "",
           instruments:  r.instruments ?? "",
           dcNo:         r.dc_no ?? "",
           dispatchDate: r.dispatch_date ?? "",
@@ -73,7 +92,7 @@ export default function DispatchPage() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchDispatches(); }, []);
+  useEffect(() => { fetchDispatches(); }, [partyOptions.length]);
 
   const filtered = dispatches.filter(d =>
     [d.id, d.party, d.instruments, d.dcNo].some(v => v.toLowerCase().includes(search.toLowerCase()))
@@ -81,9 +100,14 @@ export default function DispatchPage() {
 
   const handleCreate = async () => {
     if (!jobId || !party) return;
+    const selectedParty = partyOptions.find(p => p.name === party || p.id === party);
+    const selectedJob   = jobOptions.find(j => j.lab_id === jobId || j.id === jobId);
+    if (!selectedParty) { setError("Selected party not found in system."); return; }
+    if (!selectedJob) { setError("Selected Job ID not found in system."); return; }
+
     const { error: err } = await supabase.from("dispatches").insert({
-      job_id:        jobId,
-      party,
+      job_id:        selectedJob.id,
+      party_id:      selectedParty.id,
       instruments,
       dc_no:         dcNo,
       dispatch_date: dispatchDate,
@@ -98,8 +122,8 @@ export default function DispatchPage() {
     fetchDispatches();
   };
 
-  const inputCls = "w-full border border-border rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1";
+  const inputCls = "w-full border border-border rounded-lg px-3.5 py-2 text-sm text-text-primary bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange transition-all";
+  const labelCls = "block text-xs font-semibold text-text-secondary mb-1.5";
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">
@@ -135,15 +159,48 @@ export default function DispatchPage() {
             </div>
           </div>
           <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div><label className={labelCls}>Job ID</label><input value={jobId} onChange={e => setJobId(e.target.value)} className={inputCls} placeholder="JOB-003" /></div>
-            <div><label className={labelCls}>Party / Client</label><input value={party} onChange={e => setParty(e.target.value)} className={inputCls} placeholder="Client name" /></div>
+            <div>
+              <label className={labelCls}>Job ID</label>
+              <ComboSelect
+                value={jobId}
+                onChange={val => {
+                  setJobId(val);
+                  const matched = jobOptions.find(j => j.lab_id === val);
+                  if (matched) {
+                    if (!party) setParty(matched.client_name);
+                    if (!instruments) setInstruments(matched.name);
+                  }
+                }}
+                options={jobOptions.map(j => ({
+                  value: j.lab_id,
+                  label: j.lab_id,
+                  sublabel: `${j.client_name}${j.name ? ` • ${j.name}` : ""}`,
+                }))}
+                placeholder="Select or search Job ID"
+                allowCustom={true}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Party / Client</label>
+              <ComboSelect
+                value={party}
+                onChange={setParty}
+                options={partyOptions.map(p => p.name)}
+                placeholder="Select or search Client name"
+                allowCustom={true}
+              />
+            </div>
             <div><label className={labelCls}>Instruments</label><input value={instruments} onChange={e => setInstruments(e.target.value)} className={inputCls} placeholder="Instrument name (serial no.)" /></div>
-            <div><label className={labelCls}>DC No.</label><input value={dcNo} onChange={e => setDcNo(e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>DC No.</label><input value={dcNo} onChange={e => setDcNo(e.target.value)} className={inputCls} placeholder="e.g. DC/2026/001" /></div>
             <div><label className={labelCls}>Dispatch Date</label><input type="date" value={dispatchDate} onChange={e => setDispatchDate(e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Courier / Mode</label>
-              <select value={courier} onChange={e => setCourier(e.target.value)} className={inputCls}>
-                {["By Hand","DTDC","Blue Dart","Delhivery","Speed Post","Other"].map(c => <option key={c}>{c}</option>)}
-              </select>
+            <div>
+              <label className={labelCls}>Courier / Mode</label>
+              <ComboSelect
+                value={courier}
+                onChange={setCourier}
+                options={["By Hand", "DTDC", "Blue Dart", "Delhivery", "Speed Post", "Other"]}
+                placeholder="Select Courier / Mode"
+              />
             </div>
             <div><label className={labelCls}>Tracking No.</label><input value={trackingNo} onChange={e => setTrackingNo(e.target.value)} className={inputCls} placeholder="Optional" /></div>
             <div><label className={labelCls}>Received By</label><input value={receivedBy} onChange={e => setReceivedBy(e.target.value)} className={inputCls} placeholder="Name of person who received" /></div>

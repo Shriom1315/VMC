@@ -3,9 +3,10 @@ import { useState, useEffect } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
+import ComboSelect from "../../components/ComboSelect";
 
 interface Employee {
-  id: number;
+  id: string;
   name: string;
   designation: string;
   department: string;
@@ -40,7 +41,7 @@ const COLUMNS: ColumnDef[] = [
 
 export default function EmployeesPage() {
   const [employees,   setEmployees]   = useState<Employee[]>([]);
-  const [editingId,   setEditingId]   = useState<number | null>(null);
+  const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));
@@ -169,16 +170,13 @@ export default function EmployeesPage() {
           </div>
           <div>
             <label className={lc}>Designation</label>
-            <input
+            <ComboSelect
               value={designation}
-              onChange={e => setDesignation(e.target.value)}
-              list="designations-list"
-              className={fc}
+              onChange={setDesignation}
+              options={DESIGNATIONS}
               placeholder="Select or type..."
+              allowCustom={true}
             />
-            <datalist id="designations-list">
-              {DESIGNATIONS.map(d => <option key={d} value={d} />)}
-            </datalist>
           </div>
           <div>
             <label className={lc}>Department</label>

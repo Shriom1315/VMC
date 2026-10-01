@@ -12,6 +12,7 @@ import { supabase } from "../../lib/supabase";
 import SendEmailModal from "../../components/SendEmailModal";
 import { sendEmail, certificateEmailHtml, fetchPartyEmail } from "../../lib/emailService";
 import { robotoFont } from "../../lib/RobotoFont";
+import ComboSelect from "../../components/ComboSelect";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -69,6 +70,7 @@ export interface CalibJob {
   typeAReadings: { x1: number; x2: number; x3: number; avg: number; stdDev: number };
   stdDevNote: string;
   status: "pending" | "generated";
+  partyId?: string;
   _dbId?: string;
 }
 
@@ -281,35 +283,58 @@ export function generateCertPdfBase64(job: CalibJob): string {
   return dataUri.split(",")[1] ?? "";
 }
 
-// ─── DB row → CalibJob mapper ─────────────────────────────────────────────────
-
-function parseParams(raw: any): CalibParameter[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.map((p: any) => ({
-    parameter:    p.parameter    ?? "",
-    basicSize:    Number(p.basicSize    ?? p.basic_size    ?? 0),
-    specLimitMax: Number(p.specLimitMax ?? p.spec_limit_max ?? 0),
-    specLimitMin: Number(p.specLimitMin ?? p.spec_limit_min ?? 0),
-    wearLimit:    p.wearLimit !== undefined ? Number(p.wearLimit) : (p.wear_limit !== undefined ? Number(p.wear_limit) : null),
+function parse3NFParams(jobParams: any[]): CalibParameter[] {
+  if (!Array.isArray(jobParams) || jobParams.length === 0) return [];
+  const sorted = [...jobParams].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+  return sorted.map((p: any) => ({
+    parameter:    p.parameter_name ?? p.parameter ?? "",
+    basicSize:    Number(p.nominal_value ?? p.basicSize ?? p.basic_size ?? 0),
+    specLimitMax: Number(p.spec_limit_max ?? p.specLimitMax ?? 0),
+    specLimitMin: Number(p.spec_limit_min ?? p.specLimitMin ?? 0),
+    wearLimit:    p.wear_limit !== null && p.wear_limit !== undefined && p.wear_limit !== ""
+      ? Number(p.wear_limit)
+      : (p.wearLimit !== null && p.wearLimit !== undefined && p.wearLimit !== "" ? Number(p.wearLimit) : null),
   }));
 }
 
-function parseResults(raw: any): CalibResult[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.map((r: any) => ({
-    parameter: r.parameter ?? "",
-    row:       r.row       ?? "A",
-    x1:        Number(r.x1 ?? 0),
-    x2:        Number(r.x2 ?? 0),
-    x3:        Number(r.x3 ?? 0),
-    avg:       Number(r.avg ?? 0),
-  }));
+function parse3NFResults(jobParams: any[]): CalibResult[] {
+  if (!Array.isArray(jobParams)) return [];
+  const results: CalibResult[] = [];
+  jobParams.forEach((p: any) => {
+    const paramName = p.parameter_name ?? p.parameter ?? "";
+    const readings = Array.isArray(p.calib_job_readings) ? p.calib_job_readings : [];
+    readings.forEach((r: any) => {
+      results.push({
+        parameter: paramName,
+        row:       (r.location_name ?? r.row ?? "A") as "A" | "B",
+        x1:        Number(r.observed_x1 ?? r.x1 ?? 0),
+        x2:        Number(r.observed_x2 ?? r.x2 ?? 0),
+        x3:        Number(r.observed_x3 ?? r.x3 ?? 0),
+        avg:       Number(r.average_val ?? r.avg ?? 0),
+      });
+    });
+  });
+  return results;
 }
 
-function mapRow(r: any): CalibJob {
+function mapRow(
+  r: any,
+  partyMap?: Record<string, { name: string; email: string; address: string }>,
+  employeeMap?: Record<string, string>
+): CalibJob {
+  let pId = r.party_id ?? "";
+  if (!pId && r.client_name && partyMap) {
+    const foundEntry = Object.entries(partyMap).find(([, p]) => p.name === r.client_name);
+    if (foundEntry) pId = foundEntry[0];
+  }
+
+  const clientName = (partyMap && partyMap[pId]?.name) ?? (r.client_name && r.client_name !== pId ? r.client_name : "");
+  const clientAddress = (partyMap && partyMap[pId]?.address) ?? r.client_address ?? "";
+
   return {
     _dbId:               String(r.id),
     labId:               String(r.lab_id ?? r.id),
+    partyId:             pId,
     name:                r.name ?? "",
     identificationNo:    r.identification_no ?? "",
     specification:       r.specification ?? "",
@@ -329,8 +354,8 @@ function mapRow(r: any): CalibJob {
     calibMethodUse:      r.calib_method_use ?? "",
     toleranceMethod:     r.calib_method_use ?? "",
     standardEquipment:   Array.isArray(r.standard_equipment) ? r.standard_equipment : [],
-    clientName:          r.client_name ?? "",
-    clientAddress:       r.client_address ?? "",
+    clientName:          clientName,
+    clientAddress:       clientAddress,
     conditionOfGauge:    r.condition_of_gauge ?? "",
     dateReceived:        r.date_received ?? "",
     traceability:        r.traceability ?? "",
@@ -341,10 +366,14 @@ function mapRow(r: any): CalibJob {
     observation:         r.observation ?? "-",
     conformityStatement: r.conformity_statement ?? "-",
     remark:              r.remark ?? "",
-    calibratedBy:        r.calibrated_by ?? "",
-    approvedBy:          r.approved_by ?? "",
-    parameters:          parseParams(r.parameters),
-    results:             parseResults(r.results),
+    calibratedBy:        (employeeMap && employeeMap[r.calibrated_by_id]) ?? r.calibrated_by ?? "",
+    approvedBy:          (employeeMap && employeeMap[r.approved_by_id]) ?? r.approved_by ?? "",
+    parameters:          Array.isArray(r.calib_job_parameters) && r.calib_job_parameters.length > 0
+      ? parse3NFParams(r.calib_job_parameters)
+      : [],
+    results:             Array.isArray(r.calib_job_parameters) && r.calib_job_parameters.length > 0
+      ? parse3NFResults(r.calib_job_parameters)
+      : [],
     typeAReadings:       { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
     stdDevNote:          "",
     status:              r.status ?? "pending",
@@ -407,6 +436,9 @@ export default function CalibrationStatusPage() {
   const [genSaving,    setGenSaving]    = useState(false);
   const [genError,     setGenError]     = useState<string | null>(null);
   const [employeeNames, setEmployeeNames] = useState<string[]>([]);
+  const [employeeOptions, setEmployeeOptions] = useState<{ id: string; name: string }[]>([]);
+  const [partyMap, setPartyMap] = useState<Record<string, { name: string; email: string; address: string }>>({});
+  const [employeeMap, setEmployeeMap] = useState<Record<string, string>>({});
 
   // ── Email modal state ──
   const [certEmailModal,   setCertEmailModal]   = useState(false);
@@ -415,39 +447,95 @@ export default function CalibrationStatusPage() {
   const [pendingCertPdf,   setPendingCertPdf]   = useState("");
 
   useEffect(() => {
-    supabase.from("employees").select("name, designation").eq("is_active", true).order("name").then(({ data }) => {
+    supabase.from("employees").select("id, name, designation").eq("is_active", true).order("name").then(({ data }) => {
+      setEmployeeOptions((data ?? []).map((e: any) => ({ id: e.id, name: e.name })));
       setEmployeeNames((data ?? []).map((e: any) => `${e.name}${e.designation ? ` (${e.designation})` : ""}`));
+      const empM: Record<string, string> = {};
+      (data ?? []).forEach((e: any) => { empM[e.id] = e.name; });
+      setEmployeeMap(empM);
+    });
+    supabase.from("parties").select("id, name, email, address").order("name").then(({ data }) => {
+      const pM: Record<string, { name: string; email: string; address: string }> = {};
+      (data ?? []).forEach((p: any) => {
+        const cleanE = p.email && p.email.trim() !== "-" ? p.email.trim() : "";
+        pM[p.id] = { name: p.name, email: cleanE, address: p.address ?? "" };
+      });
+      setPartyMap(pM);
     });
   }, []);
+
+  const CALIB_JOBS_SELECT = `
+    *,
+    calib_job_parameters (
+      id, parameter_name, nominal_value, spec_limit_max, spec_limit_min, wear_limit, unit, display_order,
+      calib_job_readings (
+        id, location_name, observed_x1, observed_x2, observed_x3, average_val
+      )
+    )
+  `;
+
+  const enrichJobs = async (data: any[]) => {
+    return await Promise.all((data ?? []).map(async (r: any) => {
+      let partyId = r.party_id;
+      let jobParams = r.calib_job_parameters;
+
+      if ((!partyId || !Array.isArray(jobParams) || jobParams.length === 0) && r.inward_item_id) {
+        try {
+          const { data: itemData } = await supabase
+            .from("inward_items")
+            .select("size, upper_tolerance, lower_tolerance, method, gauge_type, unit, inward_bills(party_id)")
+            .eq("id", r.inward_item_id)
+            .maybeSingle();
+
+          if (itemData) {
+            if (!partyId && (itemData as any).inward_bills?.party_id) {
+              partyId = (itemData as any).inward_bills.party_id;
+              supabase.from("calib_jobs").update({ party_id: partyId }).eq("id", r.id).then();
+            }
+          }
+        } catch (e) {
+          console.warn("Failed to enrich job from inward item:", e);
+        }
+      }
+
+      return {
+        ...r,
+        party_id: partyId,
+      };
+    }));
+  };
 
   const handleViewPending = async () => {
     setError(null);
     const { data, error: err } = await supabase
-      .from("calib_jobs").select("*").eq("status", "pending")
+      .from("calib_jobs").select(CALIB_JOBS_SELECT).eq("status", "pending")
       .gte("calib_date", pendingFrom).lte("calib_date", pendingTo)
       .order("lab_id", { ascending: true });
     if (err) { setError(err.message); return; }
-    setPendingResults((data ?? []).map(mapRow));
+    const enriched = await enrichJobs(data ?? []);
+    setPendingResults(enriched.map(r => mapRow(r, partyMap, employeeMap)));
   };
 
   const handleViewGenerated = async () => {
     setError(null);
     const { data, error: err } = await supabase
-      .from("calib_jobs").select("*").eq("status", "generated")
+      .from("calib_jobs").select(CALIB_JOBS_SELECT).eq("status", "generated")
       .gte("calib_date", genFrom).lte("calib_date", genTo)
       .order("lab_id", { ascending: true });
     if (err) { setError(err.message); return; }
-    setGenResults((data ?? []).map(mapRow));
+    const enriched = await enrichJobs(data ?? []);
+    setGenResults(enriched.map(r => mapRow(r, partyMap, employeeMap)));
   };
 
   const handleVmcSearch = async () => {
     if (!vmcIdSearch.trim()) return;
     setError(null);
     const { data, error: err } = await supabase
-      .from("calib_jobs").select("*").ilike("lab_id", `%${vmcIdSearch.trim()}%`)
+      .from("calib_jobs").select(CALIB_JOBS_SELECT).ilike("lab_id", `%${vmcIdSearch.trim()}%`)
       .order("calib_date", { ascending: false });
     if (err) { setError(err.message); return; }
-    const results = (data ?? []).map(mapRow);
+    const enriched = await enrichJobs(data ?? []);
+    const results = enriched.map(r => mapRow(r, partyMap, employeeMap));
     setPendingResults(results.filter(j => j.status === "pending"));
     setGenResults(results.filter(j => j.status === "generated"));
   };
@@ -528,22 +616,77 @@ export default function CalibrationStatusPage() {
       avg: calcAvg(r.x1, r.x2, r.x3),
     }));
 
+    const finalParams = genJob.parameters.length > 0
+      ? genJob.parameters
+      : [
+          { parameter: "Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null },
+          { parameter: "No Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null }
+        ];
+
+    const calByEmp = employeeOptions.find(e => genCalibBy.includes(e.name) || e.id === genCalibBy);
+    const appByEmp = employeeOptions.find(e => genApprovedBy.includes(e.name) || e.id === genApprovedBy);
+
     const { error: err } = await supabase.from("calib_jobs").update({
       cert_no:              genCertNo,
       ulr_no:               genUlrNo,
       cert_issue_date:      genCalibDate || null,
       calib_date:           genCalibDate || null,
       next_calib_date:      genNextDate  || null,
-      calibrated_by:        genCalibBy,
-      approved_by:          genApprovedBy,
+      calibrated_by_id:     calByEmp?.id ?? null,
+      approved_by_id:       appByEmp?.id ?? null,
       observation:          genObs,
       conformity_statement: genConformity,
       remark:               genRemark,
-      results,
       status:               "generated",
     }).eq("id", genJob._dbId ?? genJob.labId);
 
     if (err) { setGenError(err.message); setGenSaving(false); return; }
+
+    // Save readings to calib_job_parameters and calib_job_readings in 3NF
+    const jobId = genJob._dbId ?? genJob.labId;
+    if (jobId) {
+      for (let idx = 0; idx < finalParams.length; idx++) {
+        const p = finalParams[idx];
+        let paramId: string | null = null;
+        const { data: exP } = await supabase
+          .from("calib_job_parameters")
+          .select("id")
+          .eq("job_id", jobId)
+          .eq("parameter_name", p.parameter)
+          .maybeSingle();
+
+        if (exP?.id) {
+          paramId = exP.id;
+        } else {
+          const { data: newP } = await supabase.from("calib_job_parameters").insert({
+            job_id: jobId,
+            parameter_name: p.parameter,
+            nominal_value: String(p.basicSize),
+            spec_limit_max: String(p.specLimitMax),
+            spec_limit_min: String(p.specLimitMin),
+            wear_limit: p.wearLimit !== null ? String(p.wearLimit) : null,
+            unit: "mm",
+            display_order: idx + 1,
+          }).select().single();
+          paramId = newP?.id ?? null;
+        }
+
+        if (paramId) {
+          await supabase.from("calib_job_readings").delete().eq("parameter_id", paramId);
+          const rowsForParam = measRows.filter(r => r.parameter === p.parameter);
+          for (const mr of rowsForParam) {
+            await supabase.from("calib_job_readings").insert({
+              parameter_id: paramId,
+              location_name: mr.row,
+              observed_x1: mr.x1 || "0",
+              observed_x2: mr.x2 || "0",
+              observed_x3: mr.x3 || "0",
+              average_val: String(calcAvg(mr.x1, mr.x2, mr.x3)),
+            });
+          }
+        }
+      }
+    }
 
     const completedJob: CalibJob = {
       ...genJob,
@@ -556,10 +699,17 @@ export default function CalibrationStatusPage() {
       observation:         genObs,
       conformityStatement: genConformity,
       remark:              genRemark,
+      parameters:          finalParams,
+      results:             results,
       status:              "generated",
     };
 
-    const pEmail = await fetchPartyEmail(genJob.clientName);
+    let pEmail = genJob.partyId && partyMap[genJob.partyId]?.email ? partyMap[genJob.partyId].email : "";
+    if (!pEmail || pEmail === "-") {
+      pEmail = await fetchPartyEmail(genJob.partyId || genJob.clientName);
+    }
+    if (pEmail === "-") pEmail = "";
+
     const pdfBase64 = generateCertPdfBase64(completedJob);
 
     setGenSaving(false);
@@ -576,7 +726,12 @@ export default function CalibrationStatusPage() {
   };
 
   const handleEmailCert = async (job: CalibJob) => {
-    const pEmail = await fetchPartyEmail(job.clientName);
+    let pEmail = job.partyId && partyMap[job.partyId]?.email ? partyMap[job.partyId].email : "";
+    if (!pEmail || pEmail === "-") {
+      pEmail = await fetchPartyEmail(job.partyId || job.clientName);
+    }
+    if (pEmail === "-") pEmail = "";
+
     const pdfBase64 = generateCertPdfBase64(job);
     setCertEmailJob(job);
     setCertClientEmail(pEmail);
@@ -811,12 +966,23 @@ export default function CalibrationStatusPage() {
                 </div>
                 <div>
                   <label className={labelCls}>Calibrated By</label>
-                  <input value={genCalibBy} onChange={e => setGenCalibBy(e.target.value)} list="emp-list" className={inputCls} />
-                  <datalist id="emp-list">{employeeNames.map(n => <option key={n} value={n} />)}</datalist>
+                  <ComboSelect
+                    value={genCalibBy}
+                    onChange={setGenCalibBy}
+                    options={employeeNames}
+                    placeholder="Select or enter employee"
+                    allowCustom={true}
+                  />
                 </div>
                 <div>
                   <label className={labelCls}>Approved By</label>
-                  <input value={genApprovedBy} onChange={e => setGenApprovedBy(e.target.value)} list="emp-list" className={inputCls} />
+                  <ComboSelect
+                    value={genApprovedBy}
+                    onChange={setGenApprovedBy}
+                    options={employeeNames}
+                    placeholder="Select or enter employee"
+                    allowCustom={true}
+                  />
                 </div>
                 <div>
                   <label className={labelCls}>Conformity Statement</label>

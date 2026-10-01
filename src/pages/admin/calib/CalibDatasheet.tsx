@@ -3,10 +3,26 @@ import { CalibJob } from "../CalibrationStatusPage";
 interface Props { job: CalibJob; }
 
 export default function CalibDatasheet({ job }: Props) {
-  const goResults    = job.results.filter(r => r.parameter === "Go");
-  const noGoResults  = job.results.filter(r => r.parameter === "No Go");
-  const goParam      = job.parameters.find(p => p.parameter === "Go");
-  const noGoParam    = job.parameters.find(p => p.parameter === "No Go");
+  const params = job.parameters && job.parameters.length > 0
+    ? job.parameters
+    : [
+        { parameter: "Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null },
+        { parameter: "No Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null }
+      ];
+
+  const goResults = job.results.filter(r => r.parameter === "Go").length > 0
+    ? job.results.filter(r => r.parameter === "Go")
+    : [
+        { parameter: "Go", row: "A" as const, x1: 0, x2: 0, x3: 0, avg: 0 },
+        { parameter: "Go", row: "B" as const, x1: 0, x2: 0, x3: 0, avg: 0 },
+      ];
+
+  const noGoResults = job.results.filter(r => r.parameter === "No Go").length > 0
+    ? job.results.filter(r => r.parameter === "No Go")
+    : [
+        { parameter: "No Go", row: "A" as const, x1: 0, x2: 0, x3: 0, avg: 0 },
+        { parameter: "No Go", row: "B" as const, x1: 0, x2: 0, x3: 0, avg: 0 },
+      ];
 
   const cell  = "border border-gray-400 px-2 py-1 text-[10pt]";
   const hcell = "border border-gray-400 px-2 py-1 text-[10pt] font-bold bg-gray-100 text-center";
@@ -115,7 +131,7 @@ export default function CalibDatasheet({ job }: Props) {
           </tr>
         </thead>
         <tbody>
-          {job.parameters.map((p, i) => (
+          {params.map((p, i) => (
             <tr key={i}>
               <td className={`${cell} font-bold`}>{p.parameter}</td>
               <td className={`${cell} text-center`}>{p.basicSize}</td>

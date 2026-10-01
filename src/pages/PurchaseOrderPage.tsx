@@ -37,12 +37,37 @@ export default function PurchaseOrderPage() {
 
   // Fetch available quotations for quick import
   const fetchQuotationsList = async () => {
-    const { data } = await supabase
-      .from("quotations")
-      .select("id, quotation_no, client_name, client_address, items, discount_percent, created_at")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (data) setQuotationsList(data);
+    const [quoRes, partyRes, itemRes] = await Promise.all([
+      supabase.from("quotations").select("*").order("created_at", { ascending: false }).limit(50),
+      supabase.from("parties").select("id, name, address"),
+      supabase.from("quotation_items").select("*"),
+    ]);
+
+    const pMap: Record<string, { name: string; address: string }> = {};
+    (partyRes.data ?? []).forEach((p: any) => { pMap[p.id] = { name: p.name, address: p.address ?? "" }; });
+
+    const itemGroup: Record<string, any[]> = {};
+    (itemRes.data ?? []).forEach((it: any) => {
+      if (!itemGroup[it.quotation_id]) itemGroup[it.quotation_id] = [];
+      itemGroup[it.quotation_id].push({
+        id:          it.id,
+        particular:  it.description ?? "",
+        qty:         Number(it.qty ?? 1),
+        calibration: Number(it.unit_rate ?? 0),
+        repair:      0,
+      });
+    });
+
+    const formatted = (quoRes.data ?? []).map((q: any) => ({
+      id:               q.id,
+      quotation_no:     q.quotation_no,
+      client_name:      pMap[q.party_id]?.name ?? "",
+      client_address:   pMap[q.party_id]?.address ?? "",
+      discount_percent: q.discount_percent ?? 0,
+      items:            itemGroup[q.id] ?? [],
+    }));
+
+    if (formatted.length > 0) setQuotationsList(formatted);
   };
 
   useEffect(() => {
@@ -55,15 +80,15 @@ export default function PurchaseOrderPage() {
     const qItems = Array.isArray(quo.items) ? quo.items : [];
     if (qItems.length > 0) {
       setItems(qItems.map((it: any, idx: number) => ({
-        id: String(Date.now() + idx),
-        poCode: it.hsn || it.poCode || it.code || "",
-        particular: it.desc || it.particular || "",
-        category: it.identification || it.category || "",
-        size: it.size || "",
-        qty: Math.max(1, Number(it.qty) || 1),
-        repair: Math.max(0, Number(it.repair) || 0),
-        calibration: Math.max(0, Number(it.calib || it.calibration) || 0),
-        discount: Math.max(0, Number(quo.discount_percent) || Number(it.discount) || 0),
+        id:          String(Date.now() + idx),
+        poCode:      it.hsn || it.poCode || it.code || "",
+        particular:  it.particular || it.desc || "",
+        category:    it.category || it.identification || "",
+        size:        it.size || "",
+        qty:         Math.max(1, Number(it.qty) || 1),
+        repair:      Math.max(0, Number(it.repair) || 0),
+        calibration: Math.max(0, Number(it.calibration || it.calib) || 0),
+        discount:    Math.max(0, Number(quo.discount_percent) || Number(it.discount) || 0),
       })));
     }
     setSaveMsg(`Loaded client & ${qItems.length} items from Quotation ${quo.quotation_no}`);
@@ -72,36 +97,49 @@ export default function PurchaseOrderPage() {
 
   const fetchClientDetails = async () => {
     const query = clientIdSearch.trim();
-    if (!query) { alert("Please enter a Quotation No / ID or Party ID."); return; }
+    if (!query) { alert("Please enter a Quotation No. or Client Name."); return; }
 
-    // 1. First search in quotations by quotation_no or id
+    // 1. Search in quotations by quotation_no
     const { data: quoData } = await supabase
       .from("quotations")
       .select("*")
-      .or(`quotation_no.ilike.%${query}%,id.eq.${!isNaN(Number(query)) ? query : 0}`)
+      .ilike("quotation_no", `%${query}%`)
       .limit(1);
 
     if (quoData && quoData.length > 0) {
-      loadQuotationData(quoData[0]);
+      const q = quoData[0];
+      const [pRes, itemRes] = await Promise.all([
+        supabase.from("parties").select("name, address").eq("id", q.party_id).single(),
+        supabase.from("quotation_items").select("*").eq("quotation_id", q.id),
+      ]);
+      const fullQuo = {
+        ...q,
+        client_name: pRes.data?.name ?? "",
+        client_address: pRes.data?.address ?? "",
+        items: (itemRes.data ?? []).map((it: any) => ({
+          particular: it.description ?? "",
+          qty: Math.max(1, Number(it.qty) || 1),
+          calibration: Number(it.unit_rate) || 0,
+          repair: 0,
+        })),
+      };
+      loadQuotationData(fullQuo);
       return;
     }
 
-    // 2. Fallback to parties table if numeric ID
-    const numId = parseInt(query);
-    if (!isNaN(numId)) {
-      const { data: partyData, error } = await supabase
-        .from("parties")
-        .select("name, address")
-        .eq("id", numId)
-        .single();
+    // 2. Fallback: Search in parties by name
+    const { data: partyData } = await supabase
+      .from("parties")
+      .select("name, address")
+      .ilike("name", `%${query}%`)
+      .limit(1);
 
-      if (!error && partyData) {
-        setCustomerName(partyData.name ?? "");
-        setAddress(partyData.address ?? "");
-        setSaveMsg(`Loaded client details for Party #${numId}`);
-        setTimeout(() => setSaveMsg(""), 3000);
-        return;
-      }
+    if (partyData && partyData.length > 0) {
+      setCustomerName(partyData[0].name ?? "");
+      setAddress(partyData[0].address ?? "");
+      setSaveMsg(`Loaded client details for ${partyData[0].name}`);
+      setTimeout(() => setSaveMsg(""), 3000);
+      return;
     }
 
     alert(`No Quotation or Client found matching "${query}".`);
@@ -127,22 +165,62 @@ export default function PurchaseOrderPage() {
     [items]
   );
 
+  // Relational options
+  const [partyList, setPartyList] = useState<{ id: string; name: string; address: string }[]>([]);
+  const [partyMap,  setPartyMap]  = useState<Record<string, { id: string; name: string; address: string }>>({});
+
+  useEffect(() => {
+    supabase.from("parties").select("id, name, address").order("name").then(({ data }) => {
+      const list = (data ?? []).map((r: any) => ({ id: r.id, name: r.name, address: r.address ?? "" }));
+      setPartyList(list);
+      const map: Record<string, { id: string; name: string; address: string }> = {};
+      list.forEach(p => { map[p.id] = p; });
+      setPartyMap(map);
+    });
+  }, []);
+
   // ── Fetch saved POs ──
   const fetchSaved = async () => {
     if (!canSave) return;
     setListLoading(true);
-    const { data } = await supabase.from("purchase_orders").select("*").order("created_at", { ascending: false });
-    setSavedList((data ?? []).map((r: any) => ({
-      id: r.id, poNumber: r.po_number, poDate: r.po_date ?? "",
-      customerName: r.customer_name ?? "", address: r.address ?? "",
-      totalAmount: Number(r.total_amount ?? 0),
-      items: Array.isArray(r.items) ? r.items : [],
-      createdAt: r.created_at,
-    })));
+    const [poRes, itemRes] = await Promise.all([
+      supabase.from("purchase_orders").select("*").order("created_at", { ascending: false }),
+      supabase.from("purchase_order_items").select("*"),
+    ]);
+
+    const itemGroup: Record<string, POItem[]> = {};
+    (itemRes.data ?? []).forEach((it: any) => {
+      if (!itemGroup[it.po_id]) itemGroup[it.po_id] = [];
+      itemGroup[it.po_id].push({
+        id:          it.id,
+        poCode:      "",
+        particular:  it.description ?? "",
+        category:    "",
+        size:        "",
+        qty:         Number(it.qty ?? 1),
+        repair:      0,
+        calibration: Number(it.unit_rate ?? 0),
+        discount:    0,
+      });
+    });
+
+    setSavedList((poRes.data ?? []).map((r: any) => {
+      const pObj = partyMap[r.party_id];
+      return {
+        id:           r.id,
+        poNumber:     r.po_number,
+        poDate:       r.po_date ?? "",
+        customerName: pObj?.name ?? r.party_id ?? "",
+        address:      pObj?.address ?? "",
+        totalAmount:  Number(r.total_amount ?? 0),
+        items:        itemGroup[r.id] ?? (Array.isArray(r.items) ? r.items : []),
+        createdAt:    r.created_at,
+      };
+    }));
     setListLoading(false);
   };
 
-  useEffect(() => { fetchSaved(); }, [canSave]);
+  useEffect(() => { fetchSaved(); }, [canSave, partyList.length]);
 
   // ── View saved PO — load into form ──
   const handleViewPO = (po: SavedPO) => {
@@ -190,18 +268,35 @@ export default function PurchaseOrderPage() {
   const handleSavePO = async () => {
     if (!canSave) return;
     setSaveMsg("");
-    const { error } = await supabase.from("purchase_orders").upsert({
-      po_number:     poNumber,
-      po_date:       poDate || null,
-      customer_name: customerName,
-      address,
-      total_qty:     summary.qty,
-      total_amount:  summary.total,
-      items,
-      created_by:    user?.email ?? "",
-    }, { onConflict: "po_number" });
+    const partyObj = partyList.find(p => p.name === customerName);
+    if (!partyObj) { setSaveMsg("Error: Selected customer not found in system registration."); return; }
+
+    const payload = {
+      po_number:    poNumber,
+      po_date:      poDate || null,
+      party_id:     partyObj.id,
+      total_qty:    summary.qty,
+      total_amount: summary.total,
+      created_by:   user?.email ?? "",
+    };
+
+    const { data: poRow, error } = await supabase.from("purchase_orders").upsert(payload, { onConflict: "po_number" }).select("id").single();
     if (error) { setSaveMsg("Error: " + error.message); }
-    else { setSaveMsg("Purchase Order saved successfully."); fetchSaved(); }
+    else {
+      if (poRow?.id && items.length > 0) {
+        await supabase.from("purchase_order_items").delete().eq("po_id", poRow.id);
+        const itemRows = items.map(it => ({
+          po_id:        poRow.id,
+          description:  it.particular || "Calibration Service",
+          qty:          Number(it.qty) || 1,
+          unit_rate:    calcRate(it),
+          total_amount: calcTotal(it),
+        }));
+        await supabase.from("purchase_order_items").insert(itemRows);
+      }
+      setSaveMsg("Purchase Order saved successfully.");
+      fetchSaved();
+    }
     setTimeout(() => setSaveMsg(""), 3000);
   };
 
