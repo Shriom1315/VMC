@@ -1,37 +1,23 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;1,14..32,400&family=JetBrains+Mono:wght@400;500&display=swap');
-@import "tailwindcss";
 
-@theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-display: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
-
-  --color-brand-orange: #e85d04;
-  --color-brand-orange-light: #fff3ec;
-
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f9fafb;
-  --color-surface-muted: #f3f4f6;
-
-  --color-border: #e5e7eb;
-  --color-border-strong: #d1d5db;
-
-  --color-text-primary: #111827;
-  --color-text-secondary: #6b7280;
-  --color-text-muted: #9ca3af;
-
-  /* keep legacy names so existing pages don't break */
-  --color-industrial-bg: #f9fafb;
-  --color-industrial-surface: #ffffff;
-  --color-industrial-low: #f3f4f6;
-  --color-industrial-high: #e5e7eb;
-  --color-industrial-highest: #d1d5db;
-  --color-industrial-outline: #9ca3af;
-  --color-industrial-text: #111827;
-  --color-industrial-text-variant: #6b7280;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 @layer base {
+  :root {
+    --color-brand-orange: #e85d04;
+    --color-brand-orange-light: #fff3ec;
+    --color-surface: #ffffff;
+    --color-surface-subtle: #f9fafb;
+    --color-surface-muted: #f3f4f6;
+    --color-border: #e5e7eb;
+    --color-border-strong: #d1d5db;
+    --color-text-primary: #111827;
+    --color-text-secondary: #6b7280;
+    --color-text-muted: #9ca3af;
+  }
+
   body {
     @apply bg-surface-subtle text-text-primary antialiased selection:bg-brand-orange selection:text-white;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -39,6 +25,19 @@
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-semibold tracking-tight;
+  }
+
+  /* Safe fallback for buttons on legacy browsers */
+  button, [role="button"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* Ensure SVG icons never collapse or vanish */
+  svg.lucide, svg {
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: middle;
   }
 }
 
@@ -55,7 +54,7 @@
     @apply border border-border;
   }
 
-  /* Crosshair decorations — kept but toned down */
+  /* Crosshair decorations */
   .crosshair {
     @apply absolute pointer-events-none;
   }

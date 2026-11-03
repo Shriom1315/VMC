@@ -1,4 +1,4 @@
-import tailwindcss from '@tailwindcss/vite';
+import legacy from '@vitejs/plugin-legacy';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
@@ -12,7 +12,11 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      tailwindcss(),
+      legacy({
+        targets: ['chrome >= 109', 'edge >= 109', 'firefox >= 115', 'safari >= 14'],
+        additionalLegacyPolyfills: ['regenerator-runtime/runtime'],
+        renderModernChunks: true,
+      }),
       {
         name: 'gmail-smtp-server-plugin',
         configureServer(server) {
@@ -92,6 +96,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      target: 'chrome109',
       rollupOptions: {
         output: {
           manualChunks(id) {
