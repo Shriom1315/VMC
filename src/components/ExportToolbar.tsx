@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Copy, Check, Download, Printer, Columns, FileSpreadsheet } from "lucide-react";
 
 export interface ColumnDef {
   key: string;
@@ -104,7 +104,6 @@ export default function ExportToolbar({
   };
 
   const handleExcel = () => {
-    // Simple TSV wrapped in Excel-compatible HTML table
     const header = `<tr>${visibleCols.map(c => `<th>${c.label}</th>`).join("")}</tr>`;
     const rows   = data.map(row =>
       `<tr>${visibleCols.map(c => `<td>${row[c.key] ?? ""}</td>`).join("")}</tr>`
@@ -114,7 +113,6 @@ export default function ExportToolbar({
   };
 
   const handlePDF = () => {
-    // Open a minimal print window with just the table
     const header = `<tr style="background:#f3f4f6">${visibleCols.map(c => `<th style="padding:6px 10px;border:1px solid #d1d5db;font-size:11px">${c.label}</th>`).join("")}</tr>`;
     const rows   = data.map(row =>
       `<tr>${visibleCols.map(c => `<td style="padding:5px 10px;border:1px solid #d1d5db;font-size:11px">${row[c.key] ?? ""}</td>`).join("")}</tr>`
@@ -130,48 +128,74 @@ export default function ExportToolbar({
   };
 
   const handlePrint = () => {
-    handlePDF(); // same as PDF but triggers print dialog
+    handlePDF();
   };
 
   const toggleColumn = (key: string) => {
     if (visible.includes(key)) {
-      if (visible.length === 1) return; // keep at least one
+      if (visible.length === 1) return;
       setVisible(visible.filter(k => k !== key));
     } else {
       setVisible([...visible, key]);
     }
   };
 
-  const btnCls = "text-xs font-medium px-2.5 py-1 border border-border rounded text-text-secondary hover:bg-surface-muted transition-colors";
+  const btnCls =
+    "inline-flex items-center justify-center gap-1 text-[11px] font-medium px-2.5 py-1.5 bg-white border border-border rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-subtle transition-colors shadow-2xs cursor-pointer select-none whitespace-nowrap";
 
   return (
-    <div className="flex items-center gap-1 flex-wrap">
-      <button onClick={handleCopy}  className={btnCls}>{copied ? "Copied!" : "Copy"}</button>
-      <button onClick={handleCSV}   className={btnCls}>CSV</button>
-      <button onClick={handleExcel} className={btnCls}>Excel</button>
-      <button onClick={handlePDF}   className={btnCls}>PDF</button>
-      <button onClick={handlePrint} className={btnCls}>Print</button>
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <button type="button" onClick={handleCopy} className={btnCls} title="Copy table to clipboard">
+        {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+        <span>{copied ? "Copied" : "Copy"}</span>
+      </button>
+      <button type="button" onClick={handleCSV} className={btnCls} title="Download CSV">
+        <span>CSV</span>
+      </button>
+      <button type="button" onClick={handleExcel} className={btnCls} title="Download Excel (XLS)">
+        <span>Excel</span>
+      </button>
+      <button type="button" onClick={handlePDF} className={btnCls} title="Export PDF">
+        <span>PDF</span>
+      </button>
+      <button type="button" onClick={handlePrint} className={btnCls} title="Print table">
+        <Printer size={12} />
+        <span className="hidden sm:inline">Print</span>
+      </button>
 
       {/* Column visibility dropdown */}
       <div className="relative" ref={menuRef}>
         <button
+          type="button"
           onClick={() => setShowColMenu(v => !v)}
           className={`${btnCls} flex items-center gap-1`}
+          title="Toggle visible columns"
         >
-          Column visibility <ChevronDown size={11} className={`transition-transform ${showColMenu ? "rotate-180" : ""}`} />
+          <Columns size={12} />
+          <span className="hidden sm:inline">Column visibility</span>
+          <span className="sm:hidden">Columns</span>
+          <ChevronDown
+            size={11}
+            className={`transition-transform duration-150 ${showColMenu ? "rotate-180" : ""}`}
+          />
         </button>
         {showColMenu && (
-          <div className="absolute right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg z-50 min-w-[160px] py-1">
+          <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 bg-white border border-border rounded-xl shadow-lg z-50 min-w-[180px] max-h-64 overflow-y-auto py-1 animate-fadeIn">
+            <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-text-muted border-b border-border tracking-wider">
+              Toggle Columns
+            </div>
             {columns.map(col => (
-              <label key={col.key}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-text-primary hover:bg-surface-muted cursor-pointer">
+              <label
+                key={col.key}
+                className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-primary hover:bg-surface-muted cursor-pointer transition-colors"
+              >
                 <input
                   type="checkbox"
                   checked={visible.includes(col.key)}
                   onChange={() => toggleColumn(col.key)}
-                  className="accent-brand-orange"
+                  className="rounded border-border text-[#0073b7] focus:ring-[#0073b7]"
                 />
-                {col.label}
+                <span className="truncate">{col.label}</span>
               </label>
             ))}
           </div>

@@ -1,6 +1,6 @@
+import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { useState, useEffect } from "react";
-import { Search, Building2 } from "lucide-react";
+import { Search, Building2, Trash2, Edit2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import ComboSelect from "../../components/ComboSelect";
@@ -23,13 +23,13 @@ interface Firm {
 const GST_TYPES = ["CGST/SGST", "IGST", "Exempt"];
 
 const COLUMNS: ColumnDef[] = [
-  { key: "firmName",   label: "Firm Name"   },
-  { key: "phone",      label: "Phone"       },
-  { key: "email",      label: "Email"       },
-  { key: "gstNo",      label: "GST No"      },
-  { key: "panNo",      label: "PAN No"      },
-  { key: "bankName",   label: "Bank"        },
-  { key: "isDefault",  label: "Default"     },
+  { key: "firmName",   label: "FIRM NAME"   },
+  { key: "phone",      label: "PHONE"       },
+  { key: "email",      label: "EMAIL"       },
+  { key: "gstNo",      label: "GST NO."     },
+  { key: "panNo",      label: "PAN NO."     },
+  { key: "bankName",   label: "BANK NAME"   },
+  { key: "isDefault",  label: "DEFAULT"     },
 ];
 
 export default function FirmCreationPage() {
@@ -37,10 +37,10 @@ export default function FirmCreationPage() {
   const [editingId,   setEditingId]   = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize,    setPageSize]    = useState(10);
   const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState<string | null>(null);
-  const rowsPerPage = 10;
 
   const [firmName,   setFirmName]   = useState("");
   const [address,    setAddress]    = useState("");
@@ -86,13 +86,21 @@ export default function FirmCreationPage() {
   };
 
   const buildPayload = () => ({
-    firm_name:  firmName, address, phone, email,
-    gst_no:     gstNo, gst_type: gstType, pan_no: panNo,
-    bank_name:  bankName, account_no: accountNo, ifsc_code: ifscCode,
+    firm_name:  firmName.trim(),
+    address:    address.trim(),
+    phone:      phone.trim(),
+    email:      email.trim(),
+    gst_no:     gstNo.trim(),
+    gst_type:   gstType,
+    pan_no:     panNo.trim(),
+    bank_name:  bankName.trim(),
+    account_no: accountNo.trim(),
+    ifsc_code:  ifscCode.trim(),
     is_default: isDefault,
   });
 
-  const handleSave = async () => {
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!firmName.trim()) { setError("Firm Name is required."); return; }
     setError(null);
     const { error: err } = await supabase.from("firms").insert(buildPayload());
@@ -100,158 +108,226 @@ export default function FirmCreationPage() {
     resetForm(); fetchFirms();
   };
 
-  const handleUpdate = async () => {
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (editingId === null) return;
+    if (!firmName.trim()) { setError("Firm Name is required."); return; }
+    setError(null);
     const { error: err } = await supabase.from("firms").update(buildPayload()).eq("id", editingId);
     if (err) { setError(err.message); return; }
     resetForm(); fetchFirms();
   };
 
-  const handleDelete = async () => {
-    if (editingId === null) return;
-    const { error: err } = await supabase.from("firms").delete().eq("id", editingId);
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Are you sure you want to delete firm "${name}"?`)) return;
+    const { error: err } = await supabase.from("firms").delete().eq("id", id);
     if (err) { setError(err.message); return; }
-    resetForm(); fetchFirms();
+    if (editingId === id) resetForm();
+    fetchFirms();
   };
 
   const handleSelect = (f: Firm) => {
     setEditingId(f.id); setFirmName(f.firmName); setAddress(f.address);
-    setPhone(f.phone); setEmail(f.email); setGstNo(f.gstNo); setGstType(f.gstType);
+    setPhone(f.phone); setEmail(f.email); setGstNo(f.gstNo); setGstType(f.gstType || "CGST/SGST");
     setPanNo(f.panNo); setBankName(f.bankName); setAccountNo(f.accountNo);
     setIfscCode(f.ifscCode); setIsDefault(f.isDefault);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const filtered   = firms.filter(f =>
-    [f.firmName, f.gstNo, f.email, f.phone].some(v =>
+  const filtered = firms.filter(f =>
+    [f.firmName, f.gstNo, f.email, f.phone, f.panNo, f.bankName].some(v =>
       v.toLowerCase().includes(searchQuery.toLowerCase())
     )
   );
-  const totalPages = Math.ceil(filtered.length / rowsPerPage);
-  const paginated  = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+  const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+  const paginated  = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const exportData = filtered.map(f => ({
     firmName: f.firmName, phone: f.phone, email: f.email,
     gstNo: f.gstNo, panNo: f.panNo, bankName: f.bankName,
     isDefault: f.isDefault ? "Yes" : "No",
   }));
 
-  const fc = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const lc = "block text-xs font-medium text-text-secondary mb-1";
+  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7] transition-colors";
+  const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">
-      <div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" />
+      <div className="w-6 h-6 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
       className="w-full flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-text-primary">Firm Creation</h1>
-        <p className="text-xs text-text-secondary mt-0.5">Manage billing firm profiles used across invoices and challans</p>
-      </div>
-
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5">{error}</div>}
-
-      {/* Form */}
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <span className="text-sm font-semibold text-text-primary flex items-center gap-2">
-            <Building2 size={15} className="text-brand-orange" />
-            {editingId !== null ? `Editing Firm #${editingId}` : "Add Firm"}
-          </span>
-          {editingId !== null && <button onClick={resetForm} className="text-xs text-text-muted hover:text-text-primary">✕ Cancel</button>}
+      
+      {/* Page Header: TABLES / Firm Master */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] bg-blue-50/50 flex items-center justify-center text-[#0073b7] shadow-sm">
+          <Building2 size={22} />
         </div>
-
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-          <div className="md:col-span-2">
-            <label className={lc}>Firm Name <span className="text-red-500">*</span></label>
-            <input value={firmName} onChange={e => setFirmName(e.target.value)} className={fc} placeholder="Vikramaditya Metrology Center LLP" />
-          </div>
-          <div className="md:col-span-2">
-            <label className={lc}>Address</label>
-            <input value={address} onChange={e => setAddress(e.target.value)} className={fc} placeholder="Plot No., MIDC, Kolhapur..." />
-          </div>
-          <div>
-            <label className={lc}>Phone</label>
-            <input value={phone} onChange={e => setPhone(e.target.value)} className={fc} placeholder="9503601616" />
-          </div>
-          <div>
-            <label className={lc}>Email</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} className={fc} placeholder="lab@example.com" />
-          </div>
-          <div>
-            <label className={lc}>GST No.</label>
-            <input value={gstNo} onChange={e => setGstNo(e.target.value)} className={fc} placeholder="27AAACE..." />
-          </div>
-          <div>
-            <label className={lc}>GST Type</label>
-            <ComboSelect value={gstType} onChange={setGstType} options={GST_TYPES} />
-          </div>
-          <div>
-            <label className={lc}>PAN No.</label>
-            <input value={panNo} onChange={e => setPanNo(e.target.value)} className={fc} placeholder="AAAAA0000A" />
-          </div>
-          <div>
-            <label className={lc}>Bank Name</label>
-            <input value={bankName} onChange={e => setBankName(e.target.value)} className={fc} placeholder="State Bank of India" />
-          </div>
-          <div>
-            <label className={lc}>Account No.</label>
-            <input value={accountNo} onChange={e => setAccountNo(e.target.value)} className={fc} placeholder="0000000000" />
-          </div>
-          <div>
-            <label className={lc}>IFSC Code</label>
-            <input value={ifscCode} onChange={e => setIfscCode(e.target.value)} className={fc} placeholder="SBIN0000000" />
-          </div>
-          <div className="flex items-center gap-2 mt-1">
-            <input type="checkbox" id="isDefault" checked={isDefault} onChange={e => setIsDefault(e.target.checked)}
-              className="w-4 h-4 accent-brand-orange cursor-pointer" />
-            <label htmlFor="isDefault" className="text-sm text-text-primary cursor-pointer">Set as default billing firm</label>
-          </div>
-        </div>
-
-        <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
-          <button onClick={handleSave} disabled={editingId !== null}
-            className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Save</button>
-          <button onClick={handleUpdate} disabled={editingId === null}
-            className="border border-border text-text-primary text-xs font-medium px-5 py-2 rounded-lg hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Update</button>
-          <button onClick={handleDelete} disabled={editingId === null}
-            className="border border-red-200 text-red-600 text-xs font-medium px-5 py-2 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Delete</button>
-          {editingId !== null && <button onClick={resetForm} className="text-xs text-text-secondary hover:text-text-primary px-2">Cancel</button>}
+        <div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted">TABLES</span>
+          <h1 className="text-xl font-bold text-text-primary tracking-tight">Firm Master</h1>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">Registered Firms</h2>
-            <p className="text-xs text-text-secondary mt-0.5">{filtered.length} records</p>
+      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">{error}</div>}
+
+      {/* ── CARD 1: FORM (Blue #0073b7 for New, Red #d9534f for Edit) ── */}
+      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className={`${editingId !== null ? "bg-[#d9534f]" : "bg-[#0073b7]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between`}>
+          <span>{editingId !== null ? `Edit Firm Form` : "New Firm Form"}</span>
+          {editingId !== null && (
+            <button onClick={resetForm} className="text-white hover:text-white/80 text-xs font-semibold underline">
+              Cancel Edit
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={editingId !== null ? handleUpdate : handleSave} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <label className={labelCls}>Firm Name <span className="text-red-500">*</span></label>
+              <input value={firmName} onChange={e => setFirmName(e.target.value)} required className={inputCls} placeholder="Vikramaditya Metrology Center LLP" />
+            </div>
+            <div className="md:col-span-2">
+              <label className={labelCls}>Address</label>
+              <input value={address} onChange={e => setAddress(e.target.value)} className={inputCls} placeholder="Plot No., MIDC, Kolhapur..." />
+            </div>
+            <div>
+              <label className={labelCls}>Phone</label>
+              <input value={phone} onChange={e => setPhone(e.target.value)} className={inputCls} placeholder="9503601616" />
+            </div>
+            <div>
+              <label className={labelCls}>Email</label>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} placeholder="lab@example.com" />
+            </div>
+            <div>
+              <label className={labelCls}>GST No.</label>
+              <input value={gstNo} onChange={e => setGstNo(e.target.value)} className={inputCls} placeholder="27AAACE..." />
+            </div>
+            <div>
+              <label className={labelCls}>GST Type</label>
+              <ComboSelect value={gstType} onChange={setGstType} options={GST_TYPES} />
+            </div>
+            <div>
+              <label className={labelCls}>PAN No.</label>
+              <input value={panNo} onChange={e => setPanNo(e.target.value)} className={inputCls} placeholder="AAAAA0000A" />
+            </div>
+            <div>
+              <label className={labelCls}>Bank Name</label>
+              <input value={bankName} onChange={e => setBankName(e.target.value)} className={inputCls} placeholder="State Bank of India" />
+            </div>
+            <div>
+              <label className={labelCls}>Account No.</label>
+              <input value={accountNo} onChange={e => setAccountNo(e.target.value)} className={inputCls} placeholder="0000000000" />
+            </div>
+            <div>
+              <label className={labelCls}>IFSC Code</label>
+              <input value={ifscCode} onChange={e => setIfscCode(e.target.value)} className={inputCls} placeholder="SBIN0000000" />
+            </div>
+            <div className="flex items-center gap-2 mt-1 md:col-span-2">
+              <input type="checkbox" id="isDefault" checked={isDefault} onChange={e => setIsDefault(e.target.checked)}
+                className="w-4 h-4 accent-[#0073b7] cursor-pointer" />
+              <label htmlFor="isDefault" className="text-xs text-text-primary cursor-pointer select-none">Set as default billing firm</label>
+            </div>
           </div>
+
+          <div className="pt-2 flex items-center gap-2">
+            {editingId !== null ? (
+              <>
+                <button type="submit"
+                  className="px-5 py-1.5 bg-[#d9534f] hover:bg-red-700 text-white text-xs font-semibold rounded shadow-sm transition-colors">
+                  Update
+                </button>
+                <button type="button" onClick={resetForm}
+                  className="px-5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded shadow-sm border border-border transition-colors">
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="submit"
+                  className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors">
+                  Save
+                </button>
+                <button type="button" onClick={resetForm}
+                  className="px-5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded shadow-sm border border-border transition-colors">
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+        </form>
+      </div>
+
+      {/* ── CARD 2: DATA TABLE (Blue Header #0073b7) ── */}
+      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+          <span>Data Table</span>
+        </div>
+
+        {/* Controls Bar */}
+        <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-text-secondary">Show</span>
+            <select
+              value={pageSize}
+              onChange={e => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            <span className="text-text-secondary">entries</span>
+          </div>
+
           <div className="flex items-center gap-3 flex-wrap">
-            <ExportToolbar data={exportData} columns={COLUMNS} filename="firms"
-              visibleColumns={visibleCols} onVisibilityChange={cols => { setVisibleCols(cols); setCurrentPage(1); }} />
+            <ExportToolbar
+              data={exportData}
+              columns={COLUMNS}
+              filename="firms"
+              visibleColumns={visibleCols}
+              onVisibilityChange={cols => {
+                setVisibleCols(cols);
+                setCurrentPage(1);
+              }}
+            />
+
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-text-secondary">Search:</span>
+              <span className="text-text-secondary">Search:</span>
               <div className="relative">
                 <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-                <input value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                  className="border border-border rounded-md text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44" placeholder="" />
+                <input
+                  value={searchQuery}
+                  onChange={e => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="border border-border rounded text-xs pl-7 pr-3 py-1 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] w-full md:w-48"
+                  placeholder=""
+                />
               </div>
             </div>
           </div>
         </div>
+
+        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[900px]">
-            <thead className="bg-surface-muted border-b border-border">
+            <thead className="bg-[#222d32] text-white font-semibold">
               <tr>
                 {COLUMNS.filter(c => visibleCols.includes(c.key)).map(col => (
-                  <th key={col.key} className="px-3 py-2.5 text-xs font-medium text-text-secondary border-r border-border">
-                    <span className="flex items-center gap-1">{col.label} <span className="text-text-muted">↕</span></span>
+                  <th key={col.key} className="py-2.5 px-3 border border-gray-700">
+                    {col.label}
                   </th>
                 ))}
-                <th className="px-3 py-2.5 text-xs font-medium text-text-secondary">Action</th>
+                <th className="py-2.5 px-3 border border-gray-700 text-center w-28">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -259,35 +335,45 @@ export default function FirmCreationPage() {
                 <tr><td colSpan={visibleCols.length + 1} className="px-4 py-10 text-center text-text-muted">No firms registered yet.</td></tr>
               ) : paginated.map((f, i) => (
                 <tr key={f.id}
-                  className={`hover:bg-surface-subtle transition-colors ${editingId === f.id ? "bg-brand-orange-light" : i % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}`}>
-                  {visibleCols.includes("firmName")  && <td className="px-3 py-2.5 font-medium text-text-primary border-r border-border">{f.firmName}</td>}
-                  {visibleCols.includes("phone")     && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{f.phone}</td>}
-                  {visibleCols.includes("email")     && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{f.email}</td>}
-                  {visibleCols.includes("gstNo")     && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{f.gstNo}</td>}
-                  {visibleCols.includes("panNo")     && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{f.panNo}</td>}
-                  {visibleCols.includes("bankName")  && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{f.bankName}</td>}
+                  className={`hover:bg-surface-subtle transition-colors text-[11.5px] ${editingId === f.id ? "bg-red-50/40" : i % 2 === 0 ? "bg-white" : "bg-surface-subtle/30"}`}>
+                  {visibleCols.includes("firmName")  && <td className="py-2.5 px-3 font-semibold text-text-primary border-r border-border">{f.firmName}</td>}
+                  {visibleCols.includes("phone")     && <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">{f.phone}</td>}
+                  {visibleCols.includes("email")     && <td className="py-2.5 px-3 text-text-secondary border-r border-border">{f.email}</td>}
+                  {visibleCols.includes("gstNo")     && <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">{f.gstNo}</td>}
+                  {visibleCols.includes("panNo")     && <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">{f.panNo}</td>}
+                  {visibleCols.includes("bankName")  && <td className="py-2.5 px-3 text-text-secondary border-r border-border">{f.bankName}</td>}
                   {visibleCols.includes("isDefault") && (
-                    <td className="px-3 py-2.5 border-r border-border">
+                    <td className="py-2.5 px-3 border-r border-border">
                       {f.isDefault && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Default</span>}
                     </td>
                   )}
-                  <td className="px-3 py-2.5 text-center">
-                    <button onClick={() => handleSelect(f)}
-                      className="bg-brand-orange text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-orange-700 transition-colors">Select</button>
+                  <td className="py-2.5 px-3 text-center">
+                    <div className="inline-flex items-center justify-center gap-1.5">
+                      <button onClick={() => handleSelect(f)}
+                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-2xs">
+                        Edit
+                      </button>
+                      <button onClick={() => handleDelete(f.id, f.firmName)}
+                        className="bg-[#d9534f] hover:bg-red-700 text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-2xs"
+                        title="Delete Firm">
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+
         <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary">
-          <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} entries</span>
+          <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} entries</span>
           <div className="flex items-center gap-1">
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
               className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
               <button key={pg} onClick={() => setCurrentPage(pg)}
-                className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-brand-orange text-white border-brand-orange" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
+                className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-[#0073b7] text-white border-[#0073b7]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
             <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}
               className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>

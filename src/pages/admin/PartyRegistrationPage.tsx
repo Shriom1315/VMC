@@ -438,7 +438,7 @@ export default function PartyRegistrationPage() {
     >
       {/* Page Header matching Image 1: TABLES / Party Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] bg-blue-50/50 flex items-center justify-center text-[#0073b7] shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -463,9 +463,9 @@ export default function PartyRegistrationPage() {
         </button>
       </div>
 
-      {/* ── CARD 1: NEW PARTY FORM (Blue Header #0073b7) ── */}
+      {/* ── CARD 1: NEW PARTY FORM (Blue Header #0073b7 / Red for Edit) ── */}
       <div ref={formRef} className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
+        <div className={`${editingPartyId ? "bg-[#d9534f]" : "bg-[#0073b7]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl`}>
           <span>{editingPartyId ? "Edit Party form" : "New Party form"}</span>
           {editingPartyId && (
             <button
@@ -662,21 +662,41 @@ export default function PartyRegistrationPage() {
             />
           </div>
 
-          {/* Buttons: Save & Cancle */}
+          {/* Buttons: Save / Update & Cancel */}
           <div className="pt-2 flex items-center gap-2">
-            <button
-              type="submit"
-              className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
-            >
-              {editingPartyId ? "Update" : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={resetForm}
-              className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
-            >
-              Cancle
-            </button>
+            {editingPartyId ? (
+              <>
+                <button
+                  type="submit"
+                  className="px-5 py-1.5 bg-[#d9534f] hover:bg-red-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                >
+                  Update
+                </button>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="px-5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded shadow-sm border border-border transition-colors"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="submit"
+                  className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="px-5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded shadow-sm border border-border transition-colors"
+                >
+                  Cancel
+                </button>
+              </>
+            )}
           </div>
         </form>
       </div>

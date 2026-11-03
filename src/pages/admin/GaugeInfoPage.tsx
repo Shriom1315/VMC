@@ -4,6 +4,7 @@ import {
   Table as TableIcon,
   RefreshCw,
   Search,
+  Trash2,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
@@ -245,6 +246,18 @@ export default function GaugeInfoPage() {
     }
   };
 
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Are you sure you want to delete gauge "${name}"?`)) return;
+    try {
+      const { error } = await supabase.from("gauges").delete().eq("id", id);
+      if (error) throw error;
+      if (editingId === id) handleCloseForm();
+      fetchGauges();
+    } catch (err: any) {
+      alert("Error deleting gauge: " + err.message);
+    }
+  };
+
   // Filtered gauges for table
   const filtered = useMemo(() => {
     return gauges.filter(g => {
@@ -303,7 +316,7 @@ export default function GaugeInfoPage() {
     >
       {/* Page Header: TABLES / Gauge Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] bg-blue-50/50 flex items-center justify-center text-[#0073b7] shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -500,14 +513,14 @@ export default function GaugeInfoPage() {
                     type="submit"
                     className="px-5 py-1.5 bg-[#d9534f] hover:bg-red-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
                   >
-                    Save
+                    Update
                   </button>
                   <button
                     type="button"
                     onClick={handleCloseForm}
-                    className="px-5 py-1.5 bg-[#d9534f] hover:bg-red-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                    className="px-5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded shadow-sm border border-border transition-colors"
                   >
-                    Close
+                    Cancel
                   </button>
                 </>
               ) : (
@@ -521,9 +534,9 @@ export default function GaugeInfoPage() {
                   <button
                     type="button"
                     onClick={handleCloseForm}
-                    className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                    className="px-5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded shadow-sm border border-border transition-colors"
                   >
-                    Cancle
+                    Cancel
                   </button>
                 </>
               )}
@@ -596,7 +609,7 @@ export default function GaugeInfoPage() {
                 <th className="py-2.5 px-3 border border-gray-700 w-32">DS F NO</th>
                 <th className="py-2.5 px-3 border border-gray-700 w-28">GAUGE TYPE</th>
                 <th className="py-2.5 px-3 border border-gray-700">ENV.COND.</th>
-                <th className="py-2.5 px-3 border border-gray-700 text-center w-20">ACTION</th>
+                <th className="py-2.5 px-3 border border-gray-700 text-center w-28">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -645,12 +658,21 @@ export default function GaugeInfoPage() {
                       {g.envConditions}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <button
-                        onClick={() => handleEdit(g)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
-                      >
-                        Edit
-                      </button>
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => handleEdit(g)}
+                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-2xs"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(g.id, g.gaugeName)}
+                          className="bg-[#d9534f] hover:bg-red-700 text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-2xs"
+                          title="Delete Gauge"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
