@@ -1,5 +1,6 @@
 export interface InwardBill {
   id: string;
+  inwardNo?: string;
   partyId?: string;
   clientName: string;
   billingTo: string;
@@ -60,6 +61,7 @@ export interface InwardParameter {
 }
 
 export const EMPTY_BILL: Omit<InwardBill, "id"> = {
+  inwardNo: "",
   clientName: "", billingTo: "", deliveryTo: "", otherAccessTo: "",
   clientDcNo: "", clientDcDate: new Date().toISOString().split("T")[0],
   through: "", inwardDate: new Date().toISOString().split("T")[0],

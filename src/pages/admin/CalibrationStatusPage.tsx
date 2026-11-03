@@ -1,20 +1,20 @@
 import { motion } from "motion/react";
 import { useState, useEffect } from "react";
-import { Search, ClipboardCheck, X, ChevronDown, ChevronUp, Mail } from "lucide-react";
+import { Search, Table as TableIcon, Printer, ArrowLeft, Plus, Trash2, Mail, ExternalLink, Check, ChevronDown, Tag } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import html2canvas from "html2canvas";
 import { useAuth, can } from "../../context/AuthContext";
-import CalibDatasheet from "./calib/CalibDatasheet";
-import CalibCertificate from "./calib/CalibCertificate";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import { supabase } from "../../lib/supabase";
 import SendEmailModal from "../../components/SendEmailModal";
 import { sendEmail, certificateEmailHtml, fetchPartyEmail } from "../../lib/emailService";
 import { robotoFont } from "../../lib/RobotoFont";
 import ComboSelect from "../../components/ComboSelect";
+import CustomSelect from "../../components/CustomSelect";
+import CalibDatasheet from "./calib/CalibDatasheet";
+import CalibCertificate from "./calib/CalibCertificate";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Interfaces ───────────────────────────────────────────────────────────────
 
 export interface CalibParameter {
   parameter: string;
@@ -67,12 +67,72 @@ export interface CalibJob {
   approvedBy: string;
   parameters: CalibParameter[];
   results: CalibResult[];
+  obsRows?: ObsRow[];
   typeAReadings: { x1: number; x2: number; x3: number; avg: number; stdDev: number };
   stdDevNote: string;
   status: "pending" | "generated";
   partyId?: string;
   _dbId?: string;
 }
+
+export interface InwardGaugeRow {
+  id: string; // inward_item id
+  sysId: string;
+  iwn: string; // inward challan no
+  billId: string;
+  coName: string;
+  partyId?: string;
+  clientAddress?: string;
+  clientDcNo?: string;
+  clientDcDate?: string;
+  inwardDate?: string;
+  labId: string;
+  name: string;
+  gaugeName: string;
+  specification: string;
+  srNo: string;
+  identificationNo: string;
+  process: string;
+  calibFrequency: string;
+  unit: string;
+  calibLocation: string;
+  calibUnder: string;
+  gaugeCondition: string;
+  method: string;
+  size: string;
+  upperTolerance: string;
+  lowerTolerance: string;
+  parameters: any[];
+  status: "pending" | "generated";
+  certNo?: string;
+  certType?: "nabl" | "non_nabl";
+  createdAt: string;
+  calibJob?: CalibJob;
+}
+
+interface ObsRow {
+  dim: string;
+  r1: string;
+  r2: string;
+  r3: string;
+  actual: string;
+  error: string;
+}
+
+// ─── Columns for ExportToolbar ────────────────────────────────────────────────
+
+const TABLE_COLS: ColumnDef[] = [
+  { key: "sn",               label: "SN" },
+  { key: "sysId",            label: "SYS.ID" },
+  { key: "iwn",              label: "IWN" },
+  { key: "coName",           label: "CO. NAME" },
+  { key: "labId",            label: "LAB ID" },
+  { key: "name",             label: "NAME" },
+  { key: "specification",    label: "SPECIFICATION" },
+  { key: "srNo",             label: "SR NO" },
+  { key: "identificationNo", label: "IDENTIFICATION NO" },
+  { key: "process",          label: "PROCESS" },
+];
 
 function sanitizePdfText(str: string): string {
   if (!str) return "";
@@ -98,994 +158,1730 @@ export function buildCalibCertPdfDoc(job: CalibJob) {
     }
   } catch (e) {
     console.warn("Could not load DejaVuSans font:", e);
-    doc.setFont("helvetica");
   }
 
-  // ── 1. Top Orange Header Bar & Letterhead ──
-  doc.setFillColor(249, 115, 22);
-  doc.rect(0, 0, pageW, 3, "F");
+  // Header Title
+  doc.setFont(activeFont, "bold");
+  doc.setFontSize(11);
+  doc.text("VIKRAMADITYA METROLOGY CENTRE LLP", pageW / 2, 12, { align: "center" });
+  doc.setFont(activeFont, "normal");
+  doc.setFontSize(8);
+  doc.text("Plot No. A-15/1, Near Ultratech M.I.D.C. Shiroli (P), Kolhapur 416 122", pageW / 2, 16, { align: "center" });
+  doc.text("CALIBRATION CERTIFICATE", pageW / 2, 22, { align: "center" });
 
-  // Company Name & Subtext
-  doc.setFontSize(13);
-  doc.setTextColor(234, 88, 12);
-  doc.text("VIKRAMADITYA METROLOGY CENTRE LLP", marginL, 11);
-
-  doc.setFontSize(7);
-  doc.setTextColor(75, 85, 99);
-  doc.text("Plot No. A-15/1, Near Ultratech M.I.D.C. Shiroli (P), Kolhapur 416 122", marginL, 15);
-  doc.text("Contact No. 9503601616, 7262831818  |  Email: vmcindialab@gmail.com", marginL, 19);
-  doc.text("Website : www.vikramadityacalibration.com", marginL, 23);
-
-  // NABL badge (Right side)
-  const nablX = marginL + contentW - 24;
-  doc.setDrawColor(29, 78, 216);
-  doc.setLineWidth(0.4);
-  doc.rect(nablX, 5, 24, 18, "S");
-  doc.setFontSize(7);
-  doc.setTextColor(29, 78, 216);
-  doc.text("NABL", nablX + 12, 10, { align: "center" });
-  doc.setFontSize(5.5);
-  doc.text("Accredited", nablX + 12, 14, { align: "center" });
-  doc.setFontSize(6.5);
-  doc.setTextColor(55, 65, 81);
-  doc.text("CC-4564", nablX + 12, 20, { align: "center" });
-
-  // Divider Line
-  doc.setDrawColor(249, 115, 22);
-  doc.setLineWidth(0.5);
-  doc.line(marginL, 26, marginL + contentW, 26);
-
-  doc.setFontSize(7);
-  doc.setTextColor(107, 114, 128);
-  doc.text("Certificate of Calibration issued by :", marginL, 30);
-
-  // ── 2. Title ──
-  doc.setFontSize(10.5);
-  doc.setTextColor(0, 0, 0);
-  doc.text(`Calibration Certificate of : ${job.name}`, pageW / 2, 36, { align: "center" });
-
-  // ── 3. Top Info Table ──
   const topInfo = [
+    [
+      `Name & Address of Client:\n${job.clientName}\n${job.clientAddress}`,
+      `Client DC No & Date: ${job.dcNo || "-"} / ${job.dcDate || "-"}`,
+      `Date of Receipt: ${job.dateReceived || "-"}`,
+    ],
     [
       `Date of Calibration: ${job.calibDate || "-"}`,
       `Next Calibration Date: ${job.nextCalibDate || "-"}`,
-      `Calibration Certificate No: ${job.certNo || job.labId}`,
-    ],
-    [
-      `Certificate Issue Date: ${job.certIssueDate || job.calibDate || "-"}`,
-      `ULR No. ${job.ulrNo || "-"}`,
-      `Page No: 1 of 1`,
+      `Certificate No: ${job.certNo || job.labId}`,
     ],
   ].map(r => r.map(cell => sanitizePdfText(cell)));
 
   autoTable(doc, {
-    startY: 39,
+    startY: 28,
     body: topInfo,
     theme: "grid",
-    styles: { font: activeFont },
+    styles: { font: activeFont, fontSize: 7, cellPadding: 1.5 },
     margin: { left: marginL, right: marginR },
-    bodyStyles: { fontSize: 7, textColor: [0, 0, 0], lineWidth: 0.2, lineColor: [156, 163, 175], cellPadding: 1.8 },
-    columnStyles: {
-      0: { cellWidth: contentW * 0.34 },
-      1: { cellWidth: contentW * 0.33 },
-      2: { cellWidth: contentW * 0.33 },
-    },
   });
 
-  // ── 4. Actual sizes from results ──
-  const goA    = job.results.find(r => r.parameter === "Go"    && r.row === "A");
-  const goB    = job.results.find(r => r.parameter === "Go"    && r.row === "B");
-  const noGoA  = job.results.find(r => r.parameter === "No Go" && r.row === "A");
-  const noGoB  = job.results.find(r => r.parameter === "No Go" && r.row === "B");
-  const goActual    = goA && goB    ? `${goA.avg.toFixed(4)} / ${goB.avg.toFixed(4)}`    : "-";
-  const noGoActual  = noGoA && noGoB ? `${noGoA.avg.toFixed(4)} / ${noGoB.avg.toFixed(4)}` : "-";
-
-  // ── 5. Numbered Fields Table (01 - 13) ──
-  const stdEquipStr = Array.isArray(job.standardEquipment) ? job.standardEquipment.join(", ") : String(job.standardEquipment || "-");
-
   const numFields = [
-    ["01. Name & Address of Client", `: ${job.clientName}${job.clientAddress ? `, ${job.clientAddress}` : ""}`],
-    ["02. Client DC No/DC Date", `: ${job.dcNo || "-"} / ${job.dcDate || "-"}                                                        VMC ID: ${job.labId}`],
-    ["03. Condition of Gauge", `: ${job.conditionOfGauge || "-"}`],
-    ["04. Date of Received", `: ${job.dateReceived || "-"}`],
-    ["05. Description & Identification of Instrument", `: Name: ${job.name}    Make: ${job.make || "-"}\n  Sr.No.: ${job.srNo || "-"}    Identification No.: ${job.identificationNo || "-"}\n  Specification: ${job.specification || "-"}`],
-    ["06. Equipment & Masters used for Calibration", `: ${stdEquipStr || "-"}`],
-    ["07. Traceability", `: ${job.traceability || "-"}`],
-    ["08. Reference Standard used", `: ${job.referenceStd || job.refIsStd || "-"}`],
-    ["09. Calibration Method Used", `: ${job.calibMethodUse || job.toleranceMethod || "-"}`],
-    ["10. Calibration Carried out at Temp.", `: ${job.calibTemp || "-"}`],
-    ["11. Uncertainty of Measurement\n   ((At 95.45% Confidence Level (K=2)))", `: ${job.uncertainty || "-"}`],
-    ["12. Calibration Location", `: ${job.calibLocation || "-"}`],
-    ["13. Observation", `: ${job.observation || "-"}`],
-  ].map(row => [row[0], sanitizePdfText(row[1])]);
+    ["Description of Instrument", `: ${job.name}`],
+    ["Identification No / Make", `: ${job.identificationNo || "-"} / ${job.make || "-"}`],
+    ["Manufacturer Sr. No", `: ${job.srNo || "-"}`],
+    ["Specification", `: ${job.specification || "-"}`],
+    ["Equipment Used", `: ${Array.isArray(job.standardEquipment) ? job.standardEquipment.join(", ") : "-"}`],
+    ["Calibration Method", `: ${job.calibMethodUse || "Tolerance Method"}`],
+    ["Environmental Conditions", `: ${job.calibTemp || "20°C ± 2°C & Humidity 40 to 60 % Rh."}`],
+    ["Uncertainty of Measurement", `: ${job.uncertainty || "± 1 μm."}`],
+    ["Location of Calibration", `: ${job.calibLocation || "Permanent Facility"}`],
+    ["Remarks / Observations", `: ${job.observation || "Visually Ok"}`],
+  ];
 
   autoTable(doc, {
     startY: doc.lastAutoTable.finalY + 2,
     body: numFields,
     theme: "grid",
-    styles: { font: activeFont },
+    styles: { font: activeFont, fontSize: 7, cellPadding: 1.5 },
     margin: { left: marginL, right: marginR },
-    bodyStyles: { fontSize: 7, textColor: [0, 0, 0], lineWidth: 0.2, lineColor: [156, 163, 175], cellPadding: 1.6 },
-    columnStyles: { 0: { cellWidth: 62 } },
+    columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" } },
   });
-
-  // ── 6. Parameters Table ──
-  const paramHead = [["Parameter", "Basic Size", "Specification Limit Max", "Specification Limit Min", "Wear Limit", "Actual Size"]];
-  const paramBody = (job.parameters.length > 0 ? job.parameters : [
-    { parameter: "Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null },
-    { parameter: "No Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null }
-  ]).map(p => [
-    p.parameter,
-    String(p.basicSize),
-    p.specLimitMax.toFixed(4),
-    p.specLimitMin.toFixed(4),
-    p.wearLimit !== null ? p.wearLimit.toFixed(4) : "-",
-    p.parameter === "Go" ? goActual : noGoActual,
-  ]);
-
-  autoTable(doc, {
-    startY: doc.lastAutoTable.finalY + 2,
-    head: paramHead,
-    body: paramBody,
-    theme: "grid",
-    styles: { font: activeFont },
-    margin: { left: marginL, right: marginR },
-    headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], lineWidth: 0.2, lineColor: [156, 163, 175], halign: "center", fontSize: 7 },
-    bodyStyles: { fontSize: 7, textColor: [0, 0, 0], lineWidth: 0.2, lineColor: [156, 163, 175], halign: "center", cellPadding: 1.6 },
-    columnStyles: { 0: { halign: "left" } },
-  });
-
-  // ── 7. Conformity & Remarks (Field 14) ──
-  const confBody = [
-    [sanitizePdfText(`14. Conformity Statement with Decision Rule    : ${job.conformityStatement || "Conforms to specifications"}`)],
-    [sanitizePdfText(`Remark : ${job.remark || "-"}`)],
-  ];
-
-  autoTable(doc, {
-    startY: doc.lastAutoTable.finalY + 2,
-    body: confBody,
-    theme: "grid",
-    styles: { font: activeFont },
-    margin: { left: marginL, right: marginR },
-    bodyStyles: { fontSize: 7, textColor: [0, 0, 0], lineWidth: 0.2, lineColor: [156, 163, 175], cellPadding: 1.6 },
-  });
-
-  // ── 8. Signatures, Footer Disclaimer & END line ──
-  let curY = doc.lastAutoTable.finalY + 10;
-  if (curY > 265) { doc.addPage(); curY = 20; }
-
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(0, 0, 0);
-  doc.text(job.calibratedBy || "Calibrated By", marginL + 5, curY);
-  doc.text(job.approvedBy || "Approved By", marginL + contentW - 5, curY, { align: "right" });
-
-  doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(107, 114, 128);
-  doc.text("Calibrated By", marginL + 5, curY + 4);
-  doc.text("Approved By", marginL + contentW - 5, curY + 4, { align: "right" });
-
-  const discY = curY + 10;
-  doc.setDrawColor(209, 213, 219); doc.setLineWidth(0.3);
-  doc.line(marginL, discY, marginL + contentW, discY);
-
-  doc.setFontSize(6); doc.setTextColor(107, 114, 128);
-  doc.text("This Certificate Pertains Only to the Items Calibrated At Vikramditya Metrology Centre LLP.", marginL, discY + 3.5);
-  doc.text("This Calibration Certificate Shall Not Be Reproduced Except In Full, without Written Approval of The Laboratory.", marginL, discY + 7);
-  doc.text("The Result Produced In This Certificate Are Valid Under Stated Condition At The Time of Calibration.", marginL, discY + 10.5);
-
-  doc.setFontSize(7.5); doc.setTextColor(156, 163, 175);
-  doc.text("------------------------------ END ------------------------------", pageW / 2, discY + 16, { align: "center" });
 
   return doc;
 }
 
-export function generateCertPdfBase64(job: CalibJob): string {
-  const doc = buildCalibCertPdfDoc(job);
-  const dataUri = doc.output("datauristring");
-  return dataUri.split(",")[1] ?? "";
-}
-
-function parse3NFParams(jobParams: any[]): CalibParameter[] {
-  if (!Array.isArray(jobParams) || jobParams.length === 0) return [];
-  const sorted = [...jobParams].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
-  return sorted.map((p: any) => ({
-    parameter:    p.parameter_name ?? p.parameter ?? "",
-    basicSize:    Number(p.nominal_value ?? p.basicSize ?? p.basic_size ?? 0),
-    specLimitMax: Number(p.spec_limit_max ?? p.specLimitMax ?? 0),
-    specLimitMin: Number(p.spec_limit_min ?? p.specLimitMin ?? 0),
-    wearLimit:    p.wear_limit !== null && p.wear_limit !== undefined && p.wear_limit !== ""
-      ? Number(p.wear_limit)
-      : (p.wearLimit !== null && p.wearLimit !== undefined && p.wearLimit !== "" ? Number(p.wearLimit) : null),
-  }));
-}
-
-function parse3NFResults(jobParams: any[]): CalibResult[] {
-  if (!Array.isArray(jobParams)) return [];
-  const results: CalibResult[] = [];
-  jobParams.forEach((p: any) => {
-    const paramName = p.parameter_name ?? p.parameter ?? "";
-    const readings = Array.isArray(p.calib_job_readings) ? p.calib_job_readings : [];
-    readings.forEach((r: any) => {
-      results.push({
-        parameter: paramName,
-        row:       (r.location_name ?? r.row ?? "A") as "A" | "B",
-        x1:        Number(r.observed_x1 ?? r.x1 ?? 0),
-        x2:        Number(r.observed_x2 ?? r.x2 ?? 0),
-        x3:        Number(r.observed_x3 ?? r.x3 ?? 0),
-        avg:       Number(r.average_val ?? r.avg ?? 0),
-      });
-    });
-  });
-  return results;
-}
-
-function mapRow(
-  r: any,
-  partyMap?: Record<string, { name: string; email: string; address: string }>,
-  employeeMap?: Record<string, string>
-): CalibJob {
-  let pId = r.party_id ?? "";
-  if (!pId && r.client_name && partyMap) {
-    const foundEntry = Object.entries(partyMap).find(([, p]) => p.name === r.client_name);
-    if (foundEntry) pId = foundEntry[0];
-  }
-
-  const clientName = (partyMap && partyMap[pId]?.name) ?? (r.client_name && r.client_name !== pId ? r.client_name : "");
-  const clientAddress = (partyMap && partyMap[pId]?.address) ?? r.client_address ?? "";
-
-  return {
-    _dbId:               String(r.id),
-    labId:               String(r.lab_id ?? r.id),
-    partyId:             pId,
-    name:                r.name ?? "",
-    identificationNo:    r.identification_no ?? "",
-    specification:       r.specification ?? "",
-    manuSr:              r.manu_sr ?? "",
-    process:             r.process ?? "",
-    dcNo:                r.dc_no ?? "",
-    dcDate:              r.dc_date ?? "",
-    calibDate:           r.calib_date ?? "",
-    nextCalibDate:       r.next_calib_date ?? "",
-    certNo:              r.cert_no ?? "",
-    certIssueDate:       r.cert_issue_date ?? "",
-    ulrNo:               r.ulr_no ?? "",
-    srNo:                r.sr_no ?? "",
-    make:                r.make ?? "",
-    lc:                  r.lc ?? "",
-    refIsStd:            r.ref_is_std ?? "",
-    calibMethodUse:      r.calib_method_use ?? "",
-    toleranceMethod:     r.calib_method_use ?? "",
-    standardEquipment:   Array.isArray(r.standard_equipment) ? r.standard_equipment : [],
-    clientName:          clientName,
-    clientAddress:       clientAddress,
-    conditionOfGauge:    r.condition_of_gauge ?? "",
-    dateReceived:        r.date_received ?? "",
-    traceability:        r.traceability ?? "",
-    referenceStd:        r.ref_is_std ?? "",
-    calibTemp:           r.calib_temp ?? "",
-    uncertainty:         r.uncertainty ?? "",
-    calibLocation:       r.calib_location ?? "",
-    observation:         r.observation ?? "-",
-    conformityStatement: r.conformity_statement ?? "-",
-    remark:              r.remark ?? "",
-    calibratedBy:        (employeeMap && employeeMap[r.calibrated_by_id]) ?? r.calibrated_by ?? "",
-    approvedBy:          (employeeMap && employeeMap[r.approved_by_id]) ?? r.approved_by ?? "",
-    parameters:          Array.isArray(r.calib_job_parameters) && r.calib_job_parameters.length > 0
-      ? parse3NFParams(r.calib_job_parameters)
-      : [],
-    results:             Array.isArray(r.calib_job_parameters) && r.calib_job_parameters.length > 0
-      ? parse3NFResults(r.calib_job_parameters)
-      : [],
-    typeAReadings:       { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
-    stdDevNote:          "",
-    status:              r.status ?? "pending",
-  };
-}
-
-interface MeasRow {
-  parameter: string;
-  row: "A" | "B";
-  x1: string; x2: string; x3: string;
-}
-
-function calcAvg(x1: string, x2: string, x3: string): number {
-  const n = [x1, x2, x3].map(Number).filter(n => !isNaN(n));
-  return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
-}
-
-type PrintMode = "datasheet" | "print" | "print_lh";
-
-const CALIB_COLUMNS: ColumnDef[] = [
-  { key: "labId",           label: "VMC ID"          },
-  { key: "name",            label: "Gauge Name"       },
-  { key: "identificationNo",label: "Identification No"},
-  { key: "clientName",      label: "Client"          },
-  { key: "calibDate",       label: "Calib. Date"     },
-  { key: "status",          label: "Status"          },
-];
+// ─── Main Component: Certificate Master ─────────────────────────────────────────
 
 export default function CalibrationStatusPage() {
   const { user } = useAuth();
-  const role = user?.role ?? "staff";
-
   const today = new Date().toISOString().split("T")[0];
-  const [pendingFrom, setPendingFrom] = useState(today);
-  const [pendingTo,   setPendingTo]   = useState(today);
-  const [genFrom,     setGenFrom]     = useState(today);
-  const [genTo,       setGenTo]       = useState(today);
-  const [vmcIdSearch, setVmcIdSearch] = useState("");
 
-  const [pendingResults, setPendingResults] = useState<CalibJob[] | null>(null);
-  const [genResults,     setGenResults]     = useState<CalibJob[] | null>(null);
-  const [search,         setSearch]         = useState("");
-  const [error,          setError]          = useState<string | null>(null);
-  const [visibleCols,    setVisibleCols]    = useState(CALIB_COLUMNS.map(c => c.key));
+  // Active View mode: "table" (Certificate Master), "form" (NABL/NON NABL Form), "datasheet", "certificate"
+  const [view, setView] = useState<"table" | "form" | "datasheet" | "certificate">("table");
+  const [formType, setFormType] = useState<"nabl" | "non_nabl">("nabl");
 
-  const [printJob,  setPrintJob]  = useState<CalibJob | null>(null);
-  const [printMode, setPrintMode] = useState<PrintMode>("print");
+  // Filter mode in table view: "new" (Pending) or "view" (Generated Certificates)
+  const [filterMode, setFilterMode] = useState<"new" | "view">("new");
 
-  const [genJob,       setGenJob]       = useState<CalibJob | null>(null);
-  const [measRows,     setMeasRows]     = useState<MeasRow[]>([]);
-  const [genCertNo,    setGenCertNo]    = useState("");
-  const [genUlrNo,     setGenUlrNo]     = useState("");
-  const [genCalibDate, setGenCalibDate] = useState(today);
-  const [genNextDate,  setGenNextDate]  = useState("");
-  const [genCalibBy,   setGenCalibBy]   = useState("");
-  const [genApprovedBy,setGenApprovedBy]= useState("");
-  const [genObs,       setGenObs]       = useState("");
-  const [genConformity,setGenConformity]= useState("Conforms to specifications");
-  const [genRemark,    setGenRemark]    = useState("");
-  const [genSaving,    setGenSaving]    = useState(false);
-  const [genError,     setGenError]     = useState<string | null>(null);
-  const [employeeNames, setEmployeeNames] = useState<string[]>([]);
-  const [employeeOptions, setEmployeeOptions] = useState<{ id: string; name: string }[]>([]);
+  // Master Lists & Maps
+  const [parties, setParties] = useState<{ id: string; name: string; address?: string; email?: string }[]>([]);
+  const [partyNames, setPartyNames] = useState<string[]>([]);
   const [partyMap, setPartyMap] = useState<Record<string, { name: string; email: string; address: string }>>({});
-  const [employeeMap, setEmployeeMap] = useState<Record<string, string>>({});
+  const [gaugeNames, setGaugeNames] = useState<string[]>([]);
+  const [equipmentsList, setEquipmentsList] = useState<{ id: string; name: string; code?: string }[]>([]);
+  const [employeesList, setEmployeesList] = useState<{ id: string; name: string }[]>([]);
 
-  // ── Email modal state ──
-  const [certEmailModal,   setCertEmailModal]   = useState(false);
-  const [certEmailJob,     setCertEmailJob]     = useState<CalibJob | null>(null);
-  const [certClientEmail,  setCertClientEmail]  = useState("");
-  const [pendingCertPdf,   setPendingCertPdf]   = useState("");
+  // Raw data from database
+  const [allInwardRows, setAllInwardRows] = useState<InwardGaugeRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.from("employees").select("id, name, designation").eq("is_active", true).order("name").then(({ data }) => {
-      setEmployeeOptions((data ?? []).map((e: any) => ({ id: e.id, name: e.name })));
-      setEmployeeNames((data ?? []).map((e: any) => `${e.name}${e.designation ? ` (${e.designation})` : ""}`));
-      const empM: Record<string, string> = {};
-      (data ?? []).forEach((e: any) => { empM[e.id] = e.name; });
-      setEmployeeMap(empM);
-    });
-    supabase.from("parties").select("id, name, email, address").order("name").then(({ data }) => {
+  // New Certificate Filter form
+  const [newCompany, setNewCompany] = useState("ALL");
+  const [newGauge, setNewGauge] = useState("ALL");
+  const [newFrom, setNewFrom] = useState(today);
+  const [newTo, setNewTo] = useState(today);
+  const [newLabId, setNewLabId] = useState("");
+
+  // View Certificate Filter form
+  const [viewCompany, setViewCompany] = useState("ALL");
+  const [viewGauge, setViewGauge] = useState("ALL");
+  const [viewFrom, setViewFrom] = useState(today);
+  const [viewTo, setViewTo] = useState(today);
+  const [viewLabId, setViewLabId] = useState("");
+
+  // Active filter state applied to table
+  const [activeFilter, setActiveFilter] = useState<{
+    mode: "new" | "view";
+    company: string;
+    gauge: string;
+    from?: string;
+    to?: string;
+    labId?: string;
+  }>({
+    mode: "new",
+    company: "ALL",
+    gauge: "ALL",
+  });
+
+  // Table controls
+  const [search, setSearch] = useState("");
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [page, setPage] = useState(1);
+  const [visibleCols, setVisibleCols] = useState(TABLE_COLS.map(c => c.key));
+
+  // Selected item for Form / Datasheet / Print
+  const [selectedRow, setSelectedRow] = useState<InwardGaugeRow | null>(null);
+  const [printLetterhead, setPrintLetterhead] = useState(true);
+  const [activeCertJob, setActiveCertJob] = useState<CalibJob | null>(null);
+  const [prevView, setPrevView] = useState<"table" | "form">("table");
+
+  // Email modal
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailJob, setEmailJob] = useState<CalibJob | null>(null);
+
+  // ── Form State for NABL / NON NABL Form (Images 3 & 4) ──
+  const [fIssueDate, setFIssueDate] = useState(today);
+  const [fCalibDate, setFCalibDate] = useState(today);
+  const [fNomenclature, setFNomenclature] = useState("");
+  const [fIdentNo, setFIdentNo] = useState("");
+  const [fSerialNo, setFSerialNo] = useState("");
+  const [fFreq, setFFreq] = useState("6 mons.");
+  const [fLabId, setFLabId] = useState("");
+  const [fSpec, setFSpec] = useState("");
+  const [fTemp, setFTemp] = useState("20°C ± 2°C & Humidity 40 to 60 % Rh.");
+  const [fScopeId, setFScopeId] = useState("13");
+  const [fUncertainty, setFUncertainty] = useState("± 11 μm.");
+  const [fScopeId2, setFScopeId2] = useState("14");
+  const [fUncertainty2, setFUncertainty2] = useState("0 to 600 x 15.0 μm.");
+  const [fLocation, setFLocation] = useState("Permanent Facility");
+  const [fCalibType, setFCalibType] = useState("Fully");
+  const [fCondition, setFCondition] = useState("ok");
+  const [fConformity, setFConformity] = useState("-");
+  const [fRemark, setFRemark] = useState("");
+  const [fEquipmentUsed, setFEquipmentUsed] = useState<string[]>([
+    "LONG SLIP GAUGE BOX | 2027-05-16",
+    "SURFACE PLATE | 2027-05-30"
+  ]);
+  const [fSelectedEquipToAdd, setFSelectedEquipToAdd] = useState("");
+
+  // Observations
+  const [obsRows, setObsRows] = useState<ObsRow[]>([
+    { dim: "0",   r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "20",  r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "50",  r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "100", r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "150", r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "200", r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "300", r1: "", r2: "", r3: "", actual: "", error: "" },
+  ]);
+  const [fParallelism, setFParallelism] = useState("");
+  const [fFlatness, setFFlatness] = useState("");
+  const [typeAReadings, setTypeAReadings] = useState(["", "", "", "", ""]);
+  const [fCalibratedBy, setFCalibratedBy] = useState("Kiran Patil");
+  const [savingCert, setSavingCert] = useState(false);
+
+  // ── Fetch Master Data & Inward Records ──
+  const fetchAllData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [partiesRes, gaugesRes, equipRes, empRes, itemsRes, jobsRes] = await Promise.all([
+        supabase.from("parties").select("id, name, address, email").order("name"),
+        supabase.from("gauges").select("gauge_name").order("gauge_name"),
+        supabase.from("equipments").select("id, equipment_name, code_no").order("equipment_name"),
+        supabase.from("employees").select("id, name").order("name"),
+        supabase.from("inward_items").select(`
+          id, gauge_name, class, gauge_type, identification_no, calib_frequency,
+          make, manu_sr_no, process, unit, calib_location, calib_under,
+          gauge_condition, method, size, upper_tolerance, lower_tolerance,
+          specification, lab_id, created_at,
+          inward_bills(id, inward_no, party_id, inward_date, client_dc_no, client_dc_date)
+        `).order("created_at", { ascending: false }),
+        supabase.from("calib_jobs").select("*").eq("status", "generated"),
+      ]);
+
+      const pData = partiesRes.data ?? [];
+      setParties(pData);
+      setPartyNames(pData.map((p: any) => p.name));
       const pM: Record<string, { name: string; email: string; address: string }> = {};
-      (data ?? []).forEach((p: any) => {
-        const cleanE = p.email && p.email.trim() !== "-" ? p.email.trim() : "";
-        pM[p.id] = { name: p.name, email: cleanE, address: p.address ?? "" };
+      pData.forEach((p: any) => {
+        pM[p.id] = { name: p.name, email: p.email ?? "", address: p.address ?? "" };
       });
       setPartyMap(pM);
-    });
+
+      setGaugeNames((gaugesRes.data ?? []).map((g: any) => g.gauge_name));
+      setEquipmentsList((equipRes.data ?? []).map((e: any) => ({
+        id: e.id,
+        name: `${e.equipment_name}${e.code_no ? ` | ${e.code_no}` : ""}`,
+      })));
+      setEmployeesList((empRes.data ?? []).map((e: any) => ({ id: e.id, name: e.name })));
+
+      // Map certified jobs by lab_id
+      const jobMapByLabId: Record<string, any> = {};
+      (jobsRes.data ?? []).forEach((j: any) => {
+        if (j.lab_id) {
+          jobMapByLabId[String(j.lab_id).trim().toLowerCase()] = j;
+        }
+      });
+
+      // Map inward items
+      const rows: InwardGaugeRow[] = (itemsRes.data ?? []).map((r: any, idx: number) => {
+        const bill = r.inward_bills;
+        const pId = bill?.party_id;
+        const coName = pM[pId]?.name ?? pId ?? "—";
+        const cleanLab = String(r.lab_id ?? "").trim().toLowerCase();
+        const existingJob = cleanLab ? jobMapByLabId[cleanLab] : null;
+
+        const calibJobObj: CalibJob | undefined = existingJob ? {
+          labId: existingJob.lab_id || r.lab_id,
+          name: existingJob.name || r.gauge_name,
+          identificationNo: existingJob.identification_no || r.identification_no || "",
+          specification: existingJob.specification || r.specification || "",
+          manuSr: existingJob.manu_sr || r.manu_sr_no || "",
+          process: existingJob.process || r.process || "",
+          dcNo: existingJob.dc_no || bill?.client_dc_no || "",
+          dcDate: existingJob.dc_date || bill?.client_dc_date || "",
+          calibDate: existingJob.calib_date || "",
+          nextCalibDate: existingJob.next_calib_date || "",
+          certNo: existingJob.cert_no || "",
+          certIssueDate: existingJob.cert_issue_date || "",
+          ulrNo: existingJob.ulr_no || "",
+          srNo: existingJob.sr_no || r.manu_sr_no || "",
+          make: existingJob.make || r.make || "",
+          lc: existingJob.lc || "",
+          refIsStd: existingJob.ref_is_std || "",
+          calibMethodUse: existingJob.calib_method_use || r.method || "",
+          toleranceMethod: existingJob.calib_method_use || r.method || "",
+          standardEquipment: Array.isArray(existingJob.standard_equipment) ? existingJob.standard_equipment : [],
+          clientName: coName,
+          clientAddress: pM[pId]?.address ?? "",
+          conditionOfGauge: existingJob.condition_of_gauge || r.gauge_condition || "ok",
+          dateReceived: existingJob.date_received || bill?.inward_date || "",
+          traceability: existingJob.traceability || "",
+          referenceStd: existingJob.ref_is_std || "",
+          calibTemp: existingJob.calib_temp || "20°C ± 2°C & Humidity 40 to 60 % Rh.",
+          uncertainty: existingJob.uncertainty || "± 11 μm.",
+          calibLocation: existingJob.calib_location || r.calib_location || "Permanent Facility",
+          observation: existingJob.observation || "Visually Ok",
+          conformityStatement: existingJob.conformity_statement || "-",
+          remark: existingJob.remark || "",
+          calibratedBy: existingJob.calibrated_by || "Kiran Patil",
+          approvedBy: existingJob.approved_by || "",
+          parameters: [],
+          results: [],
+          typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
+          stdDevNote: "",
+          status: "generated",
+          partyId: pId,
+          _dbId: existingJob.id,
+        } : undefined;
+
+        return {
+          id: r.id,
+          sysId: `${String(idx + 193700).slice(0, 6)} #${idx + 1}`,
+          iwn: bill?.inward_no ? String(bill.inward_no) : (bill?.id ? String(bill.id).slice(0, 8) : "—"),
+          billId: bill?.id ?? "",
+          coName: coName,
+          partyId: pId,
+          clientAddress: pM[pId]?.address ?? "",
+          clientDcNo: bill?.client_dc_no ?? "",
+          clientDcDate: bill?.client_dc_date ?? "",
+          inwardDate: bill?.inward_date ?? "",
+          labId: r.lab_id || "—",
+          name: `${r.gauge_name || ""}${r.make ? `, ${r.make}` : ""}`,
+          gaugeName: r.gauge_name || "",
+          specification: r.specification || (r.size ? `${r.size} mm` : "—"),
+          srNo: r.manu_sr_no || "—",
+          identificationNo: r.identification_no || "—",
+          process: r.process ? (r.process.includes("NABL") ? r.process : `NABL ${r.process}`) : "NABL Calibration",
+          calibFrequency: r.calib_frequency || "6 mons.",
+          unit: r.unit || "mm",
+          calibLocation: r.calib_location || "Permanent Facility",
+          calibUnder: r.calib_under || "NABL",
+          gaugeCondition: r.gauge_condition || "ok",
+          method: r.method || "Tolerance Method",
+          size: r.size || "",
+          upperTolerance: r.upper_tolerance || "",
+          lowerTolerance: r.lower_tolerance || "",
+          parameters: Array.isArray(r.parameters) ? r.parameters : [],
+          status: existingJob ? "generated" : "pending",
+          certNo: existingJob?.cert_no,
+          createdAt: r.created_at ?? "",
+          calibJob: calibJobObj,
+        };
+      });
+
+      setAllInwardRows(rows);
+    } catch (err: any) {
+      setError(err.message || "Failed to load certificate data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAllData();
   }, []);
 
-  const CALIB_JOBS_SELECT = `
-    *,
-    calib_job_parameters (
-      id, parameter_name, nominal_value, spec_limit_max, spec_limit_min, wear_limit, unit, display_order,
-      calib_job_readings (
-        id, location_name, observed_x1, observed_x2, observed_x3, average_val
-      )
-    )
-  `;
+  // ── Filtered Rows based on Active Filter (New Certificate vs View Certificate) ──
+  const displayedRows = allInwardRows.filter(row => {
+    // 1. Status Filter (Pending for "new", Generated for "view")
+    if (activeFilter.mode === "new" && row.status !== "pending") return false;
+    if (activeFilter.mode === "view" && row.status !== "generated") return false;
 
-  const enrichJobs = async (data: any[]) => {
-    return await Promise.all((data ?? []).map(async (r: any) => {
-      let partyId = r.party_id;
-      let jobParams = r.calib_job_parameters;
+    // 2. Company Filter
+    if (activeFilter.company && activeFilter.company !== "ALL" && row.coName !== activeFilter.company) {
+      return false;
+    }
 
-      if ((!partyId || !Array.isArray(jobParams) || jobParams.length === 0) && r.inward_item_id) {
-        try {
-          const { data: itemData } = await supabase
-            .from("inward_items")
-            .select("size, upper_tolerance, lower_tolerance, method, gauge_type, unit, inward_bills(party_id)")
-            .eq("id", r.inward_item_id)
-            .maybeSingle();
+    // 3. Gauge Name Filter
+    if (activeFilter.gauge && activeFilter.gauge !== "ALL" && !row.name.toLowerCase().includes(activeFilter.gauge.toLowerCase())) {
+      return false;
+    }
 
-          if (itemData) {
-            if (!partyId && (itemData as any).inward_bills?.party_id) {
-              partyId = (itemData as any).inward_bills.party_id;
-              supabase.from("calib_jobs").update({ party_id: partyId }).eq("id", r.id).then();
-            }
-          }
-        } catch (e) {
-          console.warn("Failed to enrich job from inward item:", e);
-        }
+    // 4. Lab ID Filter
+    if (activeFilter.labId && activeFilter.labId.trim()) {
+      if (!row.labId.toLowerCase().includes(activeFilter.labId.trim().toLowerCase())) {
+        return false;
       }
+    }
 
-      return {
-        ...r,
-        party_id: partyId,
-      };
-    }));
-  };
+    // 5. Date Filter (using inwardDate or createdAt)
+    const rowDate = row.inwardDate || row.createdAt.slice(0, 10);
+    if (activeFilter.from && rowDate && rowDate < activeFilter.from) {
+      return false;
+    }
+    if (activeFilter.to && rowDate && rowDate > activeFilter.to) {
+      return false;
+    }
 
-  const handleViewPending = async () => {
-    setError(null);
-    const { data, error: err } = await supabase
-      .from("calib_jobs").select(CALIB_JOBS_SELECT).eq("status", "pending")
-      .gte("calib_date", pendingFrom).lte("calib_date", pendingTo)
-      .order("lab_id", { ascending: true });
-    if (err) { setError(err.message); return; }
-    const enriched = await enrichJobs(data ?? []);
-    setPendingResults(enriched.map(r => mapRow(r, partyMap, employeeMap)));
-  };
+    // 6. Free text search
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      const match = [row.iwn, row.coName, row.labId, row.name, row.specification, row.srNo, row.identificationNo].some(
+        val => (val ?? "").toLowerCase().includes(q)
+      );
+      if (!match) return false;
+    }
 
-  const handleViewGenerated = async () => {
-    setError(null);
-    const { data, error: err } = await supabase
-      .from("calib_jobs").select(CALIB_JOBS_SELECT).eq("status", "generated")
-      .gte("calib_date", genFrom).lte("calib_date", genTo)
-      .order("lab_id", { ascending: true });
-    if (err) { setError(err.message); return; }
-    const enriched = await enrichJobs(data ?? []);
-    setGenResults(enriched.map(r => mapRow(r, partyMap, employeeMap)));
-  };
+    return true;
+  });
 
-  const handleVmcSearch = async () => {
-    if (!vmcIdSearch.trim()) return;
-    setError(null);
-    const { data, error: err } = await supabase
-      .from("calib_jobs").select(CALIB_JOBS_SELECT).ilike("lab_id", `%${vmcIdSearch.trim()}%`)
-      .order("calib_date", { ascending: false });
-    if (err) { setError(err.message); return; }
-    const enriched = await enrichJobs(data ?? []);
-    const results = enriched.map(r => mapRow(r, partyMap, employeeMap));
-    setPendingResults(results.filter(j => j.status === "pending"));
-    setGenResults(results.filter(j => j.status === "generated"));
-  };
+  const totalPages = Math.ceil(displayedRows.length / rowsPerPage);
+  const paginatedRows = displayedRows.slice((page - 1) * rowsPerPage, page * rowsPerPage);
 
-  const allResults = [
-    ...(pendingResults ?? []),
-    ...(genResults ?? []),
-  ].filter(j =>
-    !search ||
-    [j.labId, j.name, j.identificationNo, j.clientName, j.specification].some(v =>
-      v.toLowerCase().includes(search.toLowerCase())
-    )
-  );
-
-  const exportData = allResults.map(j => ({
-    labId: j.labId, name: j.name, identificationNo: j.identificationNo,
-    clientName: j.clientName, calibDate: j.calibDate, status: j.status,
+  const exportData = displayedRows.map((r, idx) => ({
+    sn: idx + 1,
+    sysId: r.sysId,
+    iwn: r.iwn,
+    coName: r.coName,
+    labId: r.labId,
+    name: r.name,
+    specification: r.specification,
+    srNo: r.srNo,
+    identificationNo: r.identificationNo,
+    process: r.process,
   }));
 
-  const openGenerate = (job: CalibJob) => {
-    setGenJob(job);
-    setGenError(null);
-    setGenCertNo(job.certNo || `VMC/${new Date().getFullYear()}/${String(Math.floor(Math.random() * 9000) + 1000)}`);
-    setGenUlrNo(job.ulrNo || "");
-    setGenCalibDate(job.calibDate || today);
-    setGenNextDate(job.nextCalibDate || "");
-    setGenCalibBy(job.calibratedBy || "");
-    setGenApprovedBy(job.approvedBy || "");
-    setGenObs(job.observation !== "-" ? job.observation : "");
-    setGenConformity(job.conformityStatement !== "-" ? job.conformityStatement : "Conforms to specifications");
-    setGenRemark(job.remark || "");
+  // ── Open NABL / NON NABL Form (Images 3 & 4) ──
+  const handleOpenCertificateForm = (row: InwardGaugeRow, type: "nabl" | "non_nabl") => {
+    setSelectedRow(row);
+    setFormType(type);
 
-    const rows: MeasRow[] = [];
-    const params = job.parameters.length > 0
-      ? job.parameters
-      : [{ parameter: "Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null },
-         { parameter: "No Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null }];
+    // Prefill form
+    setFIssueDate(today);
+    setFCalibDate(today);
+    setFNomenclature(row.name);
+    setFIdentNo(row.identificationNo !== "—" ? row.identificationNo : "");
+    setFSerialNo(row.srNo !== "—" ? row.srNo : "");
+    setFFreq(row.calibFrequency || "6 mons.");
+    setFLabId(row.labId !== "—" ? row.labId : "");
+    setFSpec(row.specification !== "—" ? row.specification : "");
+    setFTemp("20°C ± 2°C & Humidity 40 to 60 % Rh.");
+    setFScopeId("13");
+    setFUncertainty("± 11 μm.");
+    setFScopeId2("14");
+    setFUncertainty2("0 to 600 x 15.0 μm.");
+    setFLocation(row.calibLocation || "Permanent Facility");
+    setFCalibType("Fully");
+    setFCondition(row.gaugeCondition || "ok");
+    setFConformity("-");
+    setFRemark("");
+    setFCalibratedBy("Kiran Patil");
 
-    const existingMap: Record<string, Record<string, CalibResult>> = {};
-    job.results.forEach(r => {
-      if (!existingMap[r.parameter]) existingMap[r.parameter] = {};
-      existingMap[r.parameter][r.row] = r;
-    });
+    // Default dimension observation checkpoints
+    const defaultDims = ["0", "20", "50", "100", "150", "200", "300"];
+    setObsRows(defaultDims.map(d => ({ dim: d, r1: "", r2: "", r3: "", actual: "", error: "" })));
+    setFParallelism("");
+    setFFlatness("");
+    setTypeAReadings(["", "", "", "", ""]);
 
-    params.forEach(p => {
-      ["A", "B"].forEach(row => {
-        const ex = existingMap[p.parameter]?.[row as "A"|"B"];
-        rows.push({
-          parameter: p.parameter,
-          row: row as "A"|"B",
-          x1: ex ? String(ex.x1) : "",
-          x2: ex ? String(ex.x2) : "",
-          x3: ex ? String(ex.x3) : "",
-        });
-      });
-    });
-    setMeasRows(rows);
+    setView("form");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const updateMeasRow = (idx: number, field: keyof MeasRow, value: string) => {
-    setMeasRows(prev => {
-      const updated = [...prev];
-      updated[idx] = { ...updated[idx], [field]: value };
-      return updated;
-    });
+  // ── Live Calculation in Observation Rows ──
+  const calcObservedError = (dimStr: string, actualStr: string): string => {
+    const dim = parseFloat(dimStr);
+    const act = parseFloat(actualStr);
+    if (!isNaN(dim) && !isNaN(act)) {
+      const err = (act - dim) * 1000;
+      return err.toFixed(1);
+    }
+    return "";
   };
 
-  const handleGenerateCertificate = async () => {
-    if (!genJob) return;
-    setGenSaving(true); setGenError(null);
+  const handleObsChange = (
+    idx: number,
+    field: "dim" | "r1" | "r2" | "r3" | "actual" | "error",
+    val: string
+  ) => {
+    setObsRows(prev => {
+      const next = [...prev];
+      const item = { ...next[idx], [field]: val };
 
-    const results: CalibResult[] = measRows.map(r => ({
-      parameter: r.parameter,
-      row:       r.row,
-      x1:  Number(r.x1) || 0,
-      x2:  Number(r.x2) || 0,
-      x3:  Number(r.x3) || 0,
-      avg: calcAvg(r.x1, r.x2, r.x3),
-    }));
-
-    const finalParams = genJob.parameters.length > 0
-      ? genJob.parameters
-      : [
-          { parameter: "Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null },
-          { parameter: "No Go", basicSize: 0, specLimitMax: 0, specLimitMin: 0, wearLimit: null }
-        ];
-
-    const calByEmp = employeeOptions.find(e => genCalibBy.includes(e.name) || e.id === genCalibBy);
-    const appByEmp = employeeOptions.find(e => genApprovedBy.includes(e.name) || e.id === genApprovedBy);
-
-    const { error: err } = await supabase.from("calib_jobs").update({
-      cert_no:              genCertNo,
-      ulr_no:               genUlrNo,
-      cert_issue_date:      genCalibDate || null,
-      calib_date:           genCalibDate || null,
-      next_calib_date:      genNextDate  || null,
-      calibrated_by_id:     calByEmp?.id ?? null,
-      approved_by_id:       appByEmp?.id ?? null,
-      observation:          genObs,
-      conformity_statement: genConformity,
-      remark:               genRemark,
-      status:               "generated",
-    }).eq("id", genJob._dbId ?? genJob.labId);
-
-    if (err) { setGenError(err.message); setGenSaving(false); return; }
-
-    // Save readings to calib_job_parameters and calib_job_readings in 3NF
-    const jobId = genJob._dbId ?? genJob.labId;
-    if (jobId) {
-      for (let idx = 0; idx < finalParams.length; idx++) {
-        const p = finalParams[idx];
-        let paramId: string | null = null;
-        const { data: exP } = await supabase
-          .from("calib_job_parameters")
-          .select("id")
-          .eq("job_id", jobId)
-          .eq("parameter_name", p.parameter)
-          .maybeSingle();
-
-        if (exP?.id) {
-          paramId = exP.id;
-        } else {
-          const { data: newP } = await supabase.from("calib_job_parameters").insert({
-            job_id: jobId,
-            parameter_name: p.parameter,
-            nominal_value: String(p.basicSize),
-            spec_limit_max: String(p.specLimitMax),
-            spec_limit_min: String(p.specLimitMin),
-            wear_limit: p.wearLimit !== null ? String(p.wearLimit) : null,
-            unit: "mm",
-            display_order: idx + 1,
-          }).select().single();
-          paramId = newP?.id ?? null;
+      if (field === "dim") {
+        if (item.actual.trim() !== "") {
+          const err = calcObservedError(val, item.actual);
+          if (err !== "") item.error = err;
         }
+      } else if (field === "r1" || field === "r2" || field === "r3") {
+        const nums = [item.r1, item.r2, item.r3]
+          .map(v => v.trim())
+          .filter(v => v !== "" && !isNaN(Number(v)))
+          .map(Number);
 
-        if (paramId) {
-          await supabase.from("calib_job_readings").delete().eq("parameter_id", paramId);
-          const rowsForParam = measRows.filter(r => r.parameter === p.parameter);
-          for (const mr of rowsForParam) {
-            await supabase.from("calib_job_readings").insert({
-              parameter_id: paramId,
-              location_name: mr.row,
-              observed_x1: mr.x1 || "0",
-              observed_x2: mr.x2 || "0",
-              observed_x3: mr.x3 || "0",
-              average_val: String(calcAvg(mr.x1, mr.x2, mr.x3)),
-            });
+        if (nums.length > 0) {
+          const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+          item.actual = Number.isInteger(avg) ? String(avg) : String(parseFloat(avg.toFixed(4)));
+          if (item.dim.trim() !== "") {
+            const err = calcObservedError(item.dim, item.actual);
+            if (err !== "") item.error = err;
           }
         }
-      }
-    }
-
-    const completedJob: CalibJob = {
-      ...genJob,
-      certNo:              genCertNo,
-      ulrNo:               genUlrNo,
-      calibDate:           genCalibDate,
-      nextCalibDate:       genNextDate,
-      calibratedBy:        genCalibBy,
-      approvedBy:          genApprovedBy,
-      observation:         genObs,
-      conformityStatement: genConformity,
-      remark:              genRemark,
-      parameters:          finalParams,
-      results:             results,
-      status:              "generated",
-    };
-
-    let pEmail = genJob.partyId && partyMap[genJob.partyId]?.email ? partyMap[genJob.partyId].email : "";
-    if (!pEmail || pEmail === "-") {
-      pEmail = await fetchPartyEmail(genJob.partyId || genJob.clientName);
-    }
-    if (pEmail === "-") pEmail = "";
-
-    const pdfBase64 = generateCertPdfBase64(completedJob);
-
-    setGenSaving(false);
-    setGenJob(null);
-
-    // ── Open email modal ──
-    setCertEmailJob(completedJob);
-    setCertClientEmail(pEmail);
-    setPendingCertPdf(pdfBase64);
-    setCertEmailModal(true);
-
-    if (pendingResults !== null) handleViewPending();
-    if (genResults !== null) handleViewGenerated();
-  };
-
-  const handleEmailCert = async (job: CalibJob) => {
-    let pEmail = job.partyId && partyMap[job.partyId]?.email ? partyMap[job.partyId].email : "";
-    if (!pEmail || pEmail === "-") {
-      pEmail = await fetchPartyEmail(job.partyId || job.clientName);
-    }
-    if (pEmail === "-") pEmail = "";
-
-    const pdfBase64 = generateCertPdfBase64(job);
-    setCertEmailJob(job);
-    setCertClientEmail(pEmail);
-    setPendingCertPdf(pdfBase64);
-    setCertEmailModal(true);
-  };
-
-  const openPrint = (job: CalibJob, mode: PrintMode) => {
-    setPrintJob(job);
-    setPrintMode(mode);
-    setTimeout(() => window.print(), 300);
-  };
-
-  if (printJob) {
-    return (
-      <div>
-        <div className="print:hidden p-4 flex items-center gap-3 border-b border-border bg-white">
-          <button onClick={() => setPrintJob(null)} className="border border-border text-text-secondary text-xs font-medium px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors">← Back</button>
-          <button onClick={() => window.print()} className="bg-brand-orange text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors">Print / Save PDF</button>
-          <span className="text-xs text-text-secondary">
-            {printMode === "datasheet" ? "Calibration Data Sheet" : printMode === "print" ? "Certificate (without letterhead)" : "Certificate (with letterhead)"}
-          </span>
-        </div>
-        {printMode === "datasheet"
-          ? <CalibDatasheet job={printJob} />
-          : <CalibCertificate job={printJob} withLetterhead={printMode === "print_lh"} />
+      } else if (field === "actual") {
+        if (val.trim() !== "" && item.dim.trim() !== "") {
+          const err = calcObservedError(item.dim, val);
+          if (err !== "") item.error = err;
+        } else if (val.trim() === "") {
+          item.error = "";
         }
+      }
+      // If field === "error", user is manually typing into error, which is directly stored in item.error
+
+      next[idx] = item;
+      return next;
+    });
+  };
+
+  const handleAddObsRow = () => {
+    setObsRows(prev => [...prev, { dim: "", r1: "", r2: "", r3: "", actual: "", error: "" }]);
+  };
+
+  const handleRemoveObsRow = (idx: number) => {
+    setObsRows(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  // ── Open Calibration Data Sheet (Image 2) ──
+  const handleOpenDatasheet = (row: InwardGaugeRow) => {
+    setSelectedRow(row);
+    setView("datasheet");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ── Helper to build complete CalibJob using row info, master data, and live form inputs ──
+  const buildJobFromRow = (row?: InwardGaugeRow | null): CalibJob => {
+    const r = row || selectedRow;
+    const clientP = r?.partyId ? partyMap[r.partyId] : null;
+    const coName = r?.coName && r.coName !== "—" ? r.coName : (clientP?.name || "VIKRAMADITYA METROLOGY CENTRE LLP");
+    const coAddr = r?.clientAddress || clientP?.address || "Plot No. A-15/1, Near Ultratech M.I.D.C. Shiroli (P), Kolhapur 416 122";
+
+    const eqList = fEquipmentUsed.length > 0 
+      ? fEquipmentUsed 
+      : (r?.calibJob?.standardEquipment && r.calibJob.standardEquipment.length > 0
+          ? r.calibJob.standardEquipment
+          : ["LONG SLIP GAUGE BOX", "SURFACE PLATE"]);
+
+    return {
+      labId: fLabId || r?.labId || "26103366",
+      name: fNomenclature || r?.name || "Caliper",
+      identificationNo: fIdentNo || r?.identificationNo || "—",
+      specification: fSpec || r?.specification || "—",
+      manuSr: fSerialNo || r?.srNo || "—",
+      process: r?.process || (formType === "nabl" ? "NABL Calibration" : "NON NABL Calibration"),
+      dcNo: r?.clientDcNo || "—",
+      dcDate: r?.clientDcDate || "—",
+      calibDate: fCalibDate || today,
+      nextCalibDate: r?.calibJob?.nextCalibDate || today,
+      certNo: r?.certNo || r?.calibJob?.certNo || `VMC-DC-${new Date().getFullYear().toString().slice(-2)}/10/2601`,
+      certIssueDate: fIssueDate || today,
+      ulrNo: r?.calibJob?.ulrNo || "CC45642600000000F",
+      srNo: fSerialNo || r?.srNo || "—",
+      make: r?.make || "—",
+      lc: r?.unit || "0.010 mm",
+      refIsStd: "IS 16491 (Part 2)",
+      calibMethodUse: r?.method || "Tolerance Method",
+      toleranceMethod: "Tolerance Method",
+      standardEquipment: eqList,
+      clientName: coName,
+      clientAddress: coAddr,
+      conditionOfGauge: fCondition || r?.gaugeCondition || "ok",
+      dateReceived: r?.inwardDate || today,
+      traceability: "National / International Standards",
+      referenceStd: "IS 16491 (Part 2)",
+      calibTemp: fTemp || "20°C ± 2°C & Humidity 40 to 60 % Rh.",
+      uncertainty: fUncertainty || "± 11 μm.",
+      calibLocation: fLocation || "Permanent Facility",
+      observation: fRemark || "Visually Ok",
+      conformityStatement: fConformity || "-",
+      remark: fRemark || (fCalibratedBy ? `Calibrated by ${fCalibratedBy}` : "-"),
+      calibratedBy: fCalibratedBy || "Kiran Patil",
+      approvedBy: "Authorized Signatory",
+      parameters: r?.parameters || [],
+      results: r?.calibJob?.results || [],
+      obsRows: obsRows,
+      typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
+      stdDevNote: "",
+      status: "generated",
+      partyId: r?.partyId,
+      _dbId: r?.calibJob?._dbId,
+    };
+  };
+
+  const handleOpenCertificate = (row: InwardGaugeRow, from: "table" | "form" = "table") => {
+    setSelectedRow(row);
+    setPrevView(from);
+    const job = row.calibJob ? { ...row.calibJob, obsRows: obsRows } : buildJobFromRow(row);
+    setActiveCertJob(job);
+    setView("certificate");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ── Save Certificate & Generate ──
+  const handleSaveCertificate = async () => {
+    if (!selectedRow) return;
+    setSavingCert(true);
+    try {
+      const certSeq = Math.floor(1000 + Math.random() * 9000);
+      const generatedCertNo = `VMC-DC-${new Date().getFullYear().toString().slice(-2)}/10/${certSeq}`;
+
+      const calibJobPayload: Record<string, any> = {
+        inward_item_id: selectedRow.id,
+        lab_id: fLabId || selectedRow.labId,
+        name: fNomenclature || selectedRow.name,
+        identification_no: fIdentNo,
+        specification: fSpec,
+        manu_sr: fSerialNo,
+        sr_no: fSerialNo,
+        process: formType === "nabl" ? "NABL Calibration" : "NON NABL Calibration",
+        dc_no: selectedRow.clientDcNo || "",
+        dc_date: selectedRow.clientDcDate || null,
+        calib_date: fCalibDate || today,
+        cert_issue_date: fIssueDate || today,
+        cert_no: generatedCertNo,
+        make: selectedRow.make || "",
+        ref_is_std: fEquipmentUsed.join(", "),
+        party_id: selectedRow.partyId || null,
+        condition_of_gauge: fCondition,
+        date_received: selectedRow.inwardDate || today,
+        calib_temp: fTemp,
+        uncertainty: fUncertainty,
+        calib_location: fLocation,
+        observation: fRemark || "Visually Ok",
+        remark: fCalibratedBy ? `Calibrated by ${fCalibratedBy}` : "",
+        conformity_statement: fConformity || "-",
+        status: "generated",
+      };
+
+      const matchedEmp = employeesList.find(e => e.name === fCalibratedBy);
+      if (matchedEmp?.id) {
+        calibJobPayload.calibrated_by_id = matchedEmp.id;
+      }
+
+      // Check if certificate/job already exists for this inward item
+      const { data: existingJob } = await supabase
+        .from("calib_jobs")
+        .select("id")
+        .eq("inward_item_id", selectedRow.id)
+        .maybeSingle();
+
+      let jobErr;
+      if (existingJob?.id) {
+        const { error } = await supabase
+          .from("calib_jobs")
+          .update(calibJobPayload)
+          .eq("id", existingJob.id);
+        jobErr = error;
+      } else {
+        const { error } = await supabase
+          .from("calib_jobs")
+          .insert(calibJobPayload);
+        jobErr = error;
+      }
+      if (jobErr) throw jobErr;
+
+      await fetchAllData();
+      alert(`Certificate ${generatedCertNo} successfully generated!`);
+
+      // Immediately show the certificate in old format with PH & Print options
+      const fullJob: CalibJob = {
+        ...buildJobFromRow(selectedRow),
+        certNo: generatedCertNo,
+        status: "generated",
+      };
+      setActiveCertJob(fullJob);
+      setPrevView("table");
+      setView("certificate");
+      setFilterMode("view");
+      setActiveFilter({
+        mode: "view",
+        company: "ALL",
+        gauge: "ALL",
+      });
+    } catch (err: any) {
+      alert(`Error creating certificate: ${err.message}`);
+    } finally {
+      setSavingCert(false);
+    }
+  };
+
+  // ── Render: Certificate View with Old Format & PH / Print options ──
+  if (view === "certificate") {
+    const currentJob: CalibJob = activeCertJob || buildJobFromRow(selectedRow);
+    return (
+      <div className="bg-white min-h-screen">
+        <div className="print:hidden p-4 border-b border-border flex items-center justify-between bg-surface-subtle sticky top-0 z-20 shadow-xs">
+          <button
+            onClick={() => setView(prevView)}
+            className="border border-border text-text-secondary text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5"
+          >
+            <ArrowLeft size={14} /> Back
+          </button>
+          <div className="flex items-center gap-5">
+            <label className="flex items-center gap-2 text-xs font-semibold text-text-secondary cursor-pointer select-none bg-white px-3 py-1.5 rounded-lg border border-border">
+              <input
+                type="checkbox"
+                checked={printLetterhead}
+                onChange={e => setPrintLetterhead(e.target.checked)}
+                className="rounded text-brand-orange focus:ring-brand-orange w-4 h-4 cursor-pointer"
+              />
+              <span>Print Letterhead (PH)</span>
+            </label>
+            <button
+              onClick={() => window.print()}
+              className="bg-brand-orange hover:bg-orange-600 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <Printer size={14} /> Print Certificate
+            </button>
+          </div>
+        </div>
+        <div className="p-6 print:p-0">
+          <CalibCertificate job={currentJob} withLetterhead={printLetterhead} />
+        </div>
       </div>
     );
   }
 
-  const inputCls = "w-full border border-border rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1";
+  // ── Render: Datasheet View (Image 2) ──
+  if (view === "datasheet" && selectedRow) {
+    const dummyJob: CalibJob = selectedRow.calibJob || {
+      labId: selectedRow.labId,
+      name: selectedRow.name,
+      identificationNo: selectedRow.identificationNo,
+      specification: selectedRow.specification,
+      manuSr: selectedRow.srNo,
+      process: selectedRow.process,
+      dcNo: selectedRow.clientDcNo || "—",
+      dcDate: selectedRow.clientDcDate || "—",
+      calibDate: selectedRow.inwardDate || today,
+      nextCalibDate: "—",
+      certNo: selectedRow.certNo || "VMC-DC-26/10/-",
+      certIssueDate: today,
+      ulrNo: "—",
+      srNo: selectedRow.srNo,
+      make: "",
+      lc: "0.010 mm",
+      refIsStd: "IS- 16491 (Part 2)",
+      calibMethodUse: "VMC/P/03",
+      toleranceMethod: "Tolerance Method",
+      standardEquipment: ["LONG SLIP GAUGE BOX", "SURFACE PLATE"],
+      clientName: selectedRow.coName,
+      clientAddress: selectedRow.clientAddress || "MIDC Shiroli, Kolhapur",
+      conditionOfGauge: selectedRow.gaugeCondition || "Visually Ok",
+      dateReceived: selectedRow.inwardDate || today,
+      traceability: "National Standards",
+      referenceStd: "IS Standard",
+      calibTemp: "20°C ± 2°C & Humidity 40 to 60 % Rh.",
+      uncertainty: "± 11 μm.",
+      calibLocation: selectedRow.calibLocation || "Permanent Facility",
+      observation: "Visually Ok",
+      conformityStatement: "-",
+      remark: "",
+      calibratedBy: "Kiran Patil",
+      approvedBy: "Authorized Signatory",
+      parameters: [],
+      results: [],
+      typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
+      stdDevNote: "",
+      status: "pending",
+    };
 
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
-      className="w-full flex flex-col gap-5">
-
-      <div>
-        <h1 className="text-lg font-semibold text-text-primary">Calibration Status</h1>
-        <p className="text-xs text-text-secondary mt-0.5">Search, generate and print calibration certificates</p>
-      </div>
-
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5">{error}</div>}
-
-      {/* ── VMC ID Direct Search ── */}
-      <div className="bg-white rounded-xl border border-border shadow-sm p-4">
-        <p className="text-xs font-semibold text-text-primary mb-3 flex items-center gap-2">
-          <Search size={13} className="text-brand-orange" /> Quick Search by VMC ID
-        </p>
-        <div className="flex gap-2">
-          <input
-            value={vmcIdSearch}
-            onChange={e => setVmcIdSearch(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && handleVmcSearch()}
-            placeholder="e.g. VMC-2026-0001"
-            className={`${inputCls} max-w-xs`}
-          />
-          <button onClick={handleVmcSearch} className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors whitespace-nowrap">
-            Search
+    return (
+      <div className="bg-white min-h-screen">
+        <div className="print:hidden p-4 border-b border-border flex items-center justify-between bg-surface-subtle">
+          <button
+            onClick={() => setView("table")}
+            className="border border-border text-text-secondary text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5"
+          >
+            <ArrowLeft size={14} /> Back to Certificate Master
           </button>
-          {(pendingResults !== null || genResults !== null) && (
-            <button onClick={() => { setPendingResults(null); setGenResults(null); setVmcIdSearch(""); }}
-              className="border border-border text-text-secondary text-xs font-medium px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors">
-              Clear
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.print()}
+              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <Printer size={14} /> Print Datasheet
             </button>
-          )}
+          </div>
+        </div>
+        <div className="p-6">
+          <CalibDatasheet job={dummyJob} />
         </div>
       </div>
+    );
+  }
 
-      {/* ── Date-range panels ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-            <span className="text-sm font-semibold text-text-primary">Pending Certificates</span>
-            {pendingResults !== null && <span className="ml-auto text-xs font-semibold text-amber-600">{pendingResults.length} pending</span>}
-          </div>
-          <div className="p-4 flex flex-col gap-3">
-            <div><label className={labelCls}>From Date</label><input type="date" value={pendingFrom} onChange={e => setPendingFrom(e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>To Date</label><input type="date" value={pendingTo} onChange={e => setPendingTo(e.target.value)} className={inputCls} /></div>
-            <button onClick={handleViewPending} className="w-fit bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors">View Pending</button>
-          </div>
-        </div>
+  // ── Render: NABL / NON NABL Form View (Images 3 & 4) ──
+  if (view === "form" && selectedRow) {
+    const isNabl = formType === "nabl";
+    return (
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="w-full flex flex-col gap-6">
 
-        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
-            <span className="text-sm font-semibold text-text-primary">Generated Certificates</span>
-            {genResults !== null && <span className="ml-auto text-xs font-semibold text-green-600">{genResults.length} generated</span>}
-          </div>
-          <div className="p-4 flex flex-col gap-3">
-            <div><label className={labelCls}>From Date</label><input type="date" value={genFrom} onChange={e => setGenFrom(e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>To Date</label><input type="date" value={genTo} onChange={e => setGenTo(e.target.value)} className={inputCls} /></div>
-            <button onClick={handleViewGenerated} className="w-fit bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors">View Generated</button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Results table ── */}
-      {(pendingResults !== null || genResults !== null) && (
-        <div className="bg-white rounded-xl border border-border shadow-sm">
-          <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-text-primary">Results</h2>
-              <p className="text-xs text-text-secondary mt-0.5">{allResults.length} records</p>
+        {/* Top Header */}
+        <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-border shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
+              <TableIcon size={20} />
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <ExportToolbar data={exportData} columns={CALIB_COLUMNS} filename="calibration-status" visibleColumns={visibleCols} onVisibilityChange={setVisibleCols} />
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-text-secondary">Filter:</span>
-                <div className="relative">
-                  <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-                  <input value={search} onChange={e => setSearch(e.target.value)}
-                    className="border border-border rounded-md text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44"
-                    placeholder="Name, ID, client..." />
-                </div>
+            <div>
+              <h1 className="text-xl font-bold text-text-primary tracking-tight">
+                {isNabl ? "NABL CERTIFICATE FORM" : "NON NABL CERTIFICATE FORM"}
+              </h1>
+              <p className="text-xs text-text-muted mt-0.5 font-medium">
+                {selectedRow.iwn} | {selectedRow.coName}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const job = buildJobFromRow(selectedRow);
+                setActiveCertJob(job);
+                setPrevView("form");
+                setView("certificate");
+              }}
+              className="bg-brand-orange hover:bg-orange-600 text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
+            >
+              <Printer size={13} /> View Certificate (PH)
+            </button>
+            <button
+              onClick={() => setView("table")}
+              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-sm"
+            >
+              Go Back
+            </button>
+          </div>
+        </div>
+
+        {/* Two-Column Top Grid: INWARD DETAILS & CALIBRATION CERTIFICATE DETAILS */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Box 1: INWARD DETAILS */}
+          <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+              <span>INWARD DETAILS</span>
+            </div>
+            <div className="p-4 space-y-2.5 text-xs text-text-primary">
+              <div className="flex">
+                <span className="w-36 text-text-muted font-medium">Company Name:</span>
+                <span className="font-semibold">{selectedRow.coName}</span>
+              </div>
+              <div className="flex">
+                <span className="w-36 text-text-muted font-medium">Client DC No &amp; Date:</span>
+                <span>{selectedRow.clientDcNo || "—"}, {selectedRow.clientDcDate || "—"}</span>
+              </div>
+              <div className="flex">
+                <span className="w-36 text-text-muted font-medium">Inward Date:</span>
+                <span>{selectedRow.inwardDate || "—"}</span>
               </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[900px]">
-              <thead className="bg-surface-muted border-b border-border">
+          {/* Box 2: CALIBRATION CERTIFICATE DETAILS */}
+          <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+              <span>CALIBRATION CERTIFICATE DETAILS</span>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="flex items-center">
+                <span className="w-40 text-text-muted font-medium">Certificate Issue Date:</span>
+                <input
+                  type="date"
+                  value={fIssueDate}
+                  onChange={e => setFIssueDate(e.target.value)}
+                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div className="flex items-center">
+                <span className="w-40 text-text-muted font-medium">Date of Calibration:</span>
+                <input
+                  type="date"
+                  value={fCalibDate}
+                  onChange={e => setFCalibDate(e.target.value)}
+                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Two-Column Middle Grid: Description & Equipment Used */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Box 3: Description & Identification on Instruments */}
+          <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+              <span>Description &amp; Identification on Instruments</span>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="flex items-center">
+                <span className="w-44 text-text-muted font-medium">System Inward ID:</span>
+                <span className="font-mono font-semibold">{selectedRow.sysId}</span>
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Nomenclature:</label>
+                <input
+                  value={fNomenclature}
+                  onChange={e => setFNomenclature(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Identification No.:</label>
+                <input
+                  value={fIdentNo}
+                  onChange={e => setFIdentNo(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Serial No.:</label>
+                <input
+                  value={fSerialNo}
+                  onChange={e => setFSerialNo(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Calibration Freq.:</label>
+                <input
+                  value={fFreq}
+                  onChange={e => setFFreq(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">LAB ID:</label>
+                <input
+                  value={fLabId}
+                  onChange={e => setFLabId(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white font-mono font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Specification/Least Count:</label>
+                <input
+                  value={fSpec}
+                  onChange={e => setFSpec(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Calibr'n Carried Out Temp.:</label>
+                <input
+                  value={fTemp}
+                  onChange={e => setFTemp(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-text-muted font-medium mb-1">Scope ID:</label>
+                  <input
+                    value={fScopeId}
+                    onChange={e => setFScopeId(e.target.value)}
+                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-text-muted font-medium mb-1">Uncertainty Measurement:</label>
+                  <input
+                    value={fUncertainty}
+                    onChange={e => setFUncertainty(e.target.value)}
+                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Calibration Location:</label>
+                <CustomSelect
+                  value={fLocation}
+                  onChange={setFLocation}
+                  options={["Permanent Facility", "On-Site", "Customer Premises"]}
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Calibration Type:</label>
+                <CustomSelect
+                  value={fCalibType}
+                  onChange={setFCalibType}
+                  options={["Fully", "Partially"]}
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Guage Condition:</label>
+                <input
+                  value={fCondition}
+                  onChange={e => setFCondition(e.target.value)}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-muted font-medium mb-1">Remark:</label>
+                <textarea
+                  value={fRemark}
+                  onChange={e => setFRemark(e.target.value)}
+                  rows={2}
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  placeholder="Additional remarks..."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Box 4: Equipment Used */}
+          <div className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20 flex flex-col">
+            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase rounded-t-xl">
+              <span>Equipment Used</span>
+            </div>
+            <div className="p-4 space-y-4 text-xs flex-1">
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <CustomSelect
+                    value={fSelectedEquipToAdd}
+                    onChange={setFSelectedEquipToAdd}
+                    options={["", ...equipmentsList.map(eq => eq.name)]}
+                    placeholder="Select Equipment..."
+                    searchable
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (fSelectedEquipToAdd && !fEquipmentUsed.includes(fSelectedEquipToAdd)) {
+                      setFEquipmentUsed([...fEquipmentUsed, fSelectedEquipToAdd]);
+                      setFSelectedEquipToAdd("");
+                    }
+                  }}
+                  className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold px-4 py-1.5 rounded transition-colors"
+                >
+                  Add
+                </button>
+              </div>
+
+              <div className="space-y-2 mt-3">
+                {fEquipmentUsed.map((eq, i) => (
+                  <div key={i} className="flex items-center justify-between p-2 rounded bg-surface-subtle border border-border">
+                    <span className="font-mono text-xs">{eq}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFEquipmentUsed(fEquipmentUsed.filter((_, idx) => idx !== i))}
+                      className="text-red-500 hover:text-red-700 p-1"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Box 5: Observations Table */}
+        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+          <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase flex items-center justify-between">
+            <span className="text-sm">Observations</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => alert("Forward command executed")}
+                className="bg-white hover:bg-gray-100 text-gray-800 text-xs font-medium px-3 py-1 rounded border border-gray-300 transition-colors shadow-sm"
+              >
+                forward
+              </button>
+              <div className="w-28 h-6 bg-yellow-300 rounded-sm" />
+              <button
+                type="button"
+                onClick={() => alert("Serial Port Connection checked")}
+                className="bg-white hover:bg-gray-100 text-gray-800 text-xs font-medium px-3 py-1 rounded border border-gray-300 transition-colors shadow-sm"
+              >
+                Connect Serial Port
+              </button>
+            </div>
+          </div>
+
+          <div className="p-4 overflow-x-auto">
+            <table className="w-full text-center text-xs min-w-[850px] border border-gray-300">
+              <thead className="bg-[#222222] text-white font-semibold text-[11px]">
                 <tr>
-                  {CALIB_COLUMNS.filter(c => visibleCols.includes(c.key)).map(col => (
-                    <th key={col.key} className="px-4 py-2.5 text-xs font-medium text-text-secondary border-r border-border">{col.label} ↕</th>
-                  ))}
-                  <th className="px-4 py-2.5 text-xs font-medium text-text-secondary">Actions</th>
+                  <th className="px-3 py-2.5 border-r border-gray-700">
+                    MEASURED DIMENSION<br />(MM)
+                  </th>
+                  <th className="px-3 py-2.5 border-r border-gray-700">
+                    READING 1 (MM)
+                  </th>
+                  <th className="px-3 py-2.5 border-r border-gray-700">
+                    READING 2 (MM)
+                  </th>
+                  <th className="px-3 py-2.5 border-r border-gray-700">
+                    READING 3 (MM)
+                  </th>
+                  <th className="px-3 py-2.5 border-r border-gray-700">
+                    MEASURED DIMENSION ACTUAL<br />READING (MM)
+                  </th>
+                  <th className="px-3 py-2.5 border-r border-gray-700">
+                    OBSERVED ERROR<br />(MM)
+                  </th>
+                  <th className="px-3 py-2.5 w-24">
+                    ACTION
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
-                {allResults.length === 0 ? (
-                  <tr><td colSpan={visibleCols.length + 1} className="px-4 py-10 text-center text-text-muted">No records found</td></tr>
-                ) : allResults.map(job => (
-                  <tr key={job.labId + job._dbId} className="hover:bg-surface-subtle transition-colors align-top">
-                    {visibleCols.includes("labId")            && <td className="px-4 py-3 font-mono font-semibold text-brand-orange border-r border-border">{job.labId}</td>}
-                    {visibleCols.includes("name")             && <td className="px-4 py-3 font-medium text-text-primary border-r border-border">{job.name}</td>}
-                    {visibleCols.includes("identificationNo") && <td className="px-4 py-3 font-mono text-text-secondary border-r border-border">{job.identificationNo}</td>}
-                    {visibleCols.includes("clientName")       && <td className="px-4 py-3 text-text-secondary border-r border-border">{job.clientName}</td>}
-                    {visibleCols.includes("calibDate")        && <td className="px-4 py-3 text-text-secondary border-r border-border">{job.calibDate}</td>}
-                    {visibleCols.includes("status")           && (
-                      <td className="px-4 py-3 border-r border-border">
-                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${job.status === "generated" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                          {job.status === "generated" ? "Generated" : "Pending"}
-                        </span>
-                      </td>
-                    )}
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1 w-28">
-                        {/* Generate Certificate — only for pending */}
-                        {job.status === "pending" && can(role, "calib:write") && (
-                          <button
-                            onClick={() => openGenerate(job)}
-                            className="bg-brand-orange text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-orange-700 transition-colors text-center flex items-center justify-center gap-1"
-                          >
-                            <ClipboardCheck size={11} /> Generate
-                          </button>
-                        )}
-                        {/* Email Certificate button — available for generated certificates */}
-                        {job.status === "generated" && (
-                          <button
-                            onClick={() => handleEmailCert(job)}
-                            className="bg-emerald-600 text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-emerald-700 transition-colors text-center flex items-center justify-center gap-1"
-                          >
-                            <Mail size={11} /> Email
-                          </button>
-                        )}
-                        <button onClick={() => openPrint(job, "datasheet")} className="bg-blue-500 text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-blue-600 transition-colors text-center">Datasheet</button>
-                        <button onClick={() => openPrint(job, "print")} className="bg-gray-700 text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-gray-800 transition-colors text-center">Print</button>
-                        <button onClick={() => openPrint(job, "print_lh")} className="bg-gray-700 text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-gray-800 transition-colors text-center">Print LH</button>
+              <tbody className="divide-y divide-gray-200">
+                {obsRows.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-gray-50/50">
+                    {/* 1. Measured Dimension */}
+                    <td className="p-2 border-r border-gray-200 bg-white">
+                      <input
+                        value={row.dim}
+                        onChange={e => handleObsChange(idx, "dim", e.target.value)}
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="0"
+                      />
+                    </td>
+
+                    {/* 2. Reading 1 */}
+                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                      <input
+                        value={row.r1}
+                        onChange={e => handleObsChange(idx, "r1", e.target.value)}
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </td>
+
+                    {/* 3. Reading 2 */}
+                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                      <input
+                        value={row.r2}
+                        onChange={e => handleObsChange(idx, "r2", e.target.value)}
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </td>
+
+                    {/* 4. Reading 3 */}
+                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                      <input
+                        value={row.r3}
+                        onChange={e => handleObsChange(idx, "r3", e.target.value)}
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </td>
+
+                    {/* 5. Measured Dimension Actual Reading (Editable & Auto-Calculated) */}
+                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                      <input
+                        id={`obs-actual-${idx}`}
+                        value={row.actual}
+                        onChange={e => handleObsChange(idx, "actual", e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === "Tab" && !e.shiftKey) {
+                            const nextInput = document.getElementById(`obs-actual-${idx + 1}`) as HTMLInputElement | null;
+                            if (nextInput) {
+                              e.preventDefault();
+                              nextInput.focus();
+                              nextInput.select();
+                            }
+                          } else if (e.key === "Tab" && e.shiftKey) {
+                            if (idx > 0) {
+                              const prevInput = document.getElementById(`obs-actual-${idx - 1}`) as HTMLInputElement | null;
+                              if (prevInput) {
+                                e.preventDefault();
+                                prevInput.focus();
+                                prevInput.select();
+                              }
+                            }
+                          } else if (e.key === "Enter") {
+                            const nextInput = document.getElementById(`obs-actual-${idx + 1}`) as HTMLInputElement | null;
+                            if (nextInput) {
+                              e.preventDefault();
+                              nextInput.focus();
+                              nextInput.select();
+                            }
+                          }
+                        }}
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="0"
+                      />
+                    </td>
+
+                    {/* 6. Observed Error (Auto-Calculated & Manually Overridable) */}
+                    <td className="p-2 border-r border-gray-200 bg-white">
+                      <input
+                        value={row.error}
+                        onChange={e => handleObsChange(idx, "error", e.target.value)}
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="0.0"
+                      />
+                    </td>
+
+                    {/* 7. Action */}
+                    <td className="p-2 text-center bg-white">
+                      <div className="flex flex-col items-center gap-1.5">
+                        <select className="w-14 border border-gray-300 rounded px-1 py-0.5 text-xs bg-white text-gray-700">
+                          <option value=""></option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveObsRow(idx)}
+                          className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
+                        >
+                          REMOVE
+                        </button>
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
 
-      {/* Empty state */}
-      {pendingResults === null && genResults === null && (
-        <div className="bg-white rounded-xl border border-border shadow-sm p-8 text-center">
-          <ClipboardCheck size={32} className="text-text-muted mx-auto mb-3" />
-          <p className="text-sm font-medium text-text-secondary">Search by VMC ID or select a date range and click View to load certificates.</p>
-        </div>
-      )}
-
-      {/* ── Generate Certificate Modal ── */}
-      {genJob && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-end" onClick={() => setGenJob(null)}>
-          <div
-            className="h-full w-full max-w-2xl bg-white shadow-2xl overflow-y-auto flex flex-col"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-white sticky top-0 z-10">
-              <div className="flex items-center gap-2">
-                <ClipboardCheck size={16} className="text-brand-orange" />
-                <span className="text-sm font-semibold text-text-primary">Generate Certificate</span>
-                <span className="text-xs text-brand-orange font-mono font-semibold ml-1">{genJob.labId}</span>
-              </div>
-              <button onClick={() => setGenJob(null)} className="text-text-muted hover:text-text-primary"><X size={18} /></button>
-            </div>
-
-            {/* Info banner */}
-            <div className="px-5 py-3 bg-blue-50 border-b border-blue-100 text-xs text-blue-800">
-              <strong>{genJob.name}</strong> · {genJob.identificationNo} · {genJob.clientName}
-            </div>
-
-            <div className="p-5 flex flex-col gap-5 flex-1">
-              {genError && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2">{genError}</div>}
-
-              {/* Certificate fields */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls}>Certificate No. <span className="text-red-500">*</span></label>
-                  <input value={genCertNo} onChange={e => setGenCertNo(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>ULR No.</label>
-                  <input value={genUlrNo} onChange={e => setGenUlrNo(e.target.value)} className={inputCls} placeholder="C-0057..." />
-                </div>
-                <div>
-                  <label className={labelCls}>Calibration Date</label>
-                  <input type="date" value={genCalibDate} onChange={e => setGenCalibDate(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>Next Calibration Date</label>
-                  <input type="date" value={genNextDate} onChange={e => setGenNextDate(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>Calibrated By</label>
-                  <ComboSelect
-                    value={genCalibBy}
-                    onChange={setGenCalibBy}
-                    options={employeeNames}
-                    placeholder="Select or enter employee"
-                    allowCustom={true}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Approved By</label>
-                  <ComboSelect
-                    value={genApprovedBy}
-                    onChange={setGenApprovedBy}
-                    options={employeeNames}
-                    placeholder="Select or enter employee"
-                    allowCustom={true}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Conformity Statement</label>
-                  <input value={genConformity} onChange={e => setGenConformity(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>Observation</label>
-                  <input value={genObs} onChange={e => setGenObs(e.target.value)} className={inputCls} />
-                </div>
-                <div className="md:col-span-2">
-                  <label className={labelCls}>Remark</label>
-                  <input value={genRemark} onChange={e => setGenRemark(e.target.value)} className={inputCls} />
-                </div>
-              </div>
-
-              {/* Measurement readings table */}
-              <div>
-                <p className="text-xs font-semibold text-text-primary mb-2">
-                  Measurement Readings (x1, x2, x3 per row)
-                </p>
-                <div className="rounded-lg border border-border overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="bg-gray-800 text-white">
-                      <tr>
-                        <th className="px-3 py-2.5 text-left font-medium w-24">Parameter</th>
-                        <th className="px-3 py-2.5 text-center font-medium w-10">Row</th>
-                        <th className="px-3 py-2.5 text-center font-medium">X1</th>
-                        <th className="px-3 py-2.5 text-center font-medium">X2</th>
-                        <th className="px-3 py-2.5 text-center font-medium">X3</th>
-                        <th className="px-3 py-2.5 text-center font-medium">Average</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {measRows.map((row, idx) => (
-                        <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}>
-                          <td className="px-3 py-2 font-medium text-text-primary">{row.parameter}</td>
-                          <td className="px-3 py-2 text-center font-semibold text-text-secondary">{row.row}</td>
-                          {(["x1", "x2", "x3"] as const).map(f => (
-                            <td key={f} className="p-1">
-                              <input
-                                type="number"
-                                value={row[f]}
-                                onChange={e => updateMeasRow(idx, f, e.target.value)}
-                                className="w-full border border-border rounded px-2 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange text-center font-mono"
-                                placeholder="0.0000"
-                              />
-                            </td>
-                          ))}
-                          <td className="px-3 py-2 text-center font-mono font-semibold text-text-primary">
-                            {calcAvg(row.x1, row.x2, row.x3).toFixed(4)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-[11px] text-text-muted mt-1.5">Average is calculated automatically. Leave blank if not measured.</p>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="px-5 pb-6 pt-4 border-t border-border flex items-center gap-2 bg-white sticky bottom-0">
+            <div className="mt-2 flex justify-start">
               <button
-                onClick={handleGenerateCertificate}
-                disabled={genSaving || !genCertNo.trim()}
-                className="bg-brand-orange text-white text-xs font-medium px-6 py-2.5 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex-1"
+                type="button"
+                onClick={handleAddObsRow}
+                className="text-xs text-[#0073b7] hover:underline font-semibold flex items-center gap-1"
               >
-                {genSaving ? "Saving..." : "Generate Certificate & Mark as Done"}
-              </button>
-              <button onClick={() => setGenJob(null)} className="border border-border text-text-secondary text-xs font-medium px-4 py-2.5 rounded-lg hover:bg-surface-muted transition-colors">
-                Cancel
+                + Add Dimension Row
               </button>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-3 border-t border-border text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-text-muted">Parallism of measuring Faces:</span>
+                <input
+                  value={fParallelism}
+                  onChange={e => setFParallelism(e.target.value)}
+                  className="w-24 border border-border rounded px-2 py-1 text-xs bg-white"
+                  placeholder="μm"
+                />
+                <span>μm.</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-text-muted">Flatness of Anvils:</span>
+                <input
+                  value={fFlatness}
+                  onChange={e => setFFlatness(e.target.value)}
+                  className="w-24 border border-border rounded px-2 py-1 text-xs bg-white"
+                  placeholder="μm"
+                />
+                <span>μm.</span>
+              </div>
+            </div>
+
+            {/* TYPE A READING Box (Centered) */}
+            <div className="mt-5 flex justify-center w-full">
+              <div className="w-full max-w-xl border border-gray-300 rounded overflow-hidden shadow-sm">
+                <div className="bg-[#5bb2ea] text-white px-3 py-1.5 font-bold text-xs uppercase tracking-wide">
+                  TYPE A READING
+                </div>
+                <div className="bg-white">
+                  <div className="grid grid-cols-5 border-b border-gray-300 divide-x divide-gray-300">
+                    {typeAReadings.map((val, idx) => (
+                      <div key={idx} className="p-2.5 bg-[#fbfbfb] flex items-center justify-center">
+                        <input
+                          type="text"
+                          value={val}
+                          onChange={e => {
+                            const next = [...typeAReadings];
+                            next[idx] = e.target.value;
+                            setTypeAReadings(next);
+                          }}
+                          className="w-full text-center border border-gray-300 rounded px-1.5 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-5 divide-x divide-gray-300 h-6 bg-white">
+                    <div />
+                    <div />
+                    <div />
+                    <div />
+                    <div />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Form Actions */}
+            <div className="mt-6 pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs w-64">
+                <span className="text-text-muted font-medium shrink-0">Calibration By:</span>
+                <div className="flex-1">
+                  <CustomSelect
+                    value={fCalibratedBy}
+                    onChange={setFCalibratedBy}
+                    options={["Kiran Patil", ...employeesList.map(emp => emp.name)]}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const job = buildJobFromRow(selectedRow);
+                    setActiveCertJob(job);
+                    setPrevView("form");
+                    setView("certificate");
+                  }}
+                  className="bg-brand-orange hover:bg-orange-600 text-white font-semibold text-xs px-4 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
+                >
+                  <Printer size={13} /> Preview / Print Certificate (PH)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveCertificate}
+                  disabled={savingCert}
+                  className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm disabled:opacity-50"
+                >
+                  {savingCert ? "Generating..." : "Create Certificate"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView("table")}
+                  className="bg-gray-600 hover:bg-gray-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm"
+                >
+                  Go Back
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
-      )}
 
-      {/* ── Email Certificate Modal ── */}
-      {certEmailModal && certEmailJob && (
+      </motion.div>
+    );
+  }
+
+  // ── Render: Default Certificate Master Table View (Image 1) ──
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="w-full flex flex-col gap-6">
+
+      {/* Email Modal */}
+      {emailModalOpen && emailJob && (
         <SendEmailModal
-          defaultEmail={certClientEmail}
-          subject={`Calibration Certificate ${certEmailJob.certNo || certEmailJob.labId} for ${certEmailJob.name}`}
-          previewName={`Calibration Certificate (${certEmailJob.certNo || certEmailJob.name})`}
-          onClose={() => { setCertEmailModal(false); setCertEmailJob(null); }}
-          onSend={async (targetEmail) => {
+          defaultEmail={emailJob.clientName ? (partyMap[emailJob.partyId || ""]?.email ?? "") : ""}
+          subject={`Calibration Certificate: ${emailJob.certNo} (${emailJob.name})`}
+          previewName={`Certificate ${emailJob.certNo}`}
+          onClose={() => setEmailModalOpen(false)}
+          onSend={async (targetEmail: string) => {
+            const doc = buildCalibCertPdfDoc(emailJob);
+            const base64Pdf = doc.output("datauristring").split(",")[1];
             await sendEmail({
               to: targetEmail,
-              subject: `Calibration Certificate ${certEmailJob.certNo || certEmailJob.labId} for ${certEmailJob.name}`,
+              subject: `Calibration Certificate: ${emailJob.certNo} (${emailJob.name})`,
               html: certificateEmailHtml({
-                clientName: certEmailJob.clientName || "Valued Client",
-                gaugeName: certEmailJob.name,
-                labId: certEmailJob.labId,
-                certNo: certEmailJob.certNo || certEmailJob.labId,
-                calibDate: certEmailJob.calibDate,
-                nextCalibDate: certEmailJob.nextCalibDate,
+                clientName: emailJob.clientName,
+                gaugeName: emailJob.name,
+                labId: emailJob.labId,
+                certNo: emailJob.certNo,
+                calibDate: emailJob.calibDate,
+                nextCalibDate: emailJob.nextCalibDate,
                 labName: "VIKRAMADITYA METROLOGY CENTRE LLP",
               }),
-              pdfBase64: pendingCertPdf,
-              pdfName: `Certificate_${(certEmailJob.certNo || certEmailJob.labId).replace(/\//g, "-")}.pdf`,
+              pdfBase64: base64Pdf,
+              pdfName: `Certificate-${emailJob.certNo.replace(/[/\\?%*:|"<>]/g, "-")}.pdf`,
             });
           }}
         />
       )}
+
+      {/* Page Header matching Image 1: TABLES / Certificate Master */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+          <TableIcon size={22} />
+        </div>
+        <div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted">TABLES</span>
+          <h1 className="text-xl font-bold text-text-primary tracking-tight">Certificate Master</h1>
+        </div>
+      </div>
+
+      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">{error}</div>}
+
+      {/* Top Section: TWO Filter Cards Side-by-Side (Image 1) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        {/* 1. Left Card: New Certificate (Blue Header) */}
+        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+          <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase">
+            <span>New Certificate</span>
+          </div>
+          <div className="p-4 space-y-3 text-xs bg-surface-subtle/40">
+            <div>
+              <label className="block text-text-secondary font-medium mb-1">Company Name*:</label>
+              <ComboSelect
+                value={newCompany}
+                onChange={setNewCompany}
+                options={["ALL", ...partyNames]}
+                placeholder="ALL"
+              />
+            </div>
+            <div>
+              <label className="block text-text-secondary font-medium mb-1">Guage Name*:</label>
+              <ComboSelect
+                value={newGauge}
+                onChange={setNewGauge}
+                options={["ALL", ...gaugeNames]}
+                placeholder="ALL"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+              <div>
+                <label className="block text-text-secondary font-medium mb-1">From*:</label>
+                <input
+                  type="date"
+                  value={newFrom}
+                  onChange={e => setNewFrom(e.target.value)}
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-secondary font-medium mb-1">To*:</label>
+                <input
+                  type="date"
+                  value={newTo}
+                  onChange={e => setNewTo(e.target.value)}
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-text-secondary font-medium mb-1">LAB ID:</label>
+                <input
+                  value={newLabId}
+                  onChange={e => setNewLabId(e.target.value)}
+                  placeholder="Enter LAB ID"
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterMode("new");
+                  setActiveFilter({
+                    mode: "new",
+                    company: newCompany,
+                    gauge: newGauge,
+                    from: newFrom,
+                    to: newTo,
+                    labId: newLabId,
+                  });
+                  setPage(1);
+                }}
+                className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm"
+              >
+                View
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Right Card: View Certificate (Yellow Header) */}
+        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+          <div className="bg-[#f39c12] text-white px-4 py-2.5 font-bold text-xs uppercase">
+            <span>View Certificate</span>
+          </div>
+          <div className="p-4 space-y-3 text-xs bg-surface-subtle/40">
+            <div>
+              <label className="block text-text-secondary font-medium mb-1">Company Name*:</label>
+              <ComboSelect
+                value={viewCompany}
+                onChange={setViewCompany}
+                options={["ALL", ...partyNames]}
+                placeholder="ALL"
+              />
+            </div>
+            <div>
+              <label className="block text-text-secondary font-medium mb-1">Guage Name*:</label>
+              <ComboSelect
+                value={viewGauge}
+                onChange={setViewGauge}
+                options={["ALL", ...gaugeNames]}
+                placeholder="ALL"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+              <div>
+                <label className="block text-text-secondary font-medium mb-1">From*:</label>
+                <input
+                  type="date"
+                  value={viewFrom}
+                  onChange={e => setViewFrom(e.target.value)}
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-text-secondary font-medium mb-1">To*:</label>
+                <input
+                  type="date"
+                  value={viewTo}
+                  onChange={e => setViewTo(e.target.value)}
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-text-secondary font-medium mb-1">LAB ID:</label>
+                <input
+                  value={viewLabId}
+                  onChange={e => setViewLabId(e.target.value)}
+                  placeholder="Enter LAB ID"
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterMode("view");
+                  setActiveFilter({
+                    mode: "view",
+                    company: viewCompany,
+                    gauge: viewGauge,
+                    from: viewFrom,
+                    to: viewTo,
+                    labId: viewLabId,
+                  });
+                  setPage(1);
+                }}
+                className="bg-[#f39c12] hover:bg-amber-600 text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm"
+              >
+                View
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Bottom Section: Inward Guages Data Table (Image 1) */}
+      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+          <span>
+            {activeFilter.mode === "new" ? "Inward Guages Data Table (Pending Certificates)" : "Generated Calibration Certificates"}
+          </span>
+          <span className="bg-white/20 px-2 py-0.5 rounded text-[10px] font-semibold">
+            {displayedRows.length} gauges
+          </span>
+        </div>
+
+        <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-text-secondary">Show</span>
+            <select
+              value={rowsPerPage}
+              onChange={e => { setRowsPerPage(Number(e.target.value)); setPage(1); }}
+              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            <span className="text-text-secondary">entries</span>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            <ExportToolbar
+              data={exportData}
+              columns={TABLE_COLS}
+              filename="inward-gauges-certificates"
+              visibleColumns={visibleCols}
+              onVisibilityChange={setVisibleCols}
+            />
+            <div className="flex items-center gap-2">
+              <span className="text-text-secondary">Search:</span>
+              <input
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                placeholder="Search gauge, party..."
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs min-w-[1000px]">
+            <thead className="bg-gray-800 text-white font-semibold">
+              <tr>
+                {visibleCols.includes("sn") && <th className="px-3 py-2.5 border-r border-gray-700 text-center w-10">SN</th>}
+                {visibleCols.includes("sysId") && <th className="px-3 py-2.5 border-r border-gray-700">SYS.ID</th>}
+                {visibleCols.includes("iwn") && <th className="px-3 py-2.5 border-r border-gray-700">IWN</th>}
+                {visibleCols.includes("coName") && <th className="px-3 py-2.5 border-r border-gray-700">CO. NAME</th>}
+                {visibleCols.includes("labId") && <th className="px-3 py-2.5 border-r border-gray-700">LAB ID</th>}
+                {visibleCols.includes("name") && <th className="px-3 py-2.5 border-r border-gray-700">NAME</th>}
+                {visibleCols.includes("specification") && <th className="px-3 py-2.5 border-r border-gray-700">SPECIFICATION</th>}
+                {visibleCols.includes("srNo") && <th className="px-3 py-2.5 border-r border-gray-700">SR NO</th>}
+                {visibleCols.includes("identificationNo") && <th className="px-3 py-2.5 border-r border-gray-700">IDENTIFICATION NO</th>}
+                {visibleCols.includes("process") && <th className="px-3 py-2.5 border-r border-gray-700">PROCESS</th>}
+                <th className="px-3 py-2.5 text-center w-56">
+                  {activeFilter.mode === "new" ? "CREATE CERTIFICATE" : "ACTIONS"}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {loading ? (
+                <tr>
+                  <td colSpan={visibleCols.length + 1} className="px-4 py-12 text-center">
+                    <div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin mx-auto" />
+                    <p className="text-text-muted mt-2">Loading inward gauges...</p>
+                  </td>
+                </tr>
+              ) : paginatedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={visibleCols.length + 1} className="px-4 py-12 text-center text-text-muted">
+                    {activeFilter.mode === "new"
+                      ? "No pending gauges awaiting calibration certificate."
+                      : "No generated certificates matching the filter."}
+                  </td>
+                </tr>
+              ) : (
+                paginatedRows.map((r, idx) => (
+                  <tr key={r.id} className="hover:bg-surface-subtle transition-colors">
+                    {visibleCols.includes("sn") && (
+                      <td className="px-3 py-3 text-center border-r border-border font-medium">
+                        {(page - 1) * rowsPerPage + idx + 1}
+                      </td>
+                    )}
+                    {visibleCols.includes("sysId") && (
+                      <td className="px-3 py-3 font-mono text-text-secondary border-r border-border">
+                        {r.sysId}
+                      </td>
+                    )}
+                    {visibleCols.includes("iwn") && (
+                      <td className="px-3 py-3 font-mono font-bold text-blue-700 border-r border-border">
+                        {r.iwn}
+                      </td>
+                    )}
+                    {visibleCols.includes("coName") && (
+                      <td className="px-3 py-3 font-semibold text-text-primary border-r border-border max-w-[180px]">
+                        {r.coName}
+                      </td>
+                    )}
+                    {visibleCols.includes("labId") && (
+                      <td className="px-3 py-3 font-mono font-bold text-gray-900 border-r border-border">
+                        {r.labId}
+                      </td>
+                    )}
+                    {visibleCols.includes("name") && (
+                      <td className="px-3 py-3 font-medium text-text-primary border-r border-border max-w-[180px]">
+                        {r.name}
+                      </td>
+                    )}
+                    {visibleCols.includes("specification") && (
+                      <td className="px-3 py-3 text-text-secondary border-r border-border max-w-[180px]">
+                        {r.specification}
+                      </td>
+                    )}
+                    {visibleCols.includes("srNo") && (
+                      <td className="px-3 py-3 font-mono text-text-secondary border-r border-border">
+                        {r.srNo}
+                      </td>
+                    )}
+                    {visibleCols.includes("identificationNo") && (
+                      <td className="px-3 py-3 font-mono text-text-secondary border-r border-border">
+                        {r.identificationNo}
+                      </td>
+                    )}
+                    {visibleCols.includes("process") && (
+                      <td className="px-3 py-3 text-text-secondary border-r border-border">
+                        <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[10px] font-semibold border border-blue-200">
+                          {r.process}
+                        </span>
+                      </td>
+                    )}
+                    <td className="px-3 py-3 text-center">
+                      {activeFilter.mode === "new" ? (
+                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                          {/* [DS] Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDatasheet(r)}
+                            title="Calibration Data Sheet"
+                            className="bg-[#0073b7] hover:bg-blue-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
+                          >
+                            DS
+                          </button>
+                          {/* [NABL] Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCertificateForm(r, "nabl")}
+                            title="NABL Certificate Form"
+                            className="bg-[#0073b7] hover:bg-blue-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
+                          >
+                            NABL
+                          </button>
+                          {/* [NON-NABL] Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCertificateForm(r, "non_nabl")}
+                            title="NON-NABL Certificate Form"
+                            className="bg-[#f39c12] hover:bg-amber-600 text-white font-bold text-[10px] px-2 py-1 rounded shadow-sm transition-colors"
+                          >
+                            NON-NABL
+                          </button>
+                          {/* [Cert] Preview Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCertificate(r, "table")}
+                            title="Preview Certificate Format with PH option"
+                            className="bg-gray-700 hover:bg-gray-800 text-white font-bold text-[10px] px-2 py-1 rounded shadow-sm transition-colors flex items-center gap-1"
+                          >
+                            <Printer size={10} /> Cert (PH)
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                          {/* Primary: View / Print Old Format Certificate with PH */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCertificate(r, "table")}
+                            title="View / Print Certificate with Letterhead (PH) toggle"
+                            className="bg-brand-orange hover:bg-orange-600 text-white font-semibold text-[10px] px-2.5 py-1 rounded shadow-sm flex items-center gap-1 transition-colors"
+                          >
+                            <Printer size={11} /> Print Cert (PH)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (r.calibJob) {
+                                const doc = buildCalibCertPdfDoc(r.calibJob);
+                                doc.save(`Certificate-${r.certNo || r.labId}.pdf`);
+                              }
+                            }}
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
+                          >
+                            PDF
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDatasheet(r)}
+                            className="bg-gray-700 hover:bg-gray-800 text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
+                          >
+                            DS
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (r.calibJob) {
+                                setEmailJob(r.calibJob);
+                                setEmailModalOpen(true);
+                              }
+                            }}
+                            className="bg-green-600 hover:bg-green-700 text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
+                          >
+                            Email
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
+          <span>Showing {displayedRows.length === 0 ? 0 : (page - 1) * rowsPerPage + 1} to {Math.min(page * rowsPerPage, displayedRows.length)} of {displayedRows.length} entries</span>
+          <div className="flex items-center gap-1">
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
+              <button key={pg} onClick={() => setPage(pg)} className={`px-3 py-1 border rounded transition-colors ${page === pg ? "bg-[#0073b7] text-white border-[#0073b7]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
+            ))}
+            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages || totalPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
+          </div>
+        </div>
+
+      </div>
+
     </motion.div>
   );
 }

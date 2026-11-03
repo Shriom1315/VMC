@@ -247,8 +247,8 @@ function ManagerDashboard({ name }: { name: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
           <QuickLink to="/admin/transactions/quotation"           icon={FileText}      label="Quotation"             desc="Create and approve client quotations"        color="bg-orange-100 text-orange-700" />
           <QuickLink to="/admin/transactions/purchase-order"      icon={ShoppingBag}   label="Purchase Order"        desc="Log and manage purchase orders"              color="bg-green-100 text-green-700" />
-          <QuickLink to="/admin/transactions/inward"              icon={PackageOpen}   label="Material Inward"       desc="Record incoming instruments (GRN)"           color="bg-blue-100 text-blue-700" />
-          <QuickLink to="/admin/transactions/calib-status"        icon={ClipboardCheck}label="Calibration Status"    desc="Track and update calibration jobs"           color="bg-purple-100 text-purple-700" />
+          <QuickLink to="/admin/transactions/inward"              icon={PackageOpen}   label="Inward"                desc="Record incoming instruments (GRN)"           color="bg-blue-100 text-blue-700" />
+          <QuickLink to="/admin/transactions/calib-status"        icon={ClipboardCheck}label="Calibration Certificate" desc="Certificate Master & Calibration Certificates" color="bg-purple-100 text-purple-700" />
           <QuickLink to="/admin/transactions/dispatch"            icon={Truck}         label="Dispatch"              desc="Log outgoing instrument dispatches"          color="bg-teal-100 text-teal-700" />
           <QuickLink to="/admin/transactions/sales-invoice"       icon={Receipt}       label="Sales Invoice"         desc="Generate and manage GST invoices"            color="bg-amber-100 text-amber-700" />
           <QuickLink to="/admin/reports/cert-history"             icon={BarChart2}     label="Certificate History"   desc="Search and reprint calibration certificates" color="bg-indigo-100 text-indigo-700" />
@@ -318,7 +318,7 @@ function StaffDashboard({ name }: { name: string }) {
               <PackageOpen size={22} />
             </div>
             <div>
-              <div className="text-base font-semibold">Material Inward</div>
+              <div className="text-base font-semibold">Inward</div>
               <div className="text-sm text-blue-100 mt-1">Record incoming instruments from clients (GRN)</div>
               <div className="flex items-center gap-1 text-xs text-blue-200 mt-3 group-hover:text-white transition-colors">
                 Open module <ArrowRight size={12} />
@@ -360,7 +360,7 @@ function StaffDashboard({ name }: { name: string }) {
         <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Daily Workflow</div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 text-xs text-text-secondary">
           {[
-            { step: "1", label: "Log Material Inward", color: "bg-blue-500" },
+            { step: "1", label: "Log Inward", color: "bg-blue-500" },
             { step: "2", label: "Update Calibration Status", color: "bg-purple-500" },
             { step: "3", label: "Generate Certificates", color: "bg-green-500" },
             { step: "4", label: "Log Dispatch", color: "bg-teal-500" },

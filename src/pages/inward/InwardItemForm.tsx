@@ -227,24 +227,27 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
   );
 
   return (
-    <div className="bg-white rounded-xl border border-border shadow-sm">
-      <div className="px-5 py-4 border-b border-border">
-        <span className="text-sm font-semibold text-text-primary">
-          {editingItemId !== null ? "Edit Item" : "Add Items to Inward Bill"}
-        </span>
+    <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <span>Guage Inward Form</span>
+        {editingItemId !== null && (
+          <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">
+            Editing Item #{editingItemId}
+          </span>
+        )}
       </div>
 
-      <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div>
-          <label className={l}>Gauge Name</label>
+          <label className={l}>Guage Name:</label>
           <ComboSelect value={form.gaugeName} onChange={v => onChange("gaugeName", v)} options={gaugeNames} placeholder="Select or type gauge name..." />
         </div>
         <div>
-          <label className={l}>Class</label>
+          <label className={l}>Class:</label>
           <ComboSelect value={form.class} onChange={v => onChange("class", v)} options={["No Type","Class A","Class B","Class C","Class X"]} />
         </div>
         <div>
-          <label className={l}>Gauge Type</label>
+          <label className={l}>Gauge Type:</label>
           <ComboSelect value={form.gaugeType} onChange={v => onChange("gaugeType", v)} options={[
             "OD Limit Gauge","ID Limit Gauge","Plain Plug Gauge","Plain Ring Gauge",
             "Thread Plug Gauge","Thread Ring Gauge","Taper Plug Gauge","Taper Ring Gauge",
@@ -254,35 +257,38 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
             "Master Ring","Digital Dial Gauge","External Micrometer","Fixe Range Gauge",
           ]} />
         </div>
-        <div />
-        <div><label className={l}>Identification No.</label><input value={form.identificationNo} onChange={e => onChange("identificationNo", e.target.value)} className={f} /></div>
-        <div><label className={l}>Calibration Frequency</label><input value={form.calibFrequency} onChange={e => onChange("calibFrequency", e.target.value)} className={f} /></div>
-        <div><label className={l}>Make</label><input value={form.make} onChange={e => onChange("make", e.target.value)} className={f} /></div>
-        <div><label className={l}>Manufacturing Sr No.</label><input value={form.manuSrNo} onChange={e => onChange("manuSrNo", e.target.value)} className={f} /></div>
+
+        <div><label className={l}>Identi No.:</label><input value={form.identificationNo} onChange={e => onChange("identificationNo", e.target.value)} className={f} /></div>
+        <div><label className={l}>Cal.Freq:</label><input value={form.calibFrequency} onChange={e => onChange("calibFrequency", e.target.value)} className={f} /></div>
+        <div><label className={l}>Make:</label><input value={form.make} onChange={e => onChange("make", e.target.value)} className={f} /></div>
+
+        <div><label className={l}>Manf. SR. No:</label><input value={form.manuSrNo} onChange={e => onChange("manuSrNo", e.target.value)} className={f} /></div>
         <div>
-          <label className={l}>Process</label>
+          <label className={l}>Process:</label>
           <ComboSelect value={form.process} onChange={v => onChange("process", v)} options={["Calibration","Repair","Repair & Calibration"]} />
         </div>
         <div>
-          <label className={l}>Unit</label>
+          <label className={l}>Unit:</label>
           <ComboSelect value={form.unit} onChange={v => onChange("unit", v)} options={["mm","inch","degree","bar","N.m","kg","N","μm"]} />
         </div>
+
         <div>
-          <label className={l}>Calibration Location</label>
+          <label className={l}>Calibration Location:</label>
           <ComboSelect value={form.calibLocation} onChange={v => onChange("calibLocation", v)} options={["Permanent Facility","On-Site","Customer Premises"]} />
         </div>
-        <div>
-          <label className={l}>Calibration to be done under</label>
+        <div className="lg:col-span-2">
+          <label className={l}>Calibration to be done under:</label>
           <ComboSelect value={form.calibUnder} onChange={v => onChange("calibUnder", v)} options={["NABL","Non-NABL","ILC"]} />
         </div>
-        <div className="md:col-span-2">
-          <label className={l}>Gauge Condition</label>
+
+        <div className="md:col-span-2 lg:col-span-3">
+          <label className={l}>Guage Condition:</label>
           <input value={form.gaugeCondition} onChange={e => onChange("gaugeCondition", e.target.value)} className={f} placeholder="e.g. Visually Ok" />
         </div>
 
         {/* Method selector */}
-        <div className="md:col-span-2">
-          <label className={l}>Method</label>
+        <div className="md:col-span-2 lg:col-span-3">
+          <label className={l}>Method:</label>
           <div className="w-72">
             <ComboSelect
               value={form.method}
@@ -305,17 +311,20 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
       </div>
 
       <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
-        <button onClick={onSave} disabled={editingItemId !== null}
-          className="border border-border text-text-secondary text-xs font-medium px-5 py-2 rounded-lg hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-          Save
-        </button>
-        <button onClick={onUpdate} disabled={editingItemId === null}
-          className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-          Update
-        </button>
+        {editingItemId === null ? (
+          <button onClick={onSave}
+            className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
+            Add
+          </button>
+        ) : (
+          <button onClick={onUpdate}
+            className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
+            Update
+          </button>
+        )}
         <button onClick={onBack}
-          className="border border-border text-text-secondary text-xs font-medium px-5 py-2 rounded-lg hover:bg-surface-muted transition-colors">
-          Back
+          className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
+          Close
         </button>
       </div>
     </div>

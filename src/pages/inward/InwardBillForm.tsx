@@ -11,20 +11,21 @@ import { InwardBill, EMPTY_BILL } from "./types";
 type BillData = Omit<InwardBill, "id">;
 
 interface Props {
-  initial:    BillData;          // initial values (EMPTY_BILL for new, bill data for edit)
-  editingId:  string | null;
-  partyNames: string[];
-  onSave:     (data: BillData) => void;
-  onUpdate:   (data: BillData) => void;
-  onDelete:   () => void;
-  onCancel:   () => void;
+  initial:          BillData;          // initial values (EMPTY_BILL for new, bill data for edit)
+  editingId:        string | null;
+  partyNames:       string[];
+  partyDetailsMap?: Record<string, any>;
+  onSave:           (data: BillData) => void;
+  onUpdate:         (data: BillData) => void;
+  onDelete:         () => void;
+  onCancel:         () => void;
 }
 
 const f = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
 const l = "block text-xs font-medium text-text-secondary mb-1";
 
 export default function InwardBillForm({
-  initial, editingId, partyNames, onSave, onUpdate, onDelete, onCancel,
+  initial, editingId, partyNames, partyDetailsMap, onSave, onUpdate, onDelete, onCancel,
 }: Props) {
   // ── Internal form state — no more parent-driven re-renders ──
   const [clientName,         setClientName]         = useState(initial.clientName);
@@ -76,6 +77,23 @@ export default function InwardBillForm({
     setBillingFirm(initial.billingFirm);
   }, [initial]);
 
+  const handleClientSelect = (name: string) => {
+    setClientName(name);
+    if (!billingTo || billingTo === clientName) setBillingTo(name);
+    if (!deliveryTo || deliveryTo === clientName) setDeliveryTo(name);
+    const p = partyDetailsMap?.[name];
+    if (p) {
+      if (p.collab_method) setCalibMethod(p.collab_method);
+      if (p.reporting_method) setMethodOfReporting(p.reporting_method);
+      if (p.collation_method) setModeOfCollection(p.collation_method);
+      if (p.dispatch_method) setModeOfDispatch(p.dispatch_method);
+      if (p.compliance) setCompliance(p.compliance);
+      if (p.decision_rule) setDecisionRule(p.decision_rule);
+      if (p.billing_firm) setBillingFirm(p.billing_firm);
+      if (p.contact && p.contact !== "-") setContact(p.contact);
+    }
+  };
+
   const collect = (): BillData => ({
     clientName, billingTo, deliveryTo, otherAccessTo,
     clientDcNo, clientDcDate, through, inwardDate,
@@ -86,104 +104,111 @@ export default function InwardBillForm({
   });
 
   return (
-    <div className="bg-white rounded-xl border border-border shadow-sm">
-      <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-        <span className="text-sm font-semibold text-text-primary">
-          {editingId !== null ? `Editing Inward #${editingId}` : "Inward Master Details"}
-        </span>
+    <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <span>{editingId !== null ? `Edit Chalan #${editingId}` : "Creat Chalan"}</span>
         {editingId !== null && (
-          <button onClick={onCancel} className="text-xs text-text-muted hover:text-text-primary">✕ Cancel</button>
+          <button onClick={onCancel} className="text-[11px] bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-white font-medium">✕ Cancel</button>
         )}
       </div>
 
-      <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+        <div className="lg:col-span-1">
+          <label className={l}>Client Name:</label>
+          <ComboSelect value={clientName} onChange={handleClientSelect} options={["", ...partyNames]} placeholder="Select an Option" />
+        </div>
+        <div className="lg:col-span-2">
+          <label className={l}>Billing to:</label>
+          <ComboSelect value={billingTo} onChange={setBillingTo} options={["", ...partyNames]} placeholder="Select an Option" />
+        </div>
+        <div className="lg:col-span-1">
+          <label className={l}>Delivery to:</label>
+          <ComboSelect value={deliveryTo} onChange={setDeliveryTo} options={["", ...partyNames]} placeholder="Select an Option" />
+        </div>
+        <div className="lg:col-span-2">
+          <label className={l}>Other Access to:</label>
+          <ComboSelect value={otherAccessTo} onChange={setOtherAccessTo} options={["", ...partyNames]} placeholder="Select an Option" />
+        </div>
 
         <div>
-          <label className={l}>Client Name</label>
-          <ComboSelect value={clientName} onChange={setClientName} options={["", ...partyNames]} />
-        </div>
-        <div>
-          <label className={l}>Billing To</label>
-          <ComboSelect value={billingTo} onChange={setBillingTo} options={["", ...partyNames]} />
-        </div>
-        <div>
-          <label className={l}>Delivery To</label>
-          <ComboSelect value={deliveryTo} onChange={setDeliveryTo} options={["", ...partyNames]} />
-        </div>
-        <div>
-          <label className={l}>Other Access To</label>
-          <ComboSelect value={otherAccessTo} onChange={setOtherAccessTo} options={["", ...partyNames]} />
-        </div>
-        <div>
-          <label className={l}>Client DC No</label>
+          <label className={l}>Client DC No:</label>
           <input value={clientDcNo} onChange={e => setClientDcNo(e.target.value)} className={f} />
         </div>
         <div>
-          <label className={l}>Client DC Date</label>
+          <label className={l}>Client DC Date:</label>
           <input type="date" value={clientDcDate} onChange={e => setClientDcDate(e.target.value)} className={f} />
         </div>
         <div>
-          <label className={l}>Through</label>
+          <label className={l}>Through:</label>
           <input value={through} onChange={e => setThrough(e.target.value)} className={f} />
         </div>
+
         <div>
-          <label className={l}>Inward Date</label>
+          <label className={l}>Inward Date:</label>
           <input type="date" value={inwardDate} onChange={e => setInwardDate(e.target.value)} className={f} />
         </div>
         <div>
-          <label className={l}>Receive Date</label>
+          <label className={l}>Recive Date:</label>
           <input type="date" value={receiveDate} onChange={e => setReceiveDate(e.target.value)} className={f} />
         </div>
         <div>
-          <label className={l}>Commit Date</label>
+          <label className={l}>Commit Date:</label>
           <input type="date" value={commitDate} onChange={e => setCommitDate(e.target.value)} className={f} />
         </div>
+
         <div>
-          <label className={l}>Calibration Method To Be Used</label>
+          <label className={l}>Calibration Method to be used:</label>
           <ComboSelect value={calibMethod} onChange={setCalibMethod} options={["Lab Method","Customer Method"]} />
         </div>
-        <div>
-          <label className={l}>Method Of Reporting</label>
+        <div className="lg:col-span-2">
+          <label className={l}>Method of Reporting:</label>
           <ComboSelect value={methodOfReporting} onChange={setMethodOfReporting} options={["Lab Format","Customer Format"]} />
         </div>
+
         <div>
-          <label className={l}>Mode Of Collection</label>
+          <label className={l}>Mode of Collection:</label>
           <ComboSelect value={modeOfCollection} onChange={setModeOfCollection} options={["By Hand","Courier","Email"]} />
         </div>
-        <div>
-          <label className={l}>Mode Of Dispatch</label>
+        <div className="lg:col-span-2">
+          <label className={l}>Mode of Dispatch:</label>
           <ComboSelect value={modeOfDispatch} onChange={setModeOfDispatch} options={["By Hand","Courier","Email"]} />
         </div>
+
         <div>
-          <label className={l}>Compliance Statement</label>
+          <label className={l}>Compliance Statment:</label>
           <ComboSelect value={compliance} onChange={setCompliance} options={["Required","Not Required"]} />
         </div>
-        <div>
-          <label className={l}>Decision Rule Discussed &amp; Acceptable</label>
+        <div className="lg:col-span-2">
+          <label className={l}>If yes Decision Rule is discussed, understand &amp; acceptable or not:</label>
           <ComboSelect value={decisionRule} onChange={setDecisionRule} options={["Yes","No"]} />
         </div>
-        <div className="md:col-span-2">
-          <label className={l}>Any Specific Requirement</label>
+
+        <div className="md:col-span-2 lg:col-span-3">
+          <label className={l}>Any Specific Requirment:</label>
           <input value={anySpecificReq} onChange={e => setAnySpecificReq(e.target.value)} className={f} />
         </div>
+
         <div>
-          <label className={l}>Lab Authorized Person</label>
+          <label className={l}>Lab Authorized Person:</label>
           <input value={labAuthorizedPerson} onChange={e => setLabAuthorizedPerson(e.target.value)} className={f} />
         </div>
-        <div>
-          <label className={l}>Designation</label>
+        <div className="lg:col-span-2">
+          <label className={l}>Designation:</label>
           <input value={designation} onChange={e => setDesignation(e.target.value)} className={f} />
         </div>
+
         <div>
-          <label className={l}>Customer Authorized Person</label>
+          <label className={l}>Customer Authorized Person:</label>
           <input value={customerAuthPerson} onChange={e => setCustomerAuthPerson(e.target.value)} className={f} />
         </div>
-        <div>
-          <label className={l}>Contact</label>
+        <div className="lg:col-span-2">
+          <label className={l}>Contact:</label>
           <input value={contact} onChange={e => setContact(e.target.value)} className={f} />
         </div>
-        <div>
-          <label className={l}>Billing Firm</label>
+
+        <div className="md:col-span-2 lg:col-span-3">
+          <label className={l}>Billing Firm:</label>
           <ComboSelect value={billingFirm} onChange={setBillingFirm}
             options={["Vikramaditya Calibration","Vikramaditya Enterprises","Central Calibration Lab"]} />
         </div>
@@ -191,18 +216,27 @@ export default function InwardBillForm({
       </div>
 
       <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
-        <button onClick={() => onSave(collect())} disabled={editingId !== null}
-          className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-          Save
+        {editingId === null ? (
+          <button onClick={() => onSave(collect())}
+            className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
+            Create Chalan
+          </button>
+        ) : (
+          <button onClick={() => onUpdate(collect())}
+            className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
+            Update
+          </button>
+        )}
+        <button onClick={onCancel}
+          className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
+          Close
         </button>
-        <button onClick={() => onUpdate(collect())} disabled={editingId === null}
-          className="border border-border text-text-primary text-xs font-medium px-5 py-2 rounded-lg hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-          Update
-        </button>
-        <button onClick={onDelete} disabled={editingId === null}
-          className="border border-red-200 text-red-600 text-xs font-medium px-5 py-2 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-          Delete
-        </button>
+        {editingId !== null && (
+          <button onClick={onDelete}
+            className="border border-red-200 text-red-600 text-xs font-medium px-4 py-2 rounded hover:bg-red-50 transition-colors ml-auto">
+            Delete
+          </button>
+        )}
       </div>
     </div>
   );

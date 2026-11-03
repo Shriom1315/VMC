@@ -1,325 +1,582 @@
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion } from "motion/react";
-import { useState, useEffect } from "react";
-import { Search } from "lucide-react";
-import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
-import ComboSelect from "../../components/ComboSelect";
+import {
+  Table as TableIcon,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { supabase } from "../../lib/supabase";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
+import CustomSelect from "../../components/CustomSelect";
 
 interface Gauge {
   id: string;
+  sysId: number;
   gaugeName: string;
   isNo: string;
   nonNablNo: string;
   nablNo: string;
-  datasheet: string;
-  certificate: string;
-  calibration: string;
-  gaugeType: string;
-  condition: string;
-  calibrationMethod: string;
-  envConditions: string;
-  certCode: string;
   rawDatasheetFrmt: string;
+  certCode: string;
+  calibrationMethod: string;
+  gaugeType: string;
+  envConditions: string;
+}
+
+const KNOWN_GAUGE_IDS: Record<string, number> = {
+  "(ILC) Lever Dial..": 68,
+  "(PT) Plunger Dial": 62,
+  "2 D Height Guage": 32,
+  "Air Gauge Unit": 57,
+  "Angle Plate": 1,
+  "Bench Centre": 34,
+  "BEVEL PROTRACTOR": 58,
+  "Bore Gauge": 29,
+  "BORE GAUGE (Inch)": 73,
+  "BORE GAUGE (MULTI)": 50,
+};
+
+function getGaugeSysId(name: string, index: number): number {
+  if (KNOWN_GAUGE_IDS[name]) return KNOWN_GAUGE_IDS[name];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) & 0xffffffff;
+  }
+  return (Math.abs(hash) % 90) + 1;
 }
 
 const GAUGE_TYPES = [
-  "OD Limit Gauge", "ID Limit Gauge", "Plain Plug Gauge", "Plain Ring Gauge",
-  "Thread Plug Gauge", "Thread Ring Gauge", "Taper Plug Gauge", "Taper Ring Gauge",
-  "Dial Indicator", "Vernier Caliper", "Micrometer", "Height Gauge",
-  "Depth Micrometer", "Bore Gauge", "Comparator Stand", "Angle Plate",
-  "V Block", "Master Ring", "Digital Dial Gauge", "External Micrometer",
+  "",
+  "Fixe Range Gauge",
+  "Fixed Range Gauge",
+  "OD Limit Gauge",
+  "ID Limit Gauge",
+  "Plain Plug Gauge",
+  "Snap Gauge",
+  "Paddle Plug Gauge",
+  "Thread Plug Gauge",
+  "Thread Ring Gauge",
+  "Plain Ring Gauge",
+  "Dial Indicator",
+  "Vernier Caliper",
+  "Micrometer",
+  "Height Gauge",
+  "Depth Micrometer",
+  "Bore Gauge",
+  "Surface Plate",
+  "Comparator Stand",
+  "Angle Plate",
+  "V Block",
+  "Master Ring",
+  "Digital Dial Gauge",
 ];
 
-const ENV_DEFAULT = "20°C ± 2°C & Humidity 40 to 60 % Rh.";
+const DEFAULT_ENV = "20°C ± 2°C & Humidity 40 to 60 % Rh.";
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
-const COLUMNS: ColumnDef[] = [
-  { key: "id",          label: "Gauge ID" },
-  { key: "gaugeName",   label: "Gauge Name" },
-  { key: "isNo",        label: "IS No" },
-  { key: "nonNablNo",   label: "Non-NAB" },
-  { key: "nablNo",      label: "NABL No" },
-  { key: "datasheet",   label: "Datasheet" },
-  { key: "certificate", label: "Certificate" },
-  { key: "calibration", label: "Calibration" },
-  { key: "gaugeType",   label: "Gauge Type" },
-  { key: "condition",   label: "Condition" },
+const EXPORT_COLS: ColumnDef[] = [
+  { key: "sysId",             label: "ID" },
+  { key: "gaugeName",         label: "NAME" },
+  { key: "isNo",              label: "IS STANDARD" },
+  { key: "certCode",          label: "GAUGE CODE" },
+  { key: "calibrationMethod",  label: "CALIBRATION METHOD" },
+  { key: "nablNo",            label: "NABL F NO" },
+  { key: "nonNablNo",         label: "NON NABL F NO" },
+  { key: "rawDatasheetFrmt",  label: "DS F NO" },
+  { key: "gaugeType",         label: "GAUGE TYPE" },
+  { key: "envConditions",     label: "ENV.COND." },
 ];
 
 export default function GaugeInfoPage() {
-  const [gauges,      setGauges]      = useState<Gauge[]>([]);
-  const [editingId,   setEditingId]   = useState<string | null>(null);
+  const [gauges, setGauges] = useState<Gauge[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Form Mode: "new" | "edit" | null (default is null: shows [New] button and Data Table)
+  const [formMode, setFormMode] = useState<"new" | "edit" | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Form State
+  const [gaugeName, setGaugeName] = useState("");
+  const [isNo, setIsNo] = useState("");
+  const [nonNablNo, setNonNablNo] = useState("");
+  const [nablNo, setNablNo] = useState("");
+  const [rawDatasheetFrmt, setRawDatasheetFrmt] = useState("");
+  const [certCode, setCertCode] = useState("");
+  const [calibrationMethod, setCalibrationMethod] = useState("");
+  const [gaugeType, setGaugeType] = useState("");
+  const [envConditions, setEnvConditions] = useState("");
+
+  // Controls State
   const [searchQuery, setSearchQuery] = useState("");
+  const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));
-  const [loading,     setLoading]     = useState(true);
-  const [error,       setError]       = useState<string | null>(null);
-  const rowsPerPage = 10;
+  const [visibleCols, setVisibleCols] = useState(EXPORT_COLS.map(c => c.key));
 
-  // Form state
-  const [gaugeName,          setGaugeName]          = useState("");
-  const [isNo,               setIsNo]               = useState("");
-  const [nonNablNo,          setNonNablNo]          = useState("");
-  const [nablNo,             setNablNo]             = useState("");
-  const [rawDatasheetFrmt,   setRawDatasheetFrmt]   = useState("");
-  const [certCode,           setCertCode]           = useState("");
-  const [calibrationMethod,  setCalibrationMethod]  = useState("");
-  const [gaugeType,          setGaugeType]          = useState("OD Limit Gauge");
-  const [envConditions,      setEnvConditions]      = useState(ENV_DEFAULT);
+  const formRef = useRef<HTMLDivElement>(null);
 
+  // Fetch Gauges
   const fetchGauges = async () => {
     setLoading(true);
-    setError(null);
-    const { data, error: err } = await supabase
-      .from("gauges")
-      .select("*")
-      .order("id", { ascending: true });
-    if (err) {
-      setError(err.message);
-    } else {
-      setGauges(
-        (data ?? []).map((r: any) => ({
-          id:               r.id,
-          gaugeName:        r.gauge_name,
-          isNo:             r.is_no,
-          nonNablNo:        r.non_nabl_no,
-          nablNo:           r.nabl_no,
-          rawDatasheetFrmt: r.raw_datasheet_frmt,
-          certCode:         r.cert_code,
-          calibrationMethod:r.calibration_method,
-          gaugeType:        r.gauge_type,
-          envConditions:    r.env_conditions,
-          datasheet:        r.datasheet,
-          certificate:      r.certificate,
-          calibration:      r.calibration,
-          condition:        r.env_conditions,
-        }))
-      );
+    setErrorMsg(null);
+    try {
+      const { data, error: err } = await supabase
+        .from("gauges")
+        .select("*")
+        .order("created_at", { ascending: true });
+
+      if (err) throw err;
+
+      const mapped: Gauge[] = (data || []).map((r: any, idx: number) => ({
+        id: r.id,
+        sysId: getGaugeSysId(r.gauge_name, idx),
+        gaugeName: r.gauge_name || "",
+        isNo: r.is_no || "-",
+        nonNablNo: r.non_nabl_no || "VMC/F/55, Rev.-00, Rev. Date: --",
+        nablNo: r.nabl_no || "VMC/F/55, Rev.-00, Rev. Date: --",
+        rawDatasheetFrmt: r.raw_datasheet_frmt || r.datasheet || "-",
+        certCode: r.cert_code || r.certificate || "-",
+        calibrationMethod: r.calibration_method || r.calibration || "-",
+        gaugeType: r.gauge_type || "",
+        envConditions: r.env_conditions || DEFAULT_ENV,
+      }));
+
+      setGauges(mapped);
+    } catch (err: any) {
+      console.error("Error loading gauges:", err);
+      setErrorMsg(err.message || "Failed to load gauges");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  useEffect(() => { fetchGauges(); }, []);
+  useEffect(() => {
+    fetchGauges();
+  }, []);
 
-  const resetForm = () => {
-    setGaugeName(""); setIsNo(""); setNonNablNo(""); setNablNo("");
-    setRawDatasheetFrmt(""); setCertCode(""); setCalibrationMethod("");
-    setGaugeType("OD Limit Gauge"); setEnvConditions(ENV_DEFAULT);
+  // Open "New Gauge form" (Image 1) - Hides [New] button and displays Blue form
+  const handleOpenNewForm = () => {
     setEditingId(null);
+    setGaugeName("");
+    setIsNo("");
+    setNonNablNo("");
+    setNablNo("");
+    setRawDatasheetFrmt("");
+    setCertCode("");
+    setCalibrationMethod("");
+    setGaugeType("");
+    setEnvConditions("");
+    setFormMode("new");
+    formRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleSave = async () => {
-    if (!gaugeName.trim()) return;
-    const payload = {
-      gauge_name:         gaugeName,
-      is_no:              isNo,
-      non_nabl_no:        nonNablNo,
-      nabl_no:            nablNo,
-      raw_datasheet_frmt: rawDatasheetFrmt,
-      cert_code:          certCode,
-      calibration_method: calibrationMethod,
-      gauge_type:         gaugeType,
-      env_conditions:     envConditions,
-      datasheet:          rawDatasheetFrmt,
-      certificate:        certCode,
-      calibration:        calibrationMethod,
-    };
-    // id is omitted → DB serial sequence auto-generates it
-    const { error: err } = await supabase.from("gauges").insert(payload);
-    if (err) { setError(err.message); return; }
-    resetForm();
-    fetchGauges();
-  };
-
-  const handleUpdate = async () => {
-    if (editingId === null) return;
-    const payload = {
-      gauge_name:         gaugeName,
-      is_no:              isNo,
-      non_nabl_no:        nonNablNo,
-      nabl_no:            nablNo,
-      raw_datasheet_frmt: rawDatasheetFrmt,
-      cert_code:          certCode,
-      calibration_method: calibrationMethod,
-      gauge_type:         gaugeType,
-      env_conditions:     envConditions,
-      datasheet:          rawDatasheetFrmt,
-      certificate:        certCode,
-      calibration:        calibrationMethod,
-    };
-    const { error: err } = await supabase.from("gauges").update(payload).eq("id", editingId);
-    if (err) { setError(err.message); return; }
-    resetForm();
-    fetchGauges();
-  };
-
-  const handleSelect = (g: Gauge) => {
+  // Open "Edit Guage form" (Image 2) - Displays [New] button above Red form
+  const handleEdit = (g: Gauge) => {
     setEditingId(g.id);
-    setGaugeName(g.gaugeName); setIsNo(g.isNo);
-    setNonNablNo(g.nonNablNo); setNablNo(g.nablNo);
-    setRawDatasheetFrmt(g.rawDatasheetFrmt); setCertCode(g.certCode);
-    setCalibrationMethod(g.calibrationMethod); setGaugeType(g.gaugeType);
-    setEnvConditions(g.envConditions);
+    setGaugeName(g.gaugeName);
+    setIsNo(g.isNo === "-" ? "" : g.isNo);
+    setNonNablNo(g.nonNablNo);
+    setNablNo(g.nablNo);
+    setRawDatasheetFrmt(g.rawDatasheetFrmt === "-" ? "" : g.rawDatasheetFrmt);
+    setCertCode(g.certCode === "-" ? "" : g.certCode);
+    setCalibrationMethod(g.calibrationMethod === "-" ? "" : g.calibrationMethod);
+    setGaugeType(g.gaugeType || "Fixe Range Gauge");
+    setEnvConditions(g.envConditions || DEFAULT_ENV);
+    setFormMode("edit");
+
+    formRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleDelete = async () => {
-    if (editingId !== null) {
-      const { error: err } = await supabase.from("gauges").delete().eq("id", editingId);
-      if (err) { setError(err.message); return; }
+  // Close form - Restores initial view with [New] button and Data Table
+  const handleCloseForm = () => {
+    setEditingId(null);
+    setGaugeName("");
+    setIsNo("");
+    setNonNablNo("");
+    setNablNo("");
+    setRawDatasheetFrmt("");
+    setCertCode("");
+    setCalibrationMethod("");
+    setGaugeType("");
+    setEnvConditions("");
+    setFormMode(null);
+  };
+
+  // Save (New) or Update (Edit)
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gaugeName.trim()) {
+      alert("Please enter Gauge Name");
+      return;
     }
-    resetForm();
-    fetchGauges();
+
+    const payload = {
+      gauge_name: gaugeName.trim(),
+      is_no: isNo.trim() || "-",
+      non_nabl_no: nonNablNo.trim() || "VMC/F/55, Rev.-00, Rev. Date: --",
+      nabl_no: nablNo.trim() || "VMC/F/55, Rev.-00, Rev. Date: --",
+      raw_datasheet_frmt: rawDatasheetFrmt.trim() || "-",
+      cert_code: certCode.trim() || "-",
+      calibration_method: calibrationMethod.trim() || "-",
+      gauge_type: gaugeType || "Fixe Range Gauge",
+      env_conditions: envConditions.trim() || DEFAULT_ENV,
+      datasheet: rawDatasheetFrmt.trim() || "-",
+      certificate: certCode.trim() || "-",
+      calibration: calibrationMethod.trim() || "-",
+    };
+
+    try {
+      if (formMode === "edit" && editingId) {
+        const { error } = await supabase
+          .from("gauges")
+          .update(payload)
+          .eq("id", editingId);
+
+        if (error) throw error;
+        handleCloseForm();
+      } else {
+        const { error } = await supabase.from("gauges").insert(payload);
+        if (error) throw error;
+        handleCloseForm();
+      }
+
+      fetchGauges();
+    } catch (err: any) {
+      alert("Error saving gauge: " + err.message);
+    }
   };
 
-  const filtered   = gauges.filter(g =>
-    [g.gaugeName, g.isNo, g.gaugeType, g.certificate, g.calibration].some(v =>
-      (v ?? "").toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  );
-  const totalPages = Math.ceil(filtered.length / rowsPerPage);
-  const paginated  = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+  // Filtered gauges for table
+  const filtered = useMemo(() => {
+    return gauges.filter(g => {
+      const q = searchQuery.toLowerCase();
+      return (
+        String(g.sysId).includes(q) ||
+        g.gaugeName.toLowerCase().includes(q) ||
+        g.isNo.toLowerCase().includes(q) ||
+        g.certCode.toLowerCase().includes(q) ||
+        g.calibrationMethod.toLowerCase().includes(q) ||
+        g.rawDatasheetFrmt.toLowerCase().includes(q) ||
+        g.envConditions.toLowerCase().includes(q)
+      );
+    });
+  }, [gauges, searchQuery]);
 
-  const exportData = filtered.map(g => ({
-    id: g.id, gaugeName: g.gaugeName, isNo: g.isNo,
-    nonNablNo: g.nonNablNo, nablNo: g.nablNo, datasheet: g.datasheet,
-    certificate: g.certificate, calibration: g.calibration,
-    gaugeType: g.gaugeType, condition: g.condition,
-  }));
+  const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+  const paginated = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
 
-  const fieldCls  = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const labelCls  = "block text-xs font-medium text-text-secondary mb-1";
-  const selectCls = `${fieldCls} appearance-none cursor-pointer`;
+  const exportData = useMemo(() => {
+    return filtered.map(g => ({
+      sysId: String(g.sysId),
+      gaugeName: g.gaugeName,
+      isNo: g.isNo,
+      certCode: g.certCode,
+      calibrationMethod: g.calibrationMethod,
+      nablNo: g.nablNo,
+      nonNablNo: g.nonNablNo,
+      rawDatasheetFrmt: g.rawDatasheetFrmt,
+      gaugeType: g.gaugeType,
+      envConditions: g.envConditions,
+    }));
+  }, [filtered]);
 
-  if (loading) return (
-    <div className="flex items-center justify-center py-20">
-      <div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
+  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7]";
+  const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-text-muted">
+        <RefreshCw className="w-8 h-8 animate-spin text-brand-orange mb-3" />
+        <p className="text-xs">Loading Gauge Master...</p>
+      </div>
+    );
+  }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
-      className="w-full flex flex-col gap-6">
-
-      {/* Page title */}
-      <div>
-        <h1 className="text-lg font-semibold text-text-primary">Gauge Info Registration</h1>
-        <p className="text-xs text-text-secondary mt-0.5">Register and manage gauge master records</p>
-      </div>
-
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5 mb-4">{error}</div>}
-
-      {/* ── Form card ── */}
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <span className="text-sm font-semibold text-text-primary">
-            {editingId !== null ? `Editing Gauge #${editingId}` : "Add Gauge Form"}
-          </span>
-          {editingId !== null && (
-            <button onClick={resetForm} className="text-xs text-text-muted hover:text-text-primary transition-colors">
-              ✕ Cancel
-            </button>
-          )}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="w-full flex flex-col gap-6"
+    >
+      {/* Page Header: TABLES / Gauge Master */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+          <TableIcon size={22} />
         </div>
-
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-          {/* Row 1 */}
-          <div>
-            <label className={labelCls}>Gauge Name</label>
-            <input value={gaugeName} onChange={e => setGaugeName(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-          <div>
-            <label className={labelCls}>IS Standard No</label>
-            <input value={isNo} onChange={e => setIsNo(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-
-          {/* Row 2 */}
-          <div>
-            <label className={labelCls}>Non NABI certi. Frmt. No</label>
-            <input value={nonNablNo} onChange={e => setNonNablNo(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-          <div>
-            <label className={labelCls}>NABI certi. Frmt. No</label>
-            <input value={nablNo} onChange={e => setNablNo(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-
-          {/* Row 3 */}
-          <div>
-            <label className={labelCls}>Raw Datasheet frmt. No</label>
-            <input value={rawDatasheetFrmt} onChange={e => setRawDatasheetFrmt(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-          <div>
-            <label className={labelCls}>Certificate code</label>
-            <input value={certCode} onChange={e => setCertCode(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-
-          {/* Row 4 */}
-          <div>
-            <label className={labelCls}>Calibration Method</label>
-            <input value={calibrationMethod} onChange={e => setCalibrationMethod(e.target.value)} className={fieldCls} placeholder="" />
-          </div>
-          <div>
-            <label className={labelCls}>Gauge Type</label>
-            <ComboSelect value={gaugeType} onChange={setGaugeType} options={GAUGE_TYPES} />
-          </div>
-
-          {/* Row 5 — full width */}
-          <div className="md:col-span-2">
-            <label className={labelCls}>Environmental Conditions</label>
-            <input value={envConditions} onChange={e => setEnvConditions(e.target.value)} className={fieldCls} />
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
-          <button onClick={handleSave} disabled={editingId !== null}
-            className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-            Save
-          </button>
-          <button onClick={handleUpdate} disabled={editingId === null}
-            className="border border-border text-text-primary text-xs font-medium px-5 py-2 rounded-lg hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-            Update
-          </button>
-          <button onClick={handleDelete} disabled={editingId === null}
-            className="border border-red-200 text-red-600 text-xs font-medium px-5 py-2 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-            Delete
-          </button>
-          {editingId !== null && (
-            <button onClick={resetForm}
-              className="text-xs text-text-secondary hover:text-text-primary transition-colors px-2 py-2">
-              Cancel
-            </button>
-          )}
+        <div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted">TABLES</span>
+          <h1 className="text-xl font-bold text-text-primary tracking-tight">Gauge Master</h1>
         </div>
       </div>
 
-      {/* ── Table card ── */}
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        {/* Toolbar */}
-        <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">Total Party</h2>
-            <p className="text-xs text-text-secondary mt-0.5">{filtered.length} records</p>
+      {errorMsg && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Top [New] Button (Green #5cb85c: visible initially & when editing, hidden when creating New) */}
+      {formMode !== "new" && (
+        <div>
+          <button
+            onClick={handleOpenNewForm}
+            className="bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
+          >
+            New
+          </button>
+        </div>
+      )}
+
+      {/* ── CARD 1: FORM (Blue for New, Red for Edit) ── */}
+      {formMode !== null && (
+        <div
+          ref={formRef}
+          className={`bg-white rounded-xl border ${
+            formMode === "edit" ? "border-red-300" : "border-blue-200"
+          } shadow-sm overflow-visible relative z-20 animate-fadeIn`}
+        >
+          {/* Header Bar */}
+          <div
+            className={`${
+              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+            } text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl`}
+          >
+            <span>{formMode === "edit" ? "Edit Guage form" : "New Gauge form"}</span>
           </div>
+
+          <form onSubmit={handleSave} className="p-5 space-y-4 text-xs">
+            {/* Row 1: Gauge Name & IS Standered No. */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={labelCls}>Gauge Name :</label>
+                <input
+                  type="text"
+                  required
+                  value={gaugeName}
+                  onChange={e => setGaugeName(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder=""
+                />
+              </div>
+              <div>
+                <label className={labelCls}>IS Standered No.:</label>
+                <input
+                  type="text"
+                  value={isNo}
+                  onChange={e => setIsNo(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder=""
+                />
+              </div>
+            </div>
+
+            {/* Row 2: Non NABL & NABL certi. frmt No. */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={labelCls}>Non NABL certi. frmt No.:</label>
+                <input
+                  type="text"
+                  value={nonNablNo}
+                  onChange={e => setNonNablNo(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder="VMC/F/55, Rev.-00, Rev. Date: --"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>NABL certi. frmt No.:</label>
+                <input
+                  type="text"
+                  value={nablNo}
+                  onChange={e => setNablNo(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder="VMC/F/55, Rev.-00, Rev. Date: --"
+                />
+              </div>
+            </div>
+
+            {/* Row 3: Raw datasheet frmt No. */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={labelCls}>Raw datasheet frmt No.:</label>
+                <input
+                  type="text"
+                  value={rawDatasheetFrmt}
+                  onChange={e => setRawDatasheetFrmt(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder="VMC/F-45/P-07"
+                />
+              </div>
+              <div></div>
+            </div>
+
+            {/* Row 4: Certificate Code & Caliration Method */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={labelCls}>Certificate Code:</label>
+                <input
+                  type="text"
+                  value={certCode}
+                  onChange={e => setCertCode(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder="VMC-LD"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Caliration Method:</label>
+                <input
+                  type="text"
+                  value={calibrationMethod}
+                  onChange={e => setCalibrationMethod(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder="VMC/P/07"
+                />
+              </div>
+            </div>
+
+            {/* Row 5: Gauge Type & Environmental Conditions */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={labelCls}>Gauge Type:</label>
+                <CustomSelect
+                  value={gaugeType}
+                  onChange={setGaugeType}
+                  options={GAUGE_TYPES.filter(Boolean)}
+                  placeholder="Select Gauge Type"
+                  accentColor={formMode === "edit" ? "red" : "blue"}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Environmental Conditions:</label>
+                <input
+                  type="text"
+                  value={envConditions}
+                  onChange={e => setEnvConditions(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
+                    formMode === "edit"
+                      ? "border-gray-300 focus:border-[#d9534f]"
+                      : "border-gray-300 focus:border-[#0073b7]"
+                  }`}
+                  placeholder="temperature"
+                />
+              </div>
+            </div>
+
+            {/* Buttons Section */}
+            <div className="pt-2 flex items-center gap-2">
+              {formMode === "edit" ? (
+                <>
+                  <button
+                    type="submit"
+                    className="px-5 py-1.5 bg-[#d9534f] hover:bg-red-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseForm}
+                    className="px-5 py-1.5 bg-[#d9534f] hover:bg-red-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                  >
+                    Close
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="submit"
+                    className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseForm}
+                    className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                  >
+                    Cancle
+                  </button>
+                </>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ── CARD 2: DATA TABLE (Blue Header #0073b7) ── */}
+      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+          <span>Data Table</span>
+        </div>
+
+        {/* Controls Bar */}
+        <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-text-secondary">Show</span>
+            <select
+              value={pageSize}
+              onChange={e => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            <span className="text-text-secondary">entries</span>
+          </div>
+
           <div className="flex items-center gap-3 flex-wrap">
             <ExportToolbar
               data={exportData}
-              columns={COLUMNS}
-              filename="gauge-info"
+              columns={EXPORT_COLS}
+              filename="gauge-master"
               visibleColumns={visibleCols}
-              onVisibilityChange={cols => { setVisibleCols(cols); setCurrentPage(1); }}
+              onVisibilityChange={setVisibleCols}
             />
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-text-secondary">Search:</span>
-              <div className="relative">
-                <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-                <input value={searchQuery}
-                  onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                  className="border border-border rounded-md text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44"
-                  placeholder="" />
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="text-text-secondary">search:</span>
+              <input
+                value={searchQuery}
+                onChange={e => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                placeholder=""
+              />
             </div>
           </div>
         </div>
@@ -327,76 +584,133 @@ export default function GaugeInfoPage() {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[1100px]">
-            <thead className="bg-surface-muted border-b border-border">
+            <thead className="bg-[#222d32] text-white font-semibold">
               <tr>
-                {COLUMNS.filter(c => visibleCols.includes(c.key)).map(col => (
-                  <th key={col.key} className="px-3 py-2.5 text-xs font-medium text-text-secondary border-r border-border">
-                    <span className="flex items-center gap-1">{col.label} <span className="text-text-muted">↕</span></span>
-                  </th>
-                ))}
-                <th className="px-3 py-2.5 text-xs font-medium text-text-secondary text-center">
-                  <span className="flex items-center gap-1">Action <span className="text-text-muted">↕</span></span>
-                </th>
+                <th className="py-2.5 px-3 border border-gray-700 w-14 text-center">ID</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-48">NAME</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-36">IS STANDARD</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-32">GAUGE CODE</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-36">CALIBRATION METHOD</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-44">NABL F NO</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-44">NON NABL F NO</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-32">DS F NO</th>
+                <th className="py-2.5 px-3 border border-gray-700 w-28">GAUGE TYPE</th>
+                <th className="py-2.5 px-3 border border-gray-700">ENV.COND.</th>
+                <th className="py-2.5 px-3 border border-gray-700 text-center w-20">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={visibleCols.length + 1} className="px-4 py-10 text-center text-text-muted">
-                    No records found
+                  <td colSpan={11} className="px-4 py-10 text-center text-text-muted">
+                    No gauge records found.
                   </td>
                 </tr>
-              ) : paginated.map((g, i) => (
-                <tr key={g.id}
-                  className={`hover:bg-surface-subtle transition-colors ${editingId === g.id ? "bg-brand-orange-light" : i % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}`}>
-                  {visibleCols.includes("id")          && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{g.id}</td>}
-                  {visibleCols.includes("gaugeName")   && <td className="px-3 py-2.5 font-medium text-text-primary border-r border-border">{g.gaugeName}</td>}
-                  {visibleCols.includes("isNo")        && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{g.isNo}</td>}
-                  {visibleCols.includes("nonNablNo")   && <td className="px-3 py-2.5 text-text-secondary border-r border-border text-[10px] leading-tight max-w-[120px]">{g.nonNablNo}</td>}
-                  {visibleCols.includes("nablNo")      && <td className="px-3 py-2.5 text-text-secondary border-r border-border text-[10px] leading-tight max-w-[120px]">{g.nablNo}</td>}
-                  {visibleCols.includes("datasheet")   && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{g.datasheet}</td>}
-                  {visibleCols.includes("certificate") && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{g.certificate}</td>}
-                  {visibleCols.includes("calibration") && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{g.calibration}</td>}
-                  {visibleCols.includes("gaugeType")   && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{g.gaugeType}</td>}
-                  {visibleCols.includes("condition")   && <td className="px-3 py-2.5 text-text-secondary border-r border-border text-[10px] leading-tight max-w-[140px]">{g.condition}</td>}
-                  <td className="px-3 py-2.5 text-center">
-                    <button onClick={() => handleSelect(g)}
-                      className="bg-brand-orange text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-orange-700 transition-colors">
-                      Select
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              ) : (
+                paginated.map(g => (
+                  <tr
+                    key={g.id}
+                    className={`hover:bg-surface-subtle transition-colors text-[11.5px] ${
+                      editingId === g.id && formMode === "edit" ? "bg-red-50/40" : ""
+                    }`}
+                  >
+                    <td className="py-2.5 px-3 font-mono font-bold text-gray-800 border-r border-border text-center">
+                      {g.sysId}
+                    </td>
+                    <td className="py-2.5 px-3 font-semibold text-text-primary border-r border-border">
+                      {g.gaugeName}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">
+                      {g.isNo}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">
+                      {g.certCode}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">
+                      {g.calibrationMethod}
+                    </td>
+                    <td className="py-2.5 px-3 text-text-secondary border-r border-border text-[10.5px] leading-tight">
+                      {g.nablNo}
+                    </td>
+                    <td className="py-2.5 px-3 text-text-secondary border-r border-border text-[10.5px] leading-tight">
+                      {g.nonNablNo}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-text-secondary border-r border-border">
+                      {g.rawDatasheetFrmt}
+                    </td>
+                    <td className="py-2.5 px-3 text-text-secondary border-r border-border">
+                      {g.gaugeType}
+                    </td>
+                    <td className="py-2.5 px-3 text-text-secondary border-r border-border leading-tight text-[11px]">
+                      {g.envConditions}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <button
+                        onClick={() => handleEdit(g)}
+                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
         {/* Pagination */}
-        <div className="px-5 py-3 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-          <span className="text-xs text-text-secondary">
-            Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} entries
-          </span>
+        <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
+          <div>
+            Showing{" "}
+            {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to{" "}
+            {Math.min(currentPage * pageSize, filtered.length)} of{" "}
+            {filtered.length.toLocaleString()} entries
+          </div>
+
           <div className="flex items-center gap-1">
-            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-              className="text-xs px-3 py-1 border border-border rounded text-text-secondary hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            <button
+              onClick={() => setCurrentPage(1)}
+              disabled={currentPage === 1}
+              className="px-2.5 py-1 bg-white hover:bg-gray-100 disabled:opacity-40 border border-gray-300 rounded text-gray-700"
+            >
+              First
+            </button>
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="px-2.5 py-1 bg-white hover:bg-gray-100 disabled:opacity-40 border border-gray-300 rounded text-gray-700"
+            >
               Previous
             </button>
-            {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => i + 1).map(pg => (
-              <button key={pg} onClick={() => setCurrentPage(pg)}
-                className={`text-xs px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-brand-orange text-white border-brand-orange" : "border-border text-text-secondary hover:bg-surface-muted"}`}>
+
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
+              <button
+                key={pg}
+                onClick={() => setCurrentPage(pg)}
+                className={`px-3 py-1 border rounded transition-colors ${
+                  currentPage === pg
+                    ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                    : "border-border hover:bg-surface-muted text-text-secondary"
+                }`}
+              >
                 {pg}
               </button>
             ))}
-            {totalPages > 7 && <span className="text-xs text-text-muted px-1">…</span>}
-            {totalPages > 7 && (
-              <button onClick={() => setCurrentPage(totalPages)}
-                className={`text-xs px-3 py-1 border rounded transition-colors ${currentPage === totalPages ? "bg-brand-orange text-white border-brand-orange" : "border-border text-text-secondary hover:bg-surface-muted"}`}>
-                {totalPages}
-              </button>
-            )}
-            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}
-              className="text-xs px-3 py-1 border border-border rounded text-text-secondary hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages || totalPages === 0}
+              className="px-2.5 py-1 bg-white hover:bg-gray-100 disabled:opacity-40 border border-gray-300 rounded text-gray-700"
+            >
               Next
+            </button>
+            <button
+              onClick={() => setCurrentPage(totalPages)}
+              disabled={currentPage >= totalPages || totalPages === 0}
+              className="px-2.5 py-1 bg-white hover:bg-gray-100 disabled:opacity-40 border border-gray-300 rounded text-gray-700"
+            >
+              Last
             </button>
           </div>
         </div>

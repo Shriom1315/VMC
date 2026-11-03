@@ -1,120 +1,504 @@
-import { motion } from "motion/react";
-import { useState, useEffect } from "react";
-import { Search } from "lucide-react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Table as TableIcon,
+  Plus,
+  Trash2,
+  AlertCircle,
+  CheckCircle2,
+  Printer,
+  FileSpreadsheet,
+  Download,
+  Copy,
+  ChevronDown,
+} from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
-import ComboSelect from "../../components/ComboSelect";
+import CustomSelect from "../../components/CustomSelect";
 
-interface ReadingMaster {
-  id: number;
+// ─── Interfaces ───────────────────────────────────────────────────────────────
+
+interface ReadingRecord {
+  id: string;
   gaugeType: string;
-  parameterName: string;
-  nominalValue: string;
-  upperLimit: string;
-  lowerLimit: string;
-  unit: string;
-  calibMethod: string;
-  remark: string;
+  readingValue: string;
+  numericVal: number;
+  created_at?: string;
 }
 
-const GAUGE_TYPES = [
-  "OD Limit Gauge", "ID Limit Gauge", "Plain Plug Gauge", "Plain Ring Gauge",
-  "Thread Plug Gauge", "Thread Ring Gauge", "Dial Indicator", "Vernier Caliper",
-  "Micrometer", "Bore Gauge", "Height Gauge", "Depth Micrometer",
-];
-const UNITS = ["mm", "μm", "inch", "degree", "N.m", "bar"];
-const METHODS = ["Tolerance Method", "Grade Method", "Direct Go/No Method", "Comparison Method"];
-
-const COLUMNS: ColumnDef[] = [
-  { key: "gaugeType",     label: "Gauge Type"    },
-  { key: "parameterName", label: "Parameter"     },
-  { key: "nominalValue",  label: "Nominal Value" },
-  { key: "upperLimit",    label: "Upper Limit"   },
-  { key: "lowerLimit",    label: "Lower Limit"   },
-  { key: "unit",          label: "Unit"          },
-  { key: "calibMethod",   label: "Method"        },
+// Fallback gauge types if Supabase gauges fetch is delayed
+const FALLBACK_GAUGE_TYPES = [
+  "2 D Height Guage",
+  "(ILC) Lever Dial..",
+  "(PT) Plunger Dial",
+  "Air Gauge Unit",
+  "Angle Plate",
+  "BEVEL PROTRACTOR",
+  "BORE GAUGE (Inch)",
+  "BORE GAUGE (MULTI)",
+  "Bench Centre",
+  "Bore Gauge",
+  "Caliper",
+  "Coating Thickness Foils (Shims)",
+  "Coating Thickness gauge/ DFT METER.",
+  "Comparator Stand. (FLATNESS)",
+  "Contact Type Plug Gauge",
+  "Dial Indicator",
+  "Electronic Level",
+  "Height Gauge",
+  "Micrometer",
+  "Plain Plug Gauge",
+  "Plain Ring Gauge",
+  "Snap Gauge",
+  "Thread Plug Gauge",
+  "Thread Ring Gauge",
+  "Vernier Caliper",
 ];
 
 export default function ReadingMastersPage() {
-  const [records, setRecords] = useState<ReadingMaster[]>([]);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [visibleCols, setVisibleCols] = useState(COLUMNS.map(c => c.key));
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const rowsPerPage = 10;
+  const [gaugeTypes, setGaugeTypes] = useState<string[]>(FALLBACK_GAUGE_TYPES);
+  const [selectedType, setSelectedType] = useState<string>("");
+  const [newRange, setNewRange] = useState<string>("");
+  const [readings, setReadings] = useState<ReadingRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [adding, setAdding] = useState<boolean>(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
-  const [gaugeType, setGaugeType] = useState(GAUGE_TYPES[0]);
-  const [parameterName, setParameterName] = useState("");
-  const [nominalValue, setNominalValue] = useState("");
-  const [upperLimit, setUpperLimit] = useState("");
-  const [lowerLimit, setLowerLimit] = useState("");
-  const [unit, setUnit] = useState("mm");
-  const [calibMethod, setCalibMethod] = useState("Tolerance Method");
-  const [remark, setRemark] = useState("");
+  const newRangeInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchRecords = async () => {
-    setLoading(true); setError(null);
-    const { data, error: err } = await supabase.from("reading_masters").select("*").order("id");
-    if (err) { setError(err.message); setRecords([]); }
-    else setRecords((data ?? []).map((r: any) => ({ id: r.id, gaugeType: r.gauge_type ?? "", parameterName: r.parameter_name ?? "", nominalValue: r.nominal_value ?? "", upperLimit: r.upper_limit ?? "", lowerLimit: r.lower_limit ?? "", unit: r.unit ?? "", calibMethod: r.calib_method ?? "", remark: r.remark ?? "" })));
-    setLoading(false);
+  const showNotification = (type: "success" | "error", text: string) => {
+    setNotification({ type, text });
+    setTimeout(() => setNotification(null), 4000);
   };
-  useEffect(() => { fetchRecords(); }, []);
 
-  const resetForm = () => { setGaugeType(GAUGE_TYPES[0]); setParameterName(""); setNominalValue(""); setUpperLimit(""); setLowerLimit(""); setUnit("mm"); setCalibMethod("Tolerance Method"); setRemark(""); setEditingId(null); };
-  const p = () => ({ gauge_type: gaugeType, parameter_name: parameterName, nominal_value: nominalValue, upper_limit: upperLimit, lower_limit: lowerLimit, unit, calib_method: calibMethod, remark });
-  const handleSave = async () => { if (!parameterName.trim()) { setError("Parameter Name is required."); return; } setError(null); const { error: err } = await supabase.from("reading_masters").insert(p()); if (err) { setError(err.message); return; } resetForm(); fetchRecords(); };
-  const handleUpdate = async () => { if (editingId === null) return; const { error: err } = await supabase.from("reading_masters").update(p()).eq("id", editingId); if (err) { setError(err.message); return; } resetForm(); fetchRecords(); };
-  const handleDelete = async () => { if (editingId === null) return; const { error: err } = await supabase.from("reading_masters").delete().eq("id", editingId); if (err) { setError(err.message); return; } resetForm(); fetchRecords(); };
-  const handleSelect = (r: ReadingMaster) => { setEditingId(r.id); setGaugeType(r.gaugeType); setParameterName(r.parameterName); setNominalValue(r.nominalValue); setUpperLimit(r.upperLimit); setLowerLimit(r.lowerLimit); setUnit(r.unit); setCalibMethod(r.calibMethod); setRemark(r.remark); };
+  // ── Fetch Gauge Options from `gauges` and `reading_masters` ──────────────────
+  useEffect(() => {
+    const loadGaugeTypes = async () => {
+      try {
+        const { data: gaugesData } = await supabase
+          .from("gauges")
+          .select("gauge_name")
+          .order("gauge_name", { ascending: true });
 
-  const filtered = records.filter(r => [r.gaugeType, r.parameterName].some(v => v.toLowerCase().includes(searchQuery.toLowerCase())));
-  const totalPages = Math.ceil(filtered.length / rowsPerPage);
-  const paginated = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
-  const exportData = filtered.map(r => ({ gaugeType: r.gaugeType, parameterName: r.parameterName, nominalValue: r.nominalValue, upperLimit: r.upperLimit, lowerLimit: r.lowerLimit, unit: r.unit, calibMethod: r.calibMethod }));
+        const fromGauges = (gaugesData || [])
+          .map((g: any) => g.gauge_name?.trim())
+          .filter(Boolean);
 
-  const fc = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const lc = "block text-xs font-medium text-text-secondary mb-1";
+        const { data: existingReadings } = await supabase
+          .from("reading_masters")
+          .select("gauge_type");
 
-  if (loading) return <div className="flex items-center justify-center py-20"><div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" /></div>;
+        const fromReadings = (existingReadings || [])
+          .map((r: any) => r.gauge_type?.trim())
+          .filter(Boolean);
+
+        const combined = Array.from(
+          new Set([...fromGauges, ...fromReadings, ...FALLBACK_GAUGE_TYPES])
+        ).sort((a, b) => a.localeCompare(b));
+
+        setGaugeTypes(combined);
+      } catch (err) {
+        console.error("Error loading gauge types:", err);
+      }
+    };
+
+    loadGaugeTypes();
+  }, []);
+
+  // ── Fetch Readings for Selected Gauge Type ───────────────────────────────────
+  const fetchReadings = async (type: string) => {
+    if (!type) {
+      setReadings([]);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("reading_masters")
+        .select("*")
+        .eq("gauge_type", type)
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+
+      const parseNumeric = (val: string): number => {
+        if (!val) return 0;
+        const cleaned = val.replace(/,/g, "").trim();
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      };
+
+      const mapped: ReadingRecord[] = (data || []).map((row: any) => {
+        const val = row.parameter_name || row.nominal_value || "";
+        return {
+          id: String(row.id),
+          gaugeType: row.gauge_type,
+          readingValue: val,
+          numericVal: parseNumeric(val),
+          created_at: row.created_at,
+        };
+      });
+
+      // Sort by numeric value ascending to maintain standard calibration progression
+      mapped.sort((a, b) => a.numericVal - b.numericVal);
+
+      setReadings(mapped);
+    } catch (err: any) {
+      console.error("Error loading readings:", err);
+      showNotification("error", err.message || "Failed to load readings");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedType) {
+      fetchReadings(selectedType);
+    } else {
+      setReadings([]);
+    }
+  }, [selectedType]);
+
+  // ── Add New Reading Range ────────────────────────────────────────────────────
+  const handleAddRange = async () => {
+    const trimmedVal = newRange.trim();
+    if (!selectedType) {
+      showNotification("error", "Please select a gauge type first.");
+      return;
+    }
+    if (!trimmedVal) {
+      showNotification("error", "Please enter a reading range value.");
+      newRangeInputRef.current?.focus();
+      return;
+    }
+
+    // Check for duplicate in current list
+    const isDuplicate = readings.some(
+      r => r.readingValue.toLowerCase() === trimmedVal.toLowerCase()
+    );
+    if (isDuplicate) {
+      showNotification("error", `Reading value "${trimmedVal}" already exists for this gauge type.`);
+      return;
+    }
+
+    setAdding(true);
+    try {
+      const payload = {
+        gauge_type: selectedType,
+        parameter_name: trimmedVal,
+        nominal_value: trimmedVal,
+        unit: "mm",
+      };
+
+      const { data, error } = await supabase
+        .from("reading_masters")
+        .insert([payload])
+        .select();
+
+      if (error) throw error;
+
+      showNotification("success", `Reading "${trimmedVal}" added successfully!`);
+      setNewRange("");
+      await fetchReadings(selectedType);
+      newRangeInputRef.current?.focus();
+    } catch (err: any) {
+      console.error("Error adding range:", err);
+      showNotification("error", err.message || "Failed to add reading value.");
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  // ── Delete Reading Range ─────────────────────────────────────────────────────
+  const handleDelete = async (id: string, val: string) => {
+    setDeletingId(id);
+    try {
+      const { error } = await supabase
+        .from("reading_masters")
+        .delete()
+        .eq("id", id);
+
+      if (error) throw error;
+
+      showNotification("success", `Reading "${val}" deleted successfully.`);
+      setConfirmDeleteId(null);
+      await fetchReadings(selectedType);
+    } catch (err: any) {
+      console.error("Error deleting reading:", err);
+      showNotification("error", err.message || "Failed to delete reading value.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // ── Export / Copy Helpers ────────────────────────────────────────────────────
+  const handleCopy = () => {
+    if (readings.length === 0) return;
+    const header = `READING VALUE\n`;
+    const rows = readings.map(r => r.readingValue).join("\n");
+    navigator.clipboard.writeText(header + rows);
+    showNotification("success", `Copied ${readings.length} reading values to clipboard.`);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="w-full flex flex-col gap-6">
-      <div><h1 className="text-lg font-semibold text-text-primary">Reading Masters</h1><p className="text-xs text-text-secondary mt-0.5">Standard calibration reading templates per gauge type</p></div>
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5">{error}</div>}
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <span className="text-sm font-semibold text-text-primary">{editingId !== null ? `Editing #${editingId}` : "Add Reading Template"}</span>
-          {editingId !== null && <button onClick={resetForm} className="text-xs text-text-muted hover:text-text-primary">✕ Cancel</button>}
-        </div>
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-          <div><label className={lc}>Gauge Type</label><ComboSelect value={gaugeType} onChange={setGaugeType} options={GAUGE_TYPES} /></div>
-          <div><label className={lc}>Parameter Name</label><input value={parameterName} onChange={e => setParameterName(e.target.value)} className={fc} placeholder="Go / No-Go / Diameter..." /></div>
-          <div><label className={lc}>Nominal Value</label><input value={nominalValue} onChange={e => setNominalValue(e.target.value)} className={fc} placeholder="50.000" /></div>
-          <div><label className={lc}>Upper Limit</label><input value={upperLimit} onChange={e => setUpperLimit(e.target.value)} className={fc} /></div>
-          <div><label className={lc}>Lower Limit</label><input value={lowerLimit} onChange={e => setLowerLimit(e.target.value)} className={fc} /></div>
-          <div><label className={lc}>Unit</label><ComboSelect value={unit} onChange={setUnit} options={UNITS} /></div>
-          <div><label className={lc}>Calibration Method</label><ComboSelect value={calibMethod} onChange={setCalibMethod} options={METHODS} /></div>
-          <div><label className={lc}>Remark</label><input value={remark} onChange={e => setRemark(e.target.value)} className={fc} /></div>
-        </div>
-        <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
-          <button onClick={handleSave} disabled={editingId !== null} className="bg-brand-orange text-white text-xs font-medium px-5 py-2 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Save</button>
-          <button onClick={handleUpdate} disabled={editingId === null} className="border border-border text-text-primary text-xs font-medium px-5 py-2 rounded-lg hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Update</button>
-          <button onClick={handleDelete} disabled={editingId === null} className="border border-red-200 text-red-600 text-xs font-medium px-5 py-2 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Delete</button>
-          {editingId !== null && <button onClick={resetForm} className="text-xs text-text-secondary hover:text-text-primary px-2">Cancel</button>}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="w-full flex flex-col gap-6"
+    >
+      {/* ── Notification Banner ── */}
+      <AnimatePresence>
+        {notification && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className={`px-4 py-3 rounded-lg text-xs font-semibold flex items-center justify-between shadow-sm ${
+              notification.type === "success"
+                ? "bg-green-50 text-green-800 border border-green-200"
+                : "bg-red-50 text-red-800 border border-red-200"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {notification.type === "success" ? (
+                <CheckCircle2 size={16} className="text-green-600 shrink-0" />
+              ) : (
+                <AlertCircle size={16} className="text-red-600 shrink-0" />
+              )}
+              <span>{notification.text}</span>
+            </div>
+            <button
+              onClick={() => setNotification(null)}
+              className="text-xs opacity-60 hover:opacity-100 ml-4 cursor-pointer"
+            >
+              ✕
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Top Header Banner (TABLES / Reading Master) ── */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] flex items-center justify-center text-[#0073b7] bg-blue-50/50 shadow-2xs">
+            <TableIcon size={20} />
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted">
+              TABLES
+            </span>
+            <h1 className="text-xl font-bold text-text-primary tracking-tight">
+              Reading Master
+            </h1>
+          </div>
         </div>
       </div>
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div><h2 className="text-sm font-semibold text-text-primary">Reading Templates</h2><p className="text-xs text-text-secondary mt-0.5">{filtered.length} records</p></div>
-          <div className="flex items-center gap-3"><ExportToolbar data={exportData} columns={COLUMNS} filename="reading-masters" visibleColumns={visibleCols} onVisibilityChange={cols => { setVisibleCols(cols); setCurrentPage(1); }} /><div className="flex items-center gap-1.5"><span className="text-xs text-text-secondary">Search:</span><div className="relative"><Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" /><input value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }} className="border border-border rounded-md text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44" /></div></div></div>
+
+      {/* ── Main Blue Card: New Data form (#0073b7) ── */}
+      <div className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20">
+        {/* Card Header */}
+        <div className="bg-[#0073b7] px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl shadow-xs">
+          <span>New Data form</span>
         </div>
-        <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[900px]"><thead className="bg-surface-muted border-b border-border"><tr>{COLUMNS.filter(c => visibleCols.includes(c.key)).map(col => <th key={col.key} className="px-3 py-2.5 text-xs font-medium text-text-secondary border-r border-border"><span className="flex items-center gap-1">{col.label} <span className="text-text-muted">↕</span></span></th>)}<th className="px-3 py-2.5 text-xs font-medium text-text-secondary">Action</th></tr></thead>
-          <tbody className="divide-y divide-border">{paginated.length === 0 ? <tr><td colSpan={visibleCols.length + 1} className="px-4 py-10 text-center text-text-muted">No templates found</td></tr> : paginated.map((r, i) => <tr key={r.id} className={`hover:bg-surface-subtle transition-colors ${editingId === r.id ? "bg-brand-orange-light" : i % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}`}>{visibleCols.includes("gaugeType") && <td className="px-3 py-2.5 font-medium text-text-primary border-r border-border">{r.gaugeType}</td>}{visibleCols.includes("parameterName") && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{r.parameterName}</td>}{visibleCols.includes("nominalValue") && <td className="px-3 py-2.5 font-mono text-text-primary border-r border-border">{r.nominalValue}</td>}{visibleCols.includes("upperLimit") && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{r.upperLimit}</td>}{visibleCols.includes("lowerLimit") && <td className="px-3 py-2.5 font-mono text-text-secondary border-r border-border">{r.lowerLimit}</td>}{visibleCols.includes("unit") && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{r.unit}</td>}{visibleCols.includes("calibMethod") && <td className="px-3 py-2.5 text-text-secondary border-r border-border">{r.calibMethod}</td>}<td className="px-3 py-2.5 text-center"><button onClick={() => handleSelect(r)} className="bg-brand-orange text-white text-[11px] font-medium px-3 py-1 rounded hover:bg-orange-700 transition-colors">Select</button></td></tr>)}</tbody>
-        </table></div>
-        <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary"><span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} entries</span><div className="flex items-center gap-1"><button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>{Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => <button key={pg} onClick={() => setCurrentPage(pg)} className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-brand-orange text-white border-brand-orange" : "border-border hover:bg-surface-muted"}`}>{pg}</button>)}<button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button></div></div>
+
+        {/* Card Body */}
+        <div className="p-6 space-y-6">
+          {/* Top Controls: Type dropdown & New Range input + Add button */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
+            {/* Type selector */}
+            <div className="lg:col-span-5">
+              <label className="block text-xs font-medium text-text-secondary mb-1.5">
+                Type:
+              </label>
+              <CustomSelect
+                value={selectedType}
+                onChange={val => setSelectedType(val)}
+                options={gaugeTypes}
+                placeholder="Select an Option"
+                accentColor="blue"
+              />
+            </div>
+
+            {/* New Range Input & Add Button */}
+            <div className="lg:col-span-7 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+              <div className="flex-1">
+                <label className="block text-xs font-medium text-text-secondary mb-1.5">
+                  New Range:
+                </label>
+                <input
+                  ref={newRangeInputRef}
+                  type="text"
+                  value={newRange}
+                  onChange={e => setNewRange(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") handleAddRange();
+                  }}
+                  disabled={!selectedType}
+                  placeholder={
+                    selectedType
+                      ? "e.g. 50.0000"
+                      : "Select an option first..."
+                  }
+                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] focus:border-[#0073b7] transition-colors shadow-2xs font-mono disabled:bg-surface-subtle disabled:cursor-not-allowed"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddRange}
+                disabled={!selectedType || !newRange.trim() || adding}
+                className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 bg-[#0073b7] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              >
+                {adding ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Plus size={14} />
+                )}
+                <span>Add</span>
+              </button>
+            </div>
+          </div>
+
+          {/* ── Table Area (Visible when Type is Selected) ── */}
+          {selectedType ? (
+            <div className="pt-2">
+              <div className="max-w-xl">
+                {/* Optional Toolbar: Quick actions */}
+                <div className="flex items-center justify-between pb-3 text-xs text-text-muted">
+                  <span className="font-medium text-text-secondary">
+                    Registered Readings for{" "}
+                    <span className="text-[#0073b7] font-semibold">
+                      {selectedType}
+                    </span>{" "}
+                    ({readings.length})
+                  </span>
+                  {readings.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        title="Copy reading values"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-surface-subtle hover:bg-surface-muted text-text-secondary rounded border border-border transition-colors cursor-pointer"
+                      >
+                        <Copy size={12} />
+                        <span>Copy</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePrint}
+                        title="Print list"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-surface-subtle hover:bg-surface-muted text-text-secondary rounded border border-border transition-colors cursor-pointer print:hidden"
+                      >
+                        <Printer size={12} />
+                        <span>Print</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* The Reading Master Table Matching CalSoft layout */}
+                <div className="border border-border rounded-xl overflow-hidden shadow-2xs bg-white">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-[#222d32] text-white font-semibold">
+                      <tr>
+                        <th className="px-6 py-2.5 uppercase tracking-wider text-center border-r border-[#374850] w-3/4">
+                          READING VALUE
+                        </th>
+                        <th className="px-6 py-2.5 uppercase tracking-wider text-center w-1/4">
+                          ACTION
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border bg-white">
+                      {loading ? (
+                        <tr>
+                          <td colSpan={2} className="px-6 py-10 text-center text-text-muted">
+                            <div className="flex items-center justify-center gap-2">
+                              <span className="w-4 h-4 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
+                              <span>Loading reading values...</span>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : readings.length === 0 ? (
+                        <tr>
+                          <td colSpan={2} className="px-6 py-8 text-center text-text-muted">
+                            No reading values defined yet for{" "}
+                            <span className="font-semibold text-text-primary">
+                              {selectedType}
+                            </span>
+                            . Enter a value in "New Range" above and click Add.
+                          </td>
+                        </tr>
+                      ) : (
+                        readings.map((r, idx) => (
+                          <tr
+                            key={r.id}
+                            className={`hover:bg-blue-50/40 transition-colors ${
+                              idx % 2 === 1 ? "bg-surface-subtle/30" : "bg-white"
+                            }`}
+                          >
+                            {/* Reading Value */}
+                            <td className="px-6 py-2.5 text-center font-mono font-medium text-text-primary border-r border-border text-sm">
+                              {r.readingValue}
+                            </td>
+
+                            {/* Action: Delete */}
+                            <td className="px-6 py-2.5 text-center">
+                              {confirmDeleteId === r.id ? (
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(r.id, r.readingValue)}
+                                    disabled={deletingId === r.id}
+                                    className="px-2 py-0.5 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-semibold transition-colors cursor-pointer"
+                                  >
+                                    {deletingId === r.id ? "..." : "Confirm"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="text-[11px] text-text-secondary hover:text-text-primary cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(r.id)}
+                                  className="text-[#0073b7] hover:text-red-600 font-medium text-xs hover:underline transition-colors cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Prompt state when no gauge type is selected */
+            <div className="py-8 px-4 border border-dashed border-border rounded-xl text-center bg-surface-subtle/40">
+              <p className="text-xs text-text-muted">
+                Please select a <span className="font-semibold text-text-secondary">Type</span> above to view and manage its reading master ranges.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </motion.div>
   );

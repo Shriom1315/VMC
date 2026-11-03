@@ -10,7 +10,7 @@ const METROLOGY_TERMS = [
   "Micron-Level Verification", "Point Cloud Generation", "Surface Roughness",
   "Surface Scanning", "Topographic Analysis", "Thermal Stabilization",
   "Traceability Chain", "Quotation Generator", "Purchase Order Registry",
-  "Material Inward Log", "Client Data Fetch",
+  "Inward Log", "Client Data Fetch",
 ];
 
 export default function SearchAutocomplete() {

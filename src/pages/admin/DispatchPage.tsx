@@ -1,262 +1,1178 @@
+import React, { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
-import { useState, useEffect } from "react";
-import { Plus, Search, Truck } from "lucide-react";
-import { useAuth, can } from "../../context/AuthContext";
+import {
+  Table as TableIcon,
+  Printer,
+  ArrowLeft,
+  RefreshCw,
+  Plus,
+  Search,
+  ExternalLink,
+} from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import ComboSelect from "../../components/ComboSelect";
+import CustomSelect from "../../components/CustomSelect";
+import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 
-interface DispatchEntry {
+interface Party {
   id: string;
-  jobId: string;
-  party: string;
-  instruments: string;
-  dcNo: string;
-  dispatchDate: string;
-  courier: string;
-  trackingNo: string;
-  receivedBy: string;
-  status: "pending" | "dispatched" | "delivered";
+  name: string;
+  address?: string;
+  contact?: string;
+  email?: string;
 }
 
-const STATUS_COLOR = {
-  pending:    "bg-amber-100 text-amber-700",
-  dispatched: "bg-blue-100 text-blue-700",
-  delivered:  "bg-green-100 text-green-700",
-};
+interface InwardBill {
+  id: string;
+  inward_no: string;
+  party_id: string;
+  client_dc_no?: string;
+  client_dc_date?: string;
+}
+
+interface InwardItem {
+  id: string;
+  inward_bill_id: string;
+  lab_id: string;
+  gauge_name: string;
+  identification_no?: string;
+  manu_sr_no?: string;
+  process?: string;
+  calib_under?: string;
+  specification?: string;
+  size?: string;
+  unit?: string;
+  upper_tolerance?: string;
+  lower_tolerance?: string;
+  inward_bills?: InwardBill;
+}
+
+interface DispatchRecord {
+  id: string;
+  job_id?: string;
+  party_id: string;
+  dc_no: string;
+  dispatch_date: string;
+  courier: string;
+  instruments?: string;
+  tracking_no?: string;
+  status?: string;
+  created_at?: string;
+  party_name?: string;
+}
+
+const OUTWARD_COLS: ColumnDef[] = [
+  { key: "dcNo",         label: "OUTWARD ID" },
+  { key: "partyName",    label: "PARTY NAME" },
+  { key: "dispatchDate", label: "OUTWARD DT" },
+  { key: "courier",      label: "TRANSPORT BY" },
+];
+
+// Format date to DD-MM-YYYY
+function formatDateDMY(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const parts = dateStr.split("T")[0].split("-");
+  if (parts.length === 3) {
+    if (parts[0].length === 4) {
+      return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+    return dateStr;
+  }
+  return dateStr;
+}
+
+// Format Date object to DD-MM-YYYY
+function getTodayDMY(): string {
+  const d = new Date();
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
+// Convert DD-MM-YYYY to YYYY-MM-DD
+function parseDMYtoYMD(dmyStr: string): string {
+  const parts = dmyStr.split("-");
+  if (parts.length === 3) {
+    if (parts[2].length === 4) {
+      return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+  }
+  return dmyStr;
+}
+
+function fromIsoDate(iso: string): string {
+  if (!iso) return "";
+  const parts = iso.split("-");
+  if (parts.length === 3 && parts[0].length === 4) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  return iso;
+}
 
 export default function DispatchPage() {
-  const { user } = useAuth();
-  const role = user?.role ?? "staff";
-  const canCreate = can(role, "dispatch:create");
-  const canEdit   = can(role, "dispatch:write");
+  const [viewMode, setViewMode] = useState<"list" | "detail" | "print">("list");
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [dispatches, setDispatches] = useState<DispatchEntry[]>([]);
-  const [search,     setSearch]     = useState("");
-  const [showForm,   setShowForm]   = useState(false);
-  const [loading,    setLoading]    = useState(true);
-  const [error,      setError]      = useState<string | null>(null);
+  // Core Data
+  const [parties, setParties] = useState<Party[]>([]);
+  const [dispatches, setDispatches] = useState<DispatchRecord[]>([]);
+  const [inwardItems, setInwardItems] = useState<InwardItem[]>([]);
+  const [fallbackJobId, setFallbackJobId] = useState<string>("bdebd555-cceb-4ad9-81bb-ac19c2235204");
 
-  // New dispatch form state
-  const [jobId,        setJobId]        = useState("");
-  const [party,        setParty]        = useState("");
-  const [instruments,  setInstruments]  = useState("");
-  const [dcNo,         setDcNo]         = useState("");
-  const [dispatchDate, setDispatchDate] = useState(new Date().toISOString().split("T")[0]);
-  const [courier,      setCourier]      = useState("By Hand");
-  const [trackingNo,   setTrackingNo]   = useState("");
-  const [receivedBy,   setReceivedBy]   = useState("");
+  // Selection
+  const [currentDispatch, setCurrentDispatch] = useState<DispatchRecord | null>(null);
 
-  // Relational options
-  const [partyOptions, setPartyOptions] = useState<{ id: string; name: string }[]>([]);
-  const [partyMap,     setPartyMap]     = useState<Record<string, string>>({});
-  const [jobOptions,   setJobOptions]   = useState<{ id: string; lab_id: string; client_name: string; name: string }[]>([]);
+  // List View State
+  const [searchTerm, setSearchTerm] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [visibleCols, setVisibleCols] = useState<string[]>(OUTWARD_COLS.map(c => c.key));
+
+  // Form State for "Create Chalan"
+  const [formClient, setFormClient] = useState("");
+  const [formDate, setFormDate] = useState(getTodayDMY());
+  const [formTransport, setFormTransport] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  // Detail View State
+  const [detailSearchOutward, setDetailSearchOutward] = useState("");
+  const [detailSearchInward, setDetailSearchInward] = useState("");
+  const [showAllInward, setShowAllInward] = useState(false);
+
+  // Fetch master & dispatch data
+  const loadData = async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      // 1. Parties
+      const { data: partyData } = await supabase.from("parties").select("id, name, address, contact, email").order("name");
+      const pList: Party[] = partyData || [];
+      setParties(pList);
+
+      const partyMap: Record<string, string> = {};
+      pList.forEach(p => { partyMap[p.id] = p.name; });
+
+      // 2. Dispatches
+      const { data: dispData, error: dispErr } = await supabase
+        .from("dispatches")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (dispErr) throw dispErr;
+
+      const mappedDispatches: DispatchRecord[] = (dispData || []).map((d: any) => ({
+        ...d,
+        party_name: partyMap[d.party_id] || d.party_id || "Unknown Client"
+      }));
+
+      // Sort by DC NO descending (numeric or string)
+      mappedDispatches.sort((a, b) => {
+        const numA = parseInt(a.dc_no) || 0;
+        const numB = parseInt(b.dc_no) || 0;
+        return numB - numA;
+      });
+
+      setDispatches(mappedDispatches);
+
+      // 3. Inward items with bills
+      const { data: itemData, error: itemErr } = await supabase
+        .from("inward_items")
+        .select("*, inward_bills(*)")
+        .order("created_at", { ascending: false });
+
+      if (itemErr) throw itemErr;
+      setInwardItems(itemData || []);
+
+      // 4. Calib job fallback
+      const { data: jobData } = await supabase.from("calib_jobs").select("id").limit(1);
+      if (jobData && jobData[0]) {
+        setFallbackJobId(jobData[0].id);
+      }
+    } catch (err: any) {
+      console.error("Error loading outward data:", err);
+      setErrorMsg(err.message || "Failed to load Outward Challans");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    supabase.from("parties").select("id, name").order("name").then(({ data }) => {
-      const opts = (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
-      setPartyOptions(opts);
-      const map: Record<string, string> = {};
-      opts.forEach(p => { map[p.id] = p.name; });
-      setPartyMap(map);
-    });
-    supabase.from("calib_jobs").select("id, lab_id, client_name, name").order("lab_id", { ascending: false }).then(({ data }) => {
-      setJobOptions((data ?? []).map((r: any) => ({ id: r.id, lab_id: r.lab_id, client_name: r.client_name ?? "", name: r.name ?? "" })));
-    });
+    loadData();
   }, []);
 
-  const fetchDispatches = async () => {
-    setLoading(true);
-    setError(null);
-    const { data, error: err } = await supabase
-      .from("dispatches")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (err) {
-      setError(err.message);
-    } else {
-      setDispatches(
-        (data ?? []).map((r: any) => ({
-          id:           String(r.id),
-          jobId:        r.job_id ?? "",
-          party:        partyMap[r.party_id] ?? r.party_id ?? "",
-          instruments:  r.instruments ?? "",
-          dcNo:         r.dc_no ?? "",
-          dispatchDate: r.dispatch_date ?? "",
-          courier:      r.courier ?? "",
-          trackingNo:   r.tracking_no ?? "",
-          receivedBy:   r.received_by ?? "",
-          status:       r.status ?? "pending",
-        }))
-      );
+  // Update current dispatch if dispatches list changed
+  useEffect(() => {
+    if (currentDispatch) {
+      const updated = dispatches.find(d => d.id === currentDispatch.id);
+      if (updated) setCurrentDispatch(updated);
     }
-    setLoading(false);
+  }, [dispatches]);
+
+  // Handle Create Outward Challan
+  const handleCreateChalan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formClient) {
+      alert("Please select a Client Name");
+      return;
+    }
+
+    const matchedParty = parties.find(p => p.name === formClient || p.id === formClient);
+    const partyId = matchedParty ? matchedParty.id : formClient;
+
+    setCreating(true);
+    setErrorMsg(null);
+    try {
+      // Determine next Outward ID (highest numeric dc_no + 1, min 15910)
+      let maxId = 15909;
+      dispatches.forEach(d => {
+        const n = parseInt(d.dc_no);
+        if (!isNaN(n) && n > maxId) {
+          maxId = n;
+        }
+      });
+      const nextDcNo = String(maxId + 1);
+      const isoDate = parseDMYtoYMD(formDate);
+
+      const newRecord = {
+        dc_no: nextDcNo,
+        job_id: fallbackJobId,
+        party_id: partyId,
+        dispatch_date: isoDate,
+        courier: formTransport || "-",
+        instruments: "",
+        tracking_no: JSON.stringify({ item_ids: [] }),
+        status: "dispatched"
+      };
+
+      const { data, error } = await supabase.from("dispatches").insert(newRecord).select().single();
+      if (error) throw error;
+
+      const fullRecord: DispatchRecord = {
+        ...data,
+        party_name: matchedParty ? matchedParty.name : "Unknown Client"
+      };
+
+      setDispatches(prev => [fullRecord, ...prev]);
+      setCurrentDispatch(fullRecord);
+      setViewMode("detail"); // Open detail view immediately
+      setFormTransport("");
+    } catch (err: any) {
+      console.error("Error creating outward challan:", err);
+      setErrorMsg("Failed to create challan: " + err.message);
+    } finally {
+      setCreating(false);
+    }
   };
 
-  useEffect(() => { fetchDispatches(); }, [partyOptions.length]);
+  // Helper to extract item IDs attached to current dispatch
+  const currentItemIds = useMemo<string[]>(() => {
+    if (!currentDispatch || !currentDispatch.tracking_no) return [];
+    try {
+      const parsed = JSON.parse(currentDispatch.tracking_no);
+      if (Array.isArray(parsed.item_ids)) return parsed.item_ids;
+    } catch (e) {
+      // fallback
+    }
+    return [];
+  }, [currentDispatch]);
 
-  const filtered = dispatches.filter(d =>
-    [d.id, d.party, d.instruments, d.dcNo].some(v => v.toLowerCase().includes(search.toLowerCase()))
-  );
+  // Outward items attached to current challan
+  const outwardItemsForChalan = useMemo<InwardItem[]>(() => {
+    if (!currentItemIds.length) return [];
+    const idSet = new Set(currentItemIds);
+    return inwardItems.filter(item => idSet.has(item.id));
+  }, [currentItemIds, inwardItems]);
 
-  const handleCreate = async () => {
-    if (!jobId || !party) return;
-    const selectedParty = partyOptions.find(p => p.name === party || p.id === party);
-    const selectedJob   = jobOptions.find(j => j.lab_id === jobId || j.id === jobId);
-    if (!selectedParty) { setError("Selected party not found in system."); return; }
-    if (!selectedJob) { setError("Selected Job ID not found in system."); return; }
-
-    const { error: err } = await supabase.from("dispatches").insert({
-      job_id:        selectedJob.id,
-      party_id:      selectedParty.id,
-      instruments,
-      dc_no:         dcNo,
-      dispatch_date: dispatchDate,
-      courier,
-      tracking_no:   trackingNo,
-      received_by:   receivedBy,
-      status:        "dispatched",
+  // Available Inward items for current client
+  const inwardItemsForClient = useMemo<InwardItem[]>(() => {
+    if (!currentDispatch) return [];
+    const attachedSet = new Set(currentItemIds);
+    return inwardItems.filter(item => {
+      // Must not already be attached to this challan
+      if (attachedSet.has(item.id)) return false;
+      // Filter by party unless showAllInward is toggled
+      if (!showAllInward && item.inward_bills?.party_id !== currentDispatch.party_id) {
+        return false;
+      }
+      return true;
     });
-    if (err) { setError(err.message); return; }
-    setShowForm(false);
-    setJobId(""); setParty(""); setInstruments(""); setTrackingNo(""); setReceivedBy("");
-    fetchDispatches();
+  }, [currentDispatch, currentItemIds, inwardItems, showAllInward]);
+
+  // Add an item to current challan
+  const handleAddItem = async (itemId: string) => {
+    if (!currentDispatch) return;
+    const newIds = [...currentItemIds, itemId];
+    const itemToAdd = inwardItems.find(i => i.id === itemId);
+    const names = [currentDispatch.instruments, itemToAdd?.gauge_name].filter(Boolean).join(", ");
+
+    try {
+      const newTracking = JSON.stringify({ item_ids: newIds });
+      const { error } = await supabase
+        .from("dispatches")
+        .update({
+          tracking_no: newTracking,
+          instruments: names.slice(0, 250)
+        })
+        .eq("id", currentDispatch.id);
+
+      if (error) throw error;
+
+      // Update local state
+      const updated = {
+        ...currentDispatch,
+        tracking_no: newTracking,
+        instruments: names
+      };
+      setCurrentDispatch(updated);
+      setDispatches(prev => prev.map(d => (d.id === updated.id ? updated : d)));
+    } catch (err: any) {
+      alert("Error adding item: " + err.message);
+    }
   };
 
-  const inputCls = "w-full border border-border rounded-lg px-3.5 py-2 text-sm text-text-primary bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange transition-all";
-  const labelCls = "block text-xs font-semibold text-text-secondary mb-1.5";
+  // Remove an item from current challan
+  const handleRemoveItem = async (itemId: string) => {
+    if (!currentDispatch) return;
+    const newIds = currentItemIds.filter(id => id !== itemId);
+    try {
+      const newTracking = JSON.stringify({ item_ids: newIds });
+      const { error } = await supabase
+        .from("dispatches")
+        .update({ tracking_no: newTracking })
+        .eq("id", currentDispatch.id);
 
-  if (loading) return (
-    <div className="flex items-center justify-center py-20">
-      <div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
+      if (error) throw error;
 
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
-      className="w-full flex flex-col gap-6">
+      // Update local state
+      const updated = {
+        ...currentDispatch,
+        tracking_no: newTracking
+      };
+      setCurrentDispatch(updated);
+      setDispatches(prev => prev.map(d => (d.id === updated.id ? updated : d)));
+    } catch (err: any) {
+      alert("Error removing item: " + err.message);
+    }
+  };
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-text-primary">Dispatch</h1>
-          <p className="text-xs text-text-secondary mt-0.5">Record outgoing instrument dispatches to clients</p>
+  // Quick Seed / Create sample inward items for this client if none exist
+  const handleCreateSampleInward = async () => {
+    if (!currentDispatch) return;
+    try {
+      const nextBillNo = String(Math.floor(193700 + Math.random() * 100));
+      const { data: bill, error: bErr } = await supabase.from("inward_bills").insert({
+        inward_no: nextBillNo,
+        party_id: currentDispatch.party_id,
+        client_dc_no: `DC/${Math.floor(1000 + Math.random() * 9000)}`,
+        client_dc_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
+        inward_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
+        receive_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
+        commit_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
+        calib_method: "Lab Method",
+        method_of_reporting: "Lab Format",
+        mode_of_collection: "By Hand",
+        mode_of_dispatch: "By Hand"
+      }).select().single();
+      if (bErr) throw bErr;
+
+      const nextLabId = `2610${Math.floor(3000 + Math.random() * 900)}`;
+      const { data: item, error: iErr } = await supabase.from("inward_items").insert({
+        inward_bill_id: bill.id,
+        lab_id: nextLabId,
+        gauge_name: "Plain Plug Gauge",
+        identification_no: `ID-${Math.floor(100 + Math.random() * 900)}`,
+        manu_sr_no: `SR-${Math.floor(1000 + Math.random() * 9000)}`,
+        process: "Calibration",
+        calib_under: "NABL",
+        specification: "Range 0 to 25 mm, LC: 0.001 mm"
+      }).select("*, inward_bills(*)").single();
+      if (iErr) throw iErr;
+
+      setInwardItems(prev => [item, ...prev]);
+    } catch (err: any) {
+      alert("Error creating sample inward item: " + err.message);
+    }
+  };
+
+  // Filtered dispatches for List View
+  const filteredDispatches = useMemo(() => {
+    return dispatches.filter(d => {
+      const q = searchTerm.toLowerCase();
+      return (
+        d.dc_no.toLowerCase().includes(q) ||
+        (d.party_name && d.party_name.toLowerCase().includes(q)) ||
+        d.courier.toLowerCase().includes(q) ||
+        formatDateDMY(d.dispatch_date).includes(q)
+      );
+    });
+  }, [dispatches, searchTerm]);
+
+  // Export Data formatted for ExportToolbar
+  const exportData = useMemo(() => {
+    return filteredDispatches.map(d => ({
+      dcNo: d.dc_no,
+      partyName: d.party_name || "",
+      dispatchDate: formatDateDMY(d.dispatch_date),
+      courier: d.courier || "",
+    }));
+  }, [filteredDispatches]);
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredDispatches.length / pageSize) || 1;
+  const paginatedDispatches = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredDispatches.slice(start, start + pageSize);
+  }, [filteredDispatches, currentPage, pageSize]);
+
+  // Selected party object for current dispatch
+  const currentPartyObj = useMemo(() => {
+    if (!currentDispatch) return null;
+    return parties.find(p => p.id === currentDispatch.party_id);
+  }, [currentDispatch, parties]);
+
+  const inputCls = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const labelCls = "block text-xs font-medium text-text-secondary mb-1";
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-text-muted">
+        <RefreshCw className="w-8 h-8 animate-spin text-brand-orange mb-3" />
+        <p className="text-xs">Loading Outward Challans...</p>
+      </div>
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // VIEW 3: PRINT VIEW (Styled matching InwardChallan print layout)
+  // ═════════════════════════════════════════════════════════════════════════════
+  if (viewMode === "print" && currentDispatch) {
+    return (
+      <div>
+        <style>{`
+          @media print {
+            body {
+              background: white !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+            .print\\:hidden {
+              display: none !important;
+            }
+            #printable-outward-chalan {
+              border: none !important;
+              box-shadow: none !important;
+              padding: 10mm 15mm !important;
+              width: 100% !important;
+              max-width: 100% !important;
+            }
+          }
+        `}</style>
+
+        {/* Top Control Bar matching Inward Page lines 603-617 */}
+        <div className="print:hidden p-4 flex items-center justify-between gap-3 border-b border-border bg-white shadow-sm">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setViewMode("detail")}
+              className="border border-border text-text-secondary text-xs font-medium px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft size={13} /> Back to Outward
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="bg-[#0073b7] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <Printer size={14} /> Print / Save PDF
+            </button>
+          </div>
+          <span className="text-xs font-medium text-text-primary">
+            Outward Challan #{currentDispatch.dc_no} — {currentPartyObj?.name || currentDispatch.party_name}
+          </span>
         </div>
-        {canCreate && (
-          <button onClick={() => setShowForm(v => !v)}
-            className="inline-flex items-center gap-1.5 bg-brand-orange text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors">
-            <Plus size={13} /> New Dispatch
-          </button>
-        )}
+
+        {/* Printable Sheet */}
+        <div className="bg-surface-subtle min-h-screen py-8 flex justify-center">
+          <div
+            id="printable-outward-chalan"
+            className="w-full max-w-[850px] bg-white border border-border shadow-sm p-8 md:p-10 font-sans text-black"
+            style={{ minHeight: "1050px" }}
+          >
+            {/* Top Header */}
+            <div className="flex justify-between items-start pb-6">
+              {/* Left: Company Details */}
+              <div className="text-[12.5px] leading-relaxed max-w-[480px]">
+                <h1 className="text-[15px] font-bold tracking-wide text-black mb-1">
+                  VIKRAMADITYA METROLOGY CENTRE LLP.
+                </h1>
+                <p className="text-black">Plot No, A-15/1 Near Ultratech, MIDC Shiroli (P),</p>
+                <p className="text-black">Tal. Hatkanagale, Dist Kolhapur. 416122. Maharashtra</p>
+                <p className="text-black">Contact: 9503601616/7262831818</p>
+                <p className="text-black">Email: vikramadityametrologycenter@gmail.com</p>
+              </div>
+
+              {/* Right: Outward Title and Number */}
+              <div className="text-right">
+                <h2 className="text-[16px] font-bold tracking-wider text-black">OUTWARD CHALAN</h2>
+                <div className="text-[28px] font-bold text-black leading-tight mt-1">
+                  {currentDispatch.dc_no}
+                </div>
+              </div>
+            </div>
+
+            {/* Deliver To */}
+            <div className="mt-4 text-[12.5px] leading-relaxed">
+              <div className="font-semibold text-black">Deliver To,</div>
+              <div className="font-bold text-black uppercase mt-0.5">
+                {currentPartyObj?.name || currentDispatch.party_name}
+              </div>
+              <div className="text-black">-</div>
+              <div className="text-black">{currentPartyObj?.address || "Plot No.F75 M.I.D.C. SHIROLI"}</div>
+              <div className="text-black">-</div>
+            </div>
+
+            {/* 4-Cell Outward Summary Table */}
+            <div className="mt-4">
+              <table className="w-full border-collapse border border-black text-center text-[12px]">
+                <thead>
+                  <tr className="border-b border-black font-semibold bg-gray-50/50">
+                    <th className="border-r border-black py-1.5 px-3 font-semibold">Outward No</th>
+                    <th className="border-r border-black py-1.5 px-3 font-semibold">Outward Date</th>
+                    <th className="border-r border-black py-1.5 px-3 font-semibold">Transport By</th>
+                    <th className="py-1.5 px-3 font-semibold">Guage Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="font-normal">
+                    <td className="border-r border-black py-1.5 px-3 font-bold">{currentDispatch.dc_no}</td>
+                    <td className="border-r border-black py-1.5 px-3">{formatDateDMY(currentDispatch.dispatch_date)}</td>
+                    <td className="border-r border-black py-1.5 px-3 uppercase">{currentDispatch.courier || "-"}</td>
+                    <td className="py-1.5 px-3 font-bold">{outwardItemsForChalan.length}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Items Table */}
+            <div className="mt-4">
+              <table className="w-full border-collapse border border-black text-[11.5px]">
+                <thead>
+                  <tr className="border-b border-black font-bold text-center bg-gray-50/50">
+                    <th className="border-r border-black py-2 px-2 w-[45px]">S/R</th>
+                    <th className="border-r border-black py-2 px-3 text-left w-[210px]">Guage Name</th>
+                    <th className="border-r border-black py-2 px-2 text-center w-[120px]">Indentification No.</th>
+                    <th className="border-r border-black py-2 px-2 text-center w-[90px]">LAB ID</th>
+                    <th className="border-r border-black py-2 px-2 text-center w-[130px]">DC No./DC Date</th>
+                    <th className="border-r border-black py-2 px-3 text-left">Specification</th>
+                    <th className="py-2 px-2 text-center w-[45px]">Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outwardItemsForChalan.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="border-b border-black py-6 text-center text-gray-400 italic">
+                        No gauges added to this challan yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    outwardItemsForChalan.map((item, idx) => {
+                      const bill = item.inward_bills;
+                      const dcInfo = bill?.client_dc_no
+                        ? `${bill.client_dc_no}${bill.client_dc_date ? `, ${formatDateDMY(bill.client_dc_date)}` : ""}`
+                        : "-";
+
+                      return (
+                        <tr key={item.id} className="border-b border-black align-top">
+                          <td className="border-r border-black py-2 px-2 text-center">{idx + 1}</td>
+                          <td className="border-r border-black py-2 px-3 text-left font-medium">{item.gauge_name}</td>
+                          <td className="border-r border-black py-2 px-2 text-center">{item.identification_no || "-"}</td>
+                          <td className="border-r border-black py-2 px-2 text-center font-mono">{item.lab_id}</td>
+                          <td className="border-r border-black py-2 px-2 text-center leading-tight">{dcInfo}</td>
+                          <td className="border-r border-black py-2 px-3 text-left leading-tight">
+                            {item.specification ||
+                              (item.size ? `Range ${item.size} ${item.unit || "mm"}` : "-")}
+                          </td>
+                          <td className="py-2 px-2 text-center font-medium">1</td>
+                        </tr>
+                      );
+                    })
+                  )}
+                  {/* Total Qty Row */}
+                  <tr className="border-b border-black font-bold">
+                    <td colSpan={6} className="border-r border-black py-2 px-4 text-right">
+                      Total Qty
+                    </td>
+                    <td className="py-2 px-2 text-center">{outwardItemsForChalan.length}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Bottom Sign-off Section */}
+            <div className="mt-16 flex justify-between items-start text-[12px] pt-4">
+              <div className="space-y-6 w-[280px]">
+                <div>
+                  <span className="font-semibold text-black">Receiver Name: </span>
+                  <span className="inline-block border-b border-black w-40"></span>
+                </div>
+                <div>
+                  <span className="font-semibold text-black">Contact Num: </span>
+                  <span className="inline-block border-b border-black w-40"></span>
+                </div>
+                <div>
+                  <span className="font-semibold text-black">Signatory: </span>
+                  <span className="inline-block border-b border-black w-44"></span>
+                </div>
+              </div>
+
+              <div className="text-center w-[260px] flex flex-col justify-between h-[120px]">
+                <div className="font-bold text-black text-[12.5px]">
+                  For Vikramaditya Metrology Centre
+                </div>
+                <div className="border-t border-dashed border-gray-400 pt-1 font-semibold text-black text-[12px]">
+                  Authorised Signatory
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // VIEW 2: OPEN VIEW (Items Management, styled exactly like Inward Items view)
+  // ═════════════════════════════════════════════════════════════════════════════
+  if (viewMode === "detail" && currentDispatch) {
+    const filteredOutwardItems = outwardItemsForChalan.filter(it => {
+      const q = detailSearchOutward.toLowerCase();
+      return (
+        it.lab_id.toLowerCase().includes(q) ||
+        it.gauge_name.toLowerCase().includes(q) ||
+        (it.identification_no && it.identification_no.toLowerCase().includes(q))
+      );
+    });
+
+    const filteredInwardItems = inwardItemsForClient.filter(it => {
+      const q = detailSearchInward.toLowerCase();
+      return (
+        it.lab_id.toLowerCase().includes(q) ||
+        it.gauge_name.toLowerCase().includes(q) ||
+        (it.identification_no && it.identification_no.toLowerCase().includes(q))
+      );
+    });
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="w-full flex flex-col gap-6"
+      >
+        {/* Top Header Card matching Inward Page lines 653-681 */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-border shadow-sm">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+              {currentPartyObj?.name || currentDispatch.party_name}
+            </div>
+            <div className="flex items-center gap-2 mt-0.5">
+              <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
+                <TableIcon size={16} />
+              </div>
+              <h1 className="text-xl font-bold text-text-primary">
+                Outward No. {currentDispatch.dc_no} / {formatDateDMY(currentDispatch.dispatch_date)}
+              </h1>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setViewMode("print")}
+              className="bg-[#5cb85c] hover:bg-green-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <Printer size={13} /> Print Chalan
+            </button>
+            <button
+              onClick={() => setViewMode("list")}
+              className="border border-border text-text-secondary text-xs font-medium px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5"
+            >
+              <ArrowLeft size={13} /> Close
+            </button>
+          </div>
+        </div>
+
+        {/* ── 1. BLUE TABLE: OUTWARD ITEMS FROM THIS CHALAN ── */}
+        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+          <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+            <span>OUTWARD ITEMS FROM THIS CHALAN</span>
+            <button
+              onClick={loadData}
+              className="text-xs text-white/90 hover:text-white underline font-normal flex items-center gap-1"
+            >
+              <RefreshCw className="w-3 h-3" /> Refresh Table
+            </button>
+          </div>
+
+          {/* Controls Bar */}
+          <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-text-secondary">Show</span>
+              <select className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs">
+                <option>10</option>
+                <option>25</option>
+                <option>50</option>
+              </select>
+              <span className="text-text-secondary">entries</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-text-secondary">Search:</span>
+              <input
+                value={detailSearchOutward}
+                onChange={e => setDetailSearchOutward(e.target.value)}
+                placeholder="Search gauges..."
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+              />
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[950px]">
+              <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
+                <tr>
+                  <th className="px-4 py-2.5 border-r border-border text-center w-12">SN</th>
+                  <th className="px-4 py-2.5 border-r border-border text-center">IW ID</th>
+                  <th className="px-4 py-2.5 border-r border-border">LAB ID</th>
+                  <th className="px-4 py-2.5 border-r border-border">NAME</th>
+                  <th className="px-4 py-2.5 border-r border-border">IDENTIFICATION NO</th>
+                  <th className="px-4 py-2.5 border-r border-border">MANF. SR. NO</th>
+                  <th className="px-4 py-2.5 border-r border-border">PROCESS</th>
+                  <th className="px-4 py-2.5 border-r border-border">STATUS</th>
+                  <th className="px-4 py-2.5 text-center w-28">ACTION</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredOutwardItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-10 text-center text-text-muted">
+                      No items attached to this challan yet. Use the red table below to add items.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredOutwardItems.map((item, idx) => (
+                    <tr key={item.id} className="hover:bg-surface-subtle transition-colors">
+                      <td className="px-4 py-3 border-r border-border text-center font-medium text-text-secondary">
+                        {idx + 1}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border text-center font-mono text-text-secondary">
+                        {item.inward_bills?.inward_no || "-"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-mono font-bold text-blue-700">
+                        {item.lab_id}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-medium text-text-primary">
+                        {item.gauge_name}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-mono text-text-secondary">
+                        {item.identification_no || "—"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-mono text-text-secondary">
+                        {item.manu_sr_no || "—"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border text-text-secondary">
+                        {item.process || "Calibration"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border text-text-secondary">
+                        {item.calib_under ? `${item.calib_under} Calibrate` : "NABL Calibrate"}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          onClick={() => handleRemoveItem(item.id)}
+                          className="text-red-600 hover:underline font-semibold text-xs"
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Footer */}
+          <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
+            <span>Showing 1 to {filteredOutwardItems.length} of {filteredOutwardItems.length} entries</span>
+          </div>
+        </div>
+
+        {/* ── 2. RED TABLE: INWARDED ITEMS ── */}
+        <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+          <div className="bg-[#d9534f] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+            <span>INWARDED ITEMS</span>
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-white/90 font-normal flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showAllInward}
+                  onChange={e => setShowAllInward(e.target.checked)}
+                  className="rounded"
+                />
+                Show all lab items
+              </label>
+              <button
+                onClick={loadData}
+                className="text-xs text-white/90 hover:text-white underline font-normal flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" /> Refresh Table
+              </button>
+            </div>
+          </div>
+
+          {/* Controls Bar */}
+          <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
+            <div className="text-xs text-text-secondary">
+              Gauges available in lab for{" "}
+              <strong className="text-text-primary">{currentPartyObj?.name || currentDispatch.party_name}</strong>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-text-secondary">Search:</span>
+              <input
+                value={detailSearchInward}
+                onChange={e => setDetailSearchInward(e.target.value)}
+                placeholder="Search gauges..."
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-red-600 w-48"
+              />
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[950px]">
+              <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
+                <tr>
+                  <th className="px-4 py-2.5 border-r border-border text-center w-12">SN</th>
+                  <th className="px-4 py-2.5 border-r border-border text-center">IW ID</th>
+                  <th className="px-4 py-2.5 border-r border-border">LAB ID</th>
+                  <th className="px-4 py-2.5 border-r border-border">NAME</th>
+                  <th className="px-4 py-2.5 border-r border-border">IDENTIFICATION NO</th>
+                  <th className="px-4 py-2.5 border-r border-border">MANF. SR. NO</th>
+                  <th className="px-4 py-2.5 border-r border-border">PROCESS</th>
+                  <th className="px-4 py-2.5 border-r border-border">STATUS</th>
+                  <th className="px-4 py-2.5 text-center w-28">ACTION</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredInwardItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-text-muted">
+                      <p className="mb-2">No pending inwarded items found for this client.</p>
+                      <button
+                        onClick={handleCreateSampleInward}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded transition-colors shadow-sm"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Quick Add Inwarded Item for Testing
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredInwardItems.map((item, idx) => (
+                    <tr key={item.id} className="hover:bg-surface-subtle transition-colors">
+                      <td className="px-4 py-3 border-r border-border text-center font-medium text-text-secondary">
+                        {idx + 1}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border text-center font-mono text-text-secondary">
+                        {item.inward_bills?.inward_no || "-"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-mono font-bold text-blue-700">
+                        {item.lab_id}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-medium text-text-primary">
+                        {item.gauge_name}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-mono text-text-secondary">
+                        {item.identification_no || "—"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border font-mono text-text-secondary">
+                        {item.manu_sr_no || "—"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border text-text-secondary">
+                        {item.process || "Calibration"}
+                      </td>
+                      <td className="px-4 py-3 border-r border-border text-text-secondary">
+                        {item.calib_under ? `${item.calib_under} Calibrate` : "NABL Calibrate"}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          onClick={() => handleAddItem(item.id)}
+                          className="bg-[#5cb85c] hover:bg-green-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                        >
+                          + Add
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Footer */}
+          <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
+            <span>Showing 1 to {filteredInwardItems.length} of {filteredInwardItems.length} entries</span>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // VIEW 1: MAIN OUTWARD CHALAN LIST & CREATE (Styled exactly like MaterialInwardPage)
+  // ═════════════════════════════════════════════════════════════════════════════
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="w-full flex flex-col gap-6"
+    >
+      {/* Page Header matching MaterialInwardPage lines 970-978 */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+          <TableIcon size={22} />
+        </div>
+        <div>
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted">TABLES</span>
+          <h1 className="text-xl font-bold text-text-primary tracking-tight">Outward Chalan</h1>
+        </div>
       </div>
 
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5 mb-4">{error}</div>}
-
-      {/* New dispatch form */}
-      {showForm && canCreate && (
-        <div className="bg-white rounded-xl border border-border shadow-sm">
-          <div className="px-5 py-4 border-b border-border">
-            <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-              <Truck size={16} className="text-brand-orange" /> New Dispatch Entry
-            </div>
-          </div>
-          <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label className={labelCls}>Job ID</label>
-              <ComboSelect
-                value={jobId}
-                onChange={val => {
-                  setJobId(val);
-                  const matched = jobOptions.find(j => j.lab_id === val);
-                  if (matched) {
-                    if (!party) setParty(matched.client_name);
-                    if (!instruments) setInstruments(matched.name);
-                  }
-                }}
-                options={jobOptions.map(j => ({
-                  value: j.lab_id,
-                  label: j.lab_id,
-                  sublabel: `${j.client_name}${j.name ? ` • ${j.name}` : ""}`,
-                }))}
-                placeholder="Select or search Job ID"
-                allowCustom={true}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Party / Client</label>
-              <ComboSelect
-                value={party}
-                onChange={setParty}
-                options={partyOptions.map(p => p.name)}
-                placeholder="Select or search Client name"
-                allowCustom={true}
-              />
-            </div>
-            <div><label className={labelCls}>Instruments</label><input value={instruments} onChange={e => setInstruments(e.target.value)} className={inputCls} placeholder="Instrument name (serial no.)" /></div>
-            <div><label className={labelCls}>DC No.</label><input value={dcNo} onChange={e => setDcNo(e.target.value)} className={inputCls} placeholder="e.g. DC/2026/001" /></div>
-            <div><label className={labelCls}>Dispatch Date</label><input type="date" value={dispatchDate} onChange={e => setDispatchDate(e.target.value)} className={inputCls} /></div>
-            <div>
-              <label className={labelCls}>Courier / Mode</label>
-              <ComboSelect
-                value={courier}
-                onChange={setCourier}
-                options={["By Hand", "DTDC", "Blue Dart", "Delhivery", "Speed Post", "Other"]}
-                placeholder="Select Courier / Mode"
-              />
-            </div>
-            <div><label className={labelCls}>Tracking No.</label><input value={trackingNo} onChange={e => setTrackingNo(e.target.value)} className={inputCls} placeholder="Optional" /></div>
-            <div><label className={labelCls}>Received By</label><input value={receivedBy} onChange={e => setReceivedBy(e.target.value)} className={inputCls} placeholder="Name of person who received" /></div>
-          </div>
-          <div className="px-5 pb-5 flex gap-2 border-t border-border pt-4">
-            <button onClick={handleCreate} className="bg-brand-orange text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors">Save Dispatch</button>
-            <button onClick={() => setShowForm(false)} className="border border-border text-text-secondary text-xs font-medium px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors">Cancel</button>
-          </div>
+      {errorMsg && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">
+          {errorMsg}
         </div>
       )}
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-border shadow-sm">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">Dispatch Records</h2>
-            <p className="text-xs text-text-secondary mt-0.5">{filtered.length} records</p>
+      {/* ── CARD 1: CREATE CHALAN FORM ── */}
+      <div className="bg-white rounded-xl border border-border shadow-sm relative z-30">
+        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
+          <span>Creat Chalan</span>
+        </div>
+
+        <form onSubmit={handleCreateChalan}>
+          <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Client Name with CustomSelect */}
+            <div className="lg:col-span-1 relative z-40">
+              <label className={labelCls}>Client Name:</label>
+              <CustomSelect
+                value={formClient}
+                onChange={setFormClient}
+                options={["", ...parties.map(p => p.name)]}
+                placeholder="Select an Option"
+                searchable
+              />
+            </div>
+
+            {/* Outward Date */}
+            <div>
+              <label className={labelCls}>Outward Date:</label>
+              <input
+                type="date"
+                value={parseDMYtoYMD(formDate)}
+                onChange={e => setFormDate(fromIsoDate(e.target.value))}
+                className={inputCls}
+              />
+            </div>
+
+            {/* Transport By */}
+            <div>
+              <label className={labelCls}>Transport By:</label>
+              <input
+                type="text"
+                value={formTransport}
+                onChange={e => setFormTransport(e.target.value)}
+                placeholder="e.g. RUSHIKESH, Ronit"
+                className={inputCls}
+              />
+            </div>
           </div>
-          <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-            <input value={search} onChange={e => setSearch(e.target.value)}
-              className="border border-border rounded-md text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44"
-              placeholder="Search..." />
+
+          <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={creating}
+              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
+            >
+              {creating && <RefreshCw className="w-3 h-3 animate-spin" />}
+              Create Chalan
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFormClient("");
+                setFormTransport("");
+              }}
+              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm"
+            >
+              Close
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* ── CARD 2: DATA TABLE ── */}
+      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden relative z-10">
+        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+          <span>Data Table</span>
+        </div>
+
+        {/* Controls Bar */}
+        <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-text-secondary">Show</span>
+            <select
+              value={pageSize}
+              onChange={e => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            <span className="text-text-secondary">entries</span>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            <ExportToolbar
+              data={exportData}
+              columns={OUTWARD_COLS}
+              filename="outward-challans"
+              visibleColumns={visibleCols}
+              onVisibilityChange={setVisibleCols}
+            />
+            <div className="flex items-center gap-2">
+              <span className="text-text-secondary">Search:</span>
+              <input
+                value={searchTerm}
+                onChange={e => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                placeholder="Search outward..."
+              />
+            </div>
           </div>
         </div>
+
+        {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs min-w-[900px]">
-            <thead className="bg-surface-muted border-b border-border">
+          <table className="w-full text-left text-xs min-w-[950px]">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
-                {["DC No.","Job ID","Party","Instruments","Date","Courier","Tracking","Received By","Status"].map((h, i) => (
-                  <th key={i} className="px-4 py-2.5 text-xs font-medium text-text-secondary border-r border-border last:border-r-0">{h}</th>
-                ))}
+                <th className="px-4 py-2.5 border-r border-border w-36">OUTWARD ID</th>
+                <th className="px-4 py-2.5 border-r border-border">PARTY NAME</th>
+                <th className="px-4 py-2.5 border-r border-border w-36 text-center">OUTWARD DT</th>
+                <th className="px-4 py-2.5 border-r border-border w-44 text-center">TRANSPORT BY</th>
+                <th className="px-4 py-2.5 text-center w-48">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-10 text-center text-text-muted">No dispatch records found</td></tr>
-              ) : filtered.map(d => (
-                <tr key={d.id} className="hover:bg-surface-subtle transition-colors">
-                  <td className="px-4 py-3 font-mono font-semibold text-brand-orange border-r border-border">{d.dcNo}</td>
-                  <td className="px-4 py-3 font-mono text-text-secondary border-r border-border">{d.jobId}</td>
-                  <td className="px-4 py-3 font-medium text-text-primary border-r border-border">{d.party}</td>
-                  <td className="px-4 py-3 text-text-secondary border-r border-border max-w-[180px] truncate">{d.instruments}</td>
-                  <td className="px-4 py-3 text-text-secondary border-r border-border">{d.dispatchDate}</td>
-                  <td className="px-4 py-3 text-text-secondary border-r border-border">{d.courier}</td>
-                  <td className="px-4 py-3 font-mono text-text-secondary border-r border-border">{d.trackingNo || "—"}</td>
-                  <td className="px-4 py-3 text-text-secondary border-r border-border">{d.receivedBy || "—"}</td>
-                  <td className="px-4 py-3">
-                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${STATUS_COLOR[d.status]}`}>
-                      {d.status.charAt(0).toUpperCase() + d.status.slice(1)}
-                    </span>
+              {paginatedDispatches.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-text-muted">
+                    No outward challan records found.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                paginatedDispatches.map(d => (
+                  <tr key={d.id} className="hover:bg-surface-subtle transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold text-blue-700 border-r border-border">
+                      {d.dc_no}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-text-primary border-r border-border uppercase">
+                      {d.party_name}
+                    </td>
+                    <td className="px-4 py-3 text-text-secondary border-r border-border text-center">
+                      {formatDateDMY(d.dispatch_date)}
+                    </td>
+                    <td className="px-4 py-3 text-text-secondary border-r border-border text-center font-medium">
+                      {d.courier || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setCurrentDispatch(d);
+                            setViewMode("detail");
+                          }}
+                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                        >
+                          Open
+                        </button>
+                        <button
+                          onClick={() => {
+                            setCurrentDispatch(d);
+                            setViewMode("print");
+                          }}
+                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                        >
+                          Print
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination & Showing entries */}
+        <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
+          <div>
+            Showing{" "}
+            {filteredDispatches.length === 0
+              ? 0
+              : (currentPage - 1) * pageSize + 1}{" "}
+            to {Math.min(currentPage * pageSize, filteredDispatches.length)} of{" "}
+            {filteredDispatches.length.toLocaleString()} entries
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors"
+            >
+              Previous
+            </button>
+
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
+              <button
+                key={pg}
+                onClick={() => setCurrentPage(pg)}
+                className={`px-3 py-1 border rounded transition-colors ${
+                  currentPage === pg
+                    ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                    : "border-border hover:bg-surface-muted text-text-secondary"
+                }`}
+              >
+                {pg}
+              </button>
+            ))}
+
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages || totalPages === 0}
+              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
     </motion.div>

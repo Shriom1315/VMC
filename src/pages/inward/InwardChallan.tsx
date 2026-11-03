@@ -84,7 +84,7 @@ export default function InwardChallan({ bill, items, clientAddress }: Props) {
               </div>
             </td>
             <td style={{ border: b, borderTop: "none", padding: "5px 8px", verticalAlign: "top" }}>
-              <MetaRow label="Doc No."     value={padDoc(bill.id)} />
+              <MetaRow label="Doc No."     value={bill.inwardNo || padDoc(bill.id)} />
               <MetaRow label="Date"        value={fmtDate(bill.inwardDate)} />
               <MetaRow label="Transporter" value={bill.through} />
               <MetaRow label="Vehicle No." value={bill.modeOfCollection} />

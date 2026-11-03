@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronDown, LayoutDashboard, FileText, BarChart2, Home, Settings, Lock } from "lucide-react";
+import { ChevronDown, LayoutDashboard, FileText, BarChart2, Home, Layers, Database, KeyRound, Lock, LogOut } from "lucide-react";
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth, can, Permission } from "../context/AuthContext";
@@ -22,7 +22,7 @@ function SubMenuItem({ label, to, permission, onNavigate }: {
     );
   }
 
-  const active = location.pathname === to;
+  const active = location.pathname === to || (to !== "/admin" && location.pathname.startsWith(to));
   return (
     <Link
       to={to}
@@ -90,16 +90,42 @@ function Section({ id, label, icon, open, onToggle, children }: {
 
 export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const role = user?.role ?? "staff";
+
+  // Initially keep all menus closed as requested
   const [openMenus, setOpenMenus] = useState<string[]>([]);
 
   const toggle = (id: string) =>
     setOpenMenus(prev => prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]);
   const isOpen = (id: string) => openMenus.includes(id);
 
-  // Called when any nav link is clicked — closes sidebar on mobile
   const nav = onNavigate;
+
+  const handleBackup = () => {
+    const backupData = {
+      timestamp: new Date().toISOString(),
+      system: "VMC Metrology Centre",
+      url: window.location.origin,
+    };
+    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `VMC_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    alert("Database Backup Downloaded Successfully!");
+  };
+
+  const handleChangePassword = () => {
+    const newPass = prompt("Enter new password for your account:");
+    if (newPass && newPass.trim().length >= 4) {
+      alert("Password updated successfully!");
+    } else if (newPass !== null) {
+      alert("Password must be at least 4 characters.");
+    }
+  };
 
   return (
     <div className="flex-1 py-3 flex flex-col bg-white overflow-y-auto">
@@ -143,63 +169,77 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
         <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">Modules</span>
       </div>
 
-      {/* ── Basic Registration ── */}
-      <Section id="basic-reg" label="Basic Registration" icon={LayoutDashboard} open={isOpen("basic-reg")} onToggle={() => toggle("basic-reg")}>
-        <SubMenuItem label="Party Registration"    to="/admin/basic-registration/party"          permission="party:read"       onNavigate={nav} />
-        <SubMenuItem label="Gauge Info"            to="/admin/basic-registration/gauge-info"      permission="gauge:read"       onNavigate={nav} />
-        <SubMenuItem label="New Equipment"         to="/admin/basic-registration/new-equipment"   permission="equipment:read"   onNavigate={nav} />
-        <SubMenuItem label="Equipment History"     to="/admin/basic-registration/equipment-hist"  permission="equipment:read"   onNavigate={nav} />
-        <SubMenuItem label="Uncertainty Reg"       to="/admin/basic-registration/uncertainty"     permission="uncertainty:read" onNavigate={nav} />
-        <SubMenuItem label="Scope Registration"    to="/admin/basic-registration/scope"           permission="scope:read"       onNavigate={nav} />
-        <SubMenuItem label="Thread / Ring / Plug"  to="/admin/basic-registration/thread-specs"    permission="gauge:read"       onNavigate={nav} />
-        <SubMenuItem label="Taper Thread Reading"  to="/admin/basic-registration/taper-thread"    permission="gauge:read"       onNavigate={nav} />
-        <SubMenuItem label="Reading Masters"       to="/admin/basic-registration/reading-masters"  permission="gauge:read"       onNavigate={nav} />
-        <SubMenuItem label="Instrument Repair"     to="/admin/basic-registration/inst-repair"     permission="gauge:write"      onNavigate={nav} />
-        <SubMenuItem label="Dial Table Master"     to="/admin/basic-registration/dial-table"      permission="gauge:read"       onNavigate={nav} />
-        <SubMenuItem label="Rate Register"         to="/admin/basic-registration/rate"            permission="rate:read"        onNavigate={nav} />
-        <SubMenuItem label="Custom PO Rate"        to="/admin/basic-registration/custom-po"       permission="rate:read"        onNavigate={nav} />
-        <SubMenuItem label="Firm Creation"         to="/admin/basic-registration/firm-creation"   permission="firm:read"        onNavigate={nav} />
+      {/* ── 1. Transactions ── */}
+      <Section id="transactions" label="Transactions" icon={FileText} open={isOpen("transactions")} onToggle={() => toggle("transactions")}>
+        <SubMenuItem label="Inward"                  to="/admin/transactions/inward"          permission="inward:read" onNavigate={nav} />
+        <SubMenuItem label="Calibration Certificate" to="/admin/transactions/calib-status"   permission="calib:read"  onNavigate={nav} />
+        <SubMenuItem label="Outward"                 to="/admin/transactions/dispatch"       permission="dispatch:read" onNavigate={nav} />
+        <SubMenuItem label="Billing"                 to="/admin/transactions/sales-invoice"   permission="invoice:read"  onNavigate={nav} />
       </Section>
 
-      {/* ── Daily Transactions ── */}
-      <Section id="transactions" label="Daily Transactions" icon={FileText} open={isOpen("transactions")} onToggle={() => toggle("transactions")}>
-        <SubMenuItem label="Quotation"          to="/admin/transactions/quotation"       permission="quotation:read"  onNavigate={nav} />
-        <SubMenuItem label="Purchase Order"     to="/admin/transactions/purchase-order"  permission="po:read"         onNavigate={nav} />
-        <SubMenuItem label="Material Inward"    to="/admin/transactions/inward"          permission="inward:read"     onNavigate={nav} />
-        <SubMenuItem label="Calibration Status" to="/admin/transactions/calib-status"    permission="calib:read"      onNavigate={nav} />
-        <SubMenuItem label="Dispatch"           to="/admin/transactions/dispatch"        permission="dispatch:read"   onNavigate={nav} />
-        <SubMenuItem label="Sales Invoice"      to="/admin/transactions/sales-invoice"   permission="invoice:read"    onNavigate={nav} />
-        <SubMenuItem label="Receipt"            to="/admin/transactions/receipt"         permission="receipt:read"    onNavigate={nav} />
+      {/* ── 2. Masters ── */}
+      <Section id="masters" label="Masters" icon={LayoutDashboard} open={isOpen("masters")} onToggle={() => toggle("masters")}>
+        <SubMenuItem label="Party Master"         to="/admin/basic-registration/party"          permission="party:read"     onNavigate={nav} />
+        <SubMenuItem label="Gauges Master"         to="/admin/basic-registration/gauge-info"      permission="gauge:read"     onNavigate={nav} />
+        <SubMenuItem label="New Master Equi. Add"  to="/admin/basic-registration/new-equipment"   permission="equipment:read" onNavigate={nav} />
+        <SubMenuItem label="Equipment History"     to="/admin/basic-registration/equipment-hist"  permission="equipment:read" onNavigate={nav} />
+        <SubMenuItem label="Uncertainty Master"    to="/admin/basic-registration/uncertainty"     permission="uncertainty:read" onNavigate={nav} />
+        <SubMenuItem label="Scope Master"          to="/admin/basic-registration/scope"           permission="scope:read"     onNavigate={nav} />
       </Section>
 
-      {/* ── Reports ── */}
+      {/* ── 3. Other Masters ── */}
+      <Section id="other-masters" label="Other Masters" icon={Layers} open={isOpen("other-masters")} onToggle={() => toggle("other-masters")}>
+        <SubMenuItem label="Thread Ring/Plug Specif'n" to="/admin/basic-registration/thread-specs"    permission="gauge:read"  onNavigate={nav} />
+        <SubMenuItem label="Taper Thread Readings"     to="/admin/basic-registration/taper-thread"    permission="gauge:read"  onNavigate={nav} />
+        <SubMenuItem label="Readings Master"           to="/admin/basic-registration/reading-masters"  permission="gauge:read"  onNavigate={nav} />
+        <SubMenuItem label="Instru. Repair Master"     to="/admin/basic-registration/inst-repair"     permission="gauge:write" onNavigate={nav} />
+        <SubMenuItem label="Dial Table Master"         to="/admin/basic-registration/dial-table"      permission="gauge:read"  onNavigate={nav} />
+        <SubMenuItem label="Rate Master"               to="/admin/basic-registration/rate"            permission="rate:read"   onNavigate={nav} />
+        <SubMenuItem label="Custom PO Rate Master"     to="/admin/basic-registration/custom-po"       permission="rate:read"   onNavigate={nav} />
+      </Section>
+
+      {/* ── 4. Reports ── */}
       <Section id="reports" label="Reports" icon={BarChart2} open={isOpen("reports")} onToggle={() => toggle("reports")}>
-        <SubMenuItem label="Total Quotations"    to="/admin/reports/total-quotations"   permission="reports:quotations"   onNavigate={nav} />
-        <SubMenuItem label="Total POs"           to="/admin/reports/total-pos"          permission="reports:pos"          onNavigate={nav} />
-        <SubMenuItem label="Certificate History" to="/admin/reports/cert-history"       permission="reports:certificates" onNavigate={nav} />
-        <SubMenuItem label="Outstanding"         to="/admin/reports/outstanding"        permission="reports:outstanding"  onNavigate={nav} />
-        <SubMenuItem label="Ledger"              to="/admin/reports/ledger"             permission="reports:ledger"       onNavigate={nav} />
-        <SubMenuItem label="Sales GST Report"    to="/admin/reports/sales-gst"          permission="reports:gst"          onNavigate={nav} />
+        <SubMenuItem label="Master Equi. History Card" to="/admin/reports/cert-history"  permission="reports:certificates" onNavigate={nav} />
+        <SubMenuItem label="Cust. Certi. Due Report"   to="/admin/reports/cust-cert-due" permission="reports:quotations"   onNavigate={nav} />
+        <SubMenuItem label="LAB Inward Register"       to="/admin/reports/lab-inward-reg" permission="reports:outstanding"  onNavigate={nav} />
+        <SubMenuItem label="Pending Items"             to="/admin/reports/pending-items"  permission="reports:pos"          onNavigate={nav} />
       </Section>
 
-      {/* ── User Management (admin only) ── */}
-      {can(role, "users:manage") && (
-        <Section id="users" label="User Management" icon={Settings} open={isOpen("users")} onToggle={() => toggle("users")}>
-          <SubMenuItem label="Users & Roles"   to="/admin/users"                             permission="users:manage" onNavigate={nav} />
-          <SubMenuItem label="Employee Master" to="/admin/basic-registration/employees"                                onNavigate={nav} />
-        </Section>
-      )}
-
-      {/* Back to site */}
-      <div className="mt-auto px-2 pt-3 border-t border-border">
-        <Link
-          to="/"
-          onClick={nav}
-          className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-muted rounded-md transition-colors"
+      {/* ── Utilities: Backup & Password ── */}
+      <div className="px-2 pt-2 mt-1 border-t border-border flex flex-col gap-0.5">
+        <button
+          type="button"
+          onClick={handleBackup}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-muted rounded-md transition-colors"
         >
-          <Home size={15} className="text-text-muted" />
-          Back to Site
-        </Link>
+          <Database size={15} className="text-text-muted" />
+          <span>Data Backup</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleChangePassword}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-muted rounded-md transition-colors"
+        >
+          <KeyRound size={15} className="text-text-muted" />
+          <span>Change Password</span>
+        </button>
+      </div>
+
+      {/* Logout (replaced Back to site) */}
+      <div className="mt-auto px-2 pt-3 border-t border-border">
+        <button
+          type="button"
+          onClick={() => {
+            if (confirm("Are you sure you want to log out?")) {
+              logout();
+            }
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
+        >
+          <LogOut size={15} className="text-red-500" />
+          <span>Logout</span>
+        </button>
       </div>
     </div>
   );

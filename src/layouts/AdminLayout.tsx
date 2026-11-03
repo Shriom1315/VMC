@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Menu, LogOut } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Link, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import AdminSidebar from "./AdminSidebar";
 import AdminDashboardHome from "../pages/admin/AdminDashboardHome";
@@ -56,7 +56,7 @@ function Breadcrumb() {
 }
 
 export default function AdminLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const { user, logout } = useAuth();
 
   const roleBadgeColor = {
@@ -79,7 +79,7 @@ export default function AdminLayout() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className="print:hidden fixed inset-0 bg-black/40 z-30 md:hidden"
+              className="print:hidden fixed inset-0 bg-black/50 z-30 md:hidden"
               onClick={() => setSidebarOpen(false)}
             />
 
@@ -94,7 +94,7 @@ export default function AdminLayout() {
             >
               <div className="px-4 py-4 border-b border-border flex items-center justify-between">
                 <Link to="/" className="text-sm font-semibold text-text-primary hover:text-brand-orange transition-colors">
-                  Vikramaditya
+                  Vikramaditya Metrology
                 </Link>
                 <button
                   onClick={() => setSidebarOpen(false)}
@@ -104,7 +104,9 @@ export default function AdminLayout() {
                   ✕
                 </button>
               </div>
-              <AdminSidebar onNavigate={() => setSidebarOpen(false)} />
+              <AdminSidebar onNavigate={() => {
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }} />
             </motion.div>
           </>
         )}
@@ -138,14 +140,6 @@ export default function AdminLayout() {
                 </span>
               </div>
             </div>
-            <div className="h-4 w-px bg-border hidden sm:block" />
-            <button
-              onClick={logout}
-              className="flex items-center gap-1.5 text-xs text-text-secondary hover:text-red-600 transition-colors"
-              title="Sign out"
-            >
-              <LogOut size={14} /> <span className="hidden sm:inline">Sign out</span>
-            </button>
           </div>
         </header>
 
@@ -196,9 +190,16 @@ export default function AdminLayout() {
             } />
             <Route path="/transactions/purchase-order" element={<PurchaseOrderPage />} />
             <Route path="/transactions/inward"         element={<MaterialInwardPage />} />
-            <Route path="/transactions/calib-status"   element={<CalibrationStatusPage />} />
+            <Route path="/transactions/calib-status"            element={<CalibrationStatusPage />} />
+            <Route path="/transactions/calibration-certificate" element={<CalibrationStatusPage />} />
             <Route path="/transactions/dispatch"       element={<DispatchPage />} />
+            <Route path="/transactions/outward"        element={<DispatchPage />} />
             <Route path="/transactions/sales-invoice"  element={
+              can(user?.role ?? "staff", "invoice:read")
+                ? <SalesInvoicePage />
+                : <Navigate to="/unauthorized" replace />
+            } />
+            <Route path="/transactions/billing"        element={
               can(user?.role ?? "staff", "invoice:read")
                 ? <SalesInvoicePage />
                 : <Navigate to="/unauthorized" replace />
@@ -215,17 +216,20 @@ export default function AdminLayout() {
                 ? <TotalQuotationsPage />
                 : <Navigate to="/unauthorized" replace />
             } />
+            <Route path="/reports/cust-cert-due"   element={<TotalQuotationsPage />} />
             <Route path="/reports/total-pos"        element={
               can(user?.role ?? "staff", "reports:pos")
                 ? <TotalPOsPage />
                 : <Navigate to="/unauthorized" replace />
             } />
+            <Route path="/reports/pending-items"    element={<TotalPOsPage />} />
             <Route path="/reports/cert-history"     element={<CertificateHistoryPage />} />
             <Route path="/reports/outstanding"      element={
               can(user?.role ?? "staff", "reports:outstanding")
                 ? <OutstandingPage />
                 : <Navigate to="/unauthorized" replace />
             } />
+            <Route path="/reports/lab-inward-reg"   element={<OutstandingPage />} />
             <Route path="/reports/ledger"           element={
               can(user?.role ?? "staff", "reports:ledger")
                 ? <LedgerPage />
