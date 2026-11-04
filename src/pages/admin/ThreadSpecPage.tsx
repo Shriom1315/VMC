@@ -38,12 +38,12 @@ const EXPORT_COLS: ColumnDef[] = [
 // Consistent UI tokens matching Inward page
 const inputCls = (isEdit: boolean) =>
   `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
-    isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-blue-600 focus:border-blue-600"
+    isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs`;
 
 const tableInputCls = (isEdit: boolean) =>
   `w-full bg-white border border-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 ${
-    isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-blue-600 focus:border-blue-600"
+    isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs font-mono text-center`;
 
 const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
@@ -263,7 +263,7 @@ export default function ThreadSpecPage() {
       {/* ── Page Header (Matching Inward Page Header style) ── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-xs">
             <TableIcon size={22} />
           </div>
           <div>
@@ -281,7 +281,7 @@ export default function ThreadSpecPage() {
           <button
             type="button"
             onClick={handleOpenNew}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
           >
             <Plus size={15} />
             New
@@ -289,7 +289,7 @@ export default function ThreadSpecPage() {
         )}
       </div>
 
-      {/* ── Form Card (New: #0073b7 | Edit: #d9534f) ── */}
+      {/* ── Form Card (New: #e85d04 | Edit: #d9534f) ── */}
       {formMode && (
         <div
           ref={formRef}
@@ -298,7 +298,7 @@ export default function ThreadSpecPage() {
           {/* Header Banner */}
           <div
             className={`px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl ${
-              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#e85d04]"
             }`}
           >
             <span>{formMode === "edit" ? "Edit Data form" : "New Data form"}</span>
@@ -325,7 +325,7 @@ export default function ThreadSpecPage() {
                   onChange={setGaugeType}
                   options={GAUGE_TYPE_OPTIONS}
                   placeholder="Select an Option"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
               <div>
@@ -343,15 +343,15 @@ export default function ThreadSpecPage() {
             {/* Parameter Matrix Table (Matching CalSoft layout) */}
             <div className="border border-border rounded-xl overflow-hidden shadow-2xs">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-[#222d32] text-white font-semibold">
+                <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
                   <tr>
-                    <th className="px-4 py-2.5 border-r border-[#374850] w-36 uppercase tracking-wider text-center">
+                    <th className="px-4 py-2.5 border-r border-border w-36 uppercase tracking-wider text-center">
                       PARAMETER (MM)
                     </th>
-                    <th className="px-4 py-2.5 border-r border-[#374850] uppercase tracking-wider text-center">
+                    <th className="px-4 py-2.5 border-r border-border uppercase tracking-wider text-center">
                       SPECIFIED LIMIT MAX (MM)
                     </th>
-                    <th className="px-4 py-2.5 border-r border-[#374850] uppercase tracking-wider text-center">
+                    <th className="px-4 py-2.5 border-r border-border uppercase tracking-wider text-center">
                       SPECIFIED LIMIT MIN (MM)
                     </th>
                     <th className="px-4 py-2.5 uppercase tracking-wider text-center">
@@ -438,7 +438,7 @@ export default function ThreadSpecPage() {
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+                    className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
                   >
                     Save
                   </button>
@@ -448,7 +448,7 @@ export default function ThreadSpecPage() {
                       resetForm();
                       setFormMode(null);
                     }}
-                    className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+                    className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
                   >
                     Close
                   </button>
@@ -482,7 +482,7 @@ export default function ThreadSpecPage() {
       {/* ── Data Table Card (Matching Inward Data Table card style) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
         {/* Banner Header */}
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between tracking-wide">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between tracking-wide">
           <span>Data Table</span>
         </div>
 
@@ -497,7 +497,7 @@ export default function ThreadSpecPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded-md px-2 py-1.5 bg-white text-text-primary text-xs focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+              className="border border-border rounded-md px-2 py-1.5 bg-white text-text-primary text-xs focus:outline-none focus:ring-1 focus:ring-[#e85d04] cursor-pointer"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -527,7 +527,7 @@ export default function ThreadSpecPage() {
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="border border-border rounded-md px-2.5 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48 shadow-2xs"
+                  className="border border-border rounded-md px-2.5 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48 shadow-2xs"
                   placeholder="Search specification..."
                 />
                 {searchQuery && (
@@ -547,50 +547,50 @@ export default function ThreadSpecPage() {
         {/* Table Content */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[980px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
                 {visibleCols.includes("sysId") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-14 uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-14 uppercase tracking-wider">
                     ID
                   </th>
                 )}
                 {visibleCols.includes("stdSpeci") && (
-                  <th className="px-3.5 py-2.5 border-r border-[#374850] uppercase tracking-wider">
+                  <th className="px-3.5 py-2.5 border-r border-border uppercase tracking-wider">
                     STD.SPECI
                   </th>
                 )}
                 {visibleCols.includes("goWearMax") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     GO WEAR MAX
                   </th>
                 )}
                 {visibleCols.includes("goWearMin") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     GO WEAR MIN
                   </th>
                 )}
                 {visibleCols.includes("goWear") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     GO WEAR
                   </th>
                 )}
                 {visibleCols.includes("nogoWearMax") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     NOGO WEAR MAX
                   </th>
                 )}
                 {visibleCols.includes("nogoWearMin") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     NOGO WEAR MIN
                   </th>
                 )}
                 {visibleCols.includes("nogoWear") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     NOGO WEAR
                   </th>
                 )}
                 {visibleCols.includes("gaugeType") && (
-                  <th className="px-3.5 py-2.5 border-r border-[#374850] uppercase tracking-wider">
+                  <th className="px-3.5 py-2.5 border-r border-border uppercase tracking-wider">
                     CERTI. TYPE
                   </th>
                 )}
@@ -670,7 +670,7 @@ export default function ThreadSpecPage() {
                       <button
                         type="button"
                         onClick={() => handleEditClick(r)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold py-1 px-3.5 rounded shadow-sm transition-colors cursor-pointer"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3.5 rounded shadow-sm transition-colors cursor-pointer"
                       >
                         Edit
                       </button>
@@ -721,7 +721,7 @@ export default function ThreadSpecPage() {
                       onClick={() => setCurrentPage(p)}
                       className={`px-2.5 py-1 border rounded cursor-pointer transition-colors ${
                         currentPage === p
-                          ? "bg-[#0073b7] text-white border-[#0073b7] font-bold"
+                          ? "bg-[#e85d04] text-white border-[#e85d04] font-bold"
                           : "border-border bg-white hover:bg-surface-subtle text-text-primary"
                       }`}
                     >

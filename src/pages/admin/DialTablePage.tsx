@@ -289,7 +289,7 @@ export default function DialTablePage() {
       {/* ── Top Header Banner (TABLES / Dial Table Master) ── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] flex items-center justify-center text-[#0073b7] bg-blue-50/50 shadow-2xs">
+          <div className="w-10 h-10 rounded-full border-2 border-[#e85d04] flex items-center justify-center text-[#e85d04] bg-orange-50/50 shadow-2xs">
             <TableIcon size={20} />
           </div>
           <div>
@@ -305,10 +305,10 @@ export default function DialTablePage() {
 
       {/* ── 2-Column Responsive Layout Matching CalSoft ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* ── Left Column: New Table Form (#0073b7) ── */}
+        {/* ── Left Column: New Table Form (#e85d04) ── */}
         <div className="lg:col-span-5 bg-white rounded-xl border border-border shadow-sm overflow-hidden sticky top-4">
           {/* Card Header */}
-          <div className="bg-[#0073b7] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide">
+          <div className="bg-[#e85d04] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide">
             <span>New Table Form</span>
           </div>
 
@@ -324,7 +324,7 @@ export default function DialTablePage() {
                   value={range}
                   onChange={e => setRange(e.target.value)}
                   placeholder="e.g. 5"
-                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] focus:border-[#0073b7] transition-colors shadow-2xs font-mono"
+                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04] transition-colors shadow-2xs font-mono"
                 />
               </div>
 
@@ -337,7 +337,7 @@ export default function DialTablePage() {
                   value={travel}
                   onChange={e => setTravel(e.target.value)}
                   placeholder="e.g. 0.2"
-                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] focus:border-[#0073b7] transition-colors shadow-2xs font-mono"
+                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04] transition-colors shadow-2xs font-mono"
                 />
               </div>
             </div>
@@ -351,7 +351,7 @@ export default function DialTablePage() {
                   value={dialType}
                   onChange={setDialType}
                   options={DIAL_TYPES}
-                  accentColor="blue"
+                  accentColor="orange"
                 />
               </div>
 
@@ -364,7 +364,7 @@ export default function DialTablePage() {
                   value={tableName}
                   onChange={e => setTableName(e.target.value)}
                   placeholder="e.g. Plunger Dial 0.002-5.000 mm"
-                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] focus:border-[#0073b7] transition-colors shadow-2xs"
+                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04] transition-colors shadow-2xs"
                 />
               </div>
             </div>
@@ -374,7 +374,7 @@ export default function DialTablePage() {
               <button
                 type="submit"
                 disabled={!range.trim() || !travel.trim()}
-                className="w-full py-2.5 bg-[#0073b7] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-full py-2.5 bg-[#e85d04] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Generate Table
               </button>
@@ -406,7 +406,7 @@ export default function DialTablePage() {
                   type="button"
                   onClick={handleSaveTable}
                   disabled={isSubmitting}
-                  className="w-full py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                  className="w-full py-2 bg-green-600 hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                 >
                   {isSubmitting ? "Saving..." : "Confirm & Save Table to Master"}
                 </button>
@@ -415,10 +415,10 @@ export default function DialTablePage() {
           </form>
         </div>
 
-        {/* ── Right Column: Table List (#0073b7) ── */}
+        {/* ── Right Column: Table List (#e85d04) ── */}
         <div className="lg:col-span-7 bg-white rounded-xl border border-border shadow-sm overflow-hidden">
           {/* Card Header */}
-          <div className="bg-[#0073b7] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide flex items-center justify-between">
+          <div className="bg-[#e85d04] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide flex items-center justify-between">
             <span>Table List</span>
             <span className="text-[11px] font-normal text-white/80">
               Total: {records.length} tables
@@ -435,7 +435,7 @@ export default function DialTablePage() {
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7]"
+                className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>
@@ -456,7 +456,7 @@ export default function DialTablePage() {
                     setCurrentPage(1);
                   }}
                   placeholder="Filter by table name or type..."
-                  className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7]"
+                  className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
                 <Search
                   size={14}
@@ -469,21 +469,21 @@ export default function DialTablePage() {
           {/* Table Container */}
           <div className="overflow-x-auto max-h-[700px] overflow-y-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#222d32] text-white font-semibold sticky top-0 z-10">
+              <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold sticky top-0 z-10">
                 <tr>
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-12">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-12">
                     ID
                   </th>
-                  <th className="px-4 py-2.5 border-r border-[#374850] text-left">
+                  <th className="px-4 py-2.5 border-r border-border text-left">
                     TABLE NAME
                   </th>
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-24">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-24">
                     DIAL TYPE
                   </th>
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-20">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-20">
                     RANGE
                   </th>
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-20">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-20">
                     TRAVEL
                   </th>
                   <th className="px-3 py-2.5 text-center w-16">
@@ -496,7 +496,7 @@ export default function DialTablePage() {
                   <tr>
                     <td colSpan={6} className="px-6 py-10 text-center text-text-muted">
                       <div className="flex items-center justify-center gap-2">
-                        <span className="w-4 h-4 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
+                        <span className="w-4 h-4 border-2 border-[#e85d04] border-t-transparent rounded-full animate-spin" />
                         <span>Loading dial tables...</span>
                       </div>
                     </td>
@@ -511,7 +511,7 @@ export default function DialTablePage() {
                   paginatedRecords.map((r, idx) => (
                     <tr
                       key={r.id}
-                      className={`hover:bg-blue-50/40 transition-colors ${
+                      className={`hover:bg-orange-50/40 transition-colors ${
                         idx % 2 === 1 ? "bg-surface-subtle/30" : "bg-white"
                       }`}
                     >
@@ -531,7 +531,7 @@ export default function DialTablePage() {
                           className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
                             r.dialType === "Lever"
                               ? "bg-amber-50 text-amber-700 border border-amber-200"
-                              : "bg-blue-50 text-blue-700 border border-blue-200"
+                              : "bg-orange-50 text-[#e85d04] border border-orange-200"
                           }`}
                         >
                           {r.dialType}
@@ -608,7 +608,7 @@ export default function DialTablePage() {
                     onClick={() => setCurrentPage(pg)}
                     className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       currentPage === pg
-                        ? "bg-[#0073b7] text-white shadow-xs"
+                        ? "bg-[#e85d04] text-white shadow-xs"
                         : "border border-border bg-white hover:bg-surface-subtle text-text-primary"
                     }`}
                   >

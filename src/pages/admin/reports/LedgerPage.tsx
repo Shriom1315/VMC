@@ -73,7 +73,7 @@ export default function LedgerPage() {
             ) : filtered.map((r, i) => (
               <tr key={i} className="hover:bg-surface-subtle">
                 <td className="px-4 py-3 text-text-secondary border-r border-border">{r.date}</td>
-                <td className="px-4 py-3 border-r border-border"><span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${r.type === "Invoice" ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700"}`}>{r.type}</span></td>
+                <td className="px-4 py-3 border-r border-border"><span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${r.type === "Invoice" ? "bg-orange-100 text-[#e85d04]" : "bg-green-100 text-green-700"}`}>{r.type}</span></td>
                 <td className="px-4 py-3 font-mono text-brand-orange border-r border-border">{r.ref}</td>
                 <td className="px-4 py-3 font-medium text-text-primary border-r border-border">{r.party}</td>
                 <td className="px-4 py-3 font-mono text-red-600 border-r border-border">{r.debit > 0 ? `₹${r.debit.toLocaleString()}` : "—"}</td>

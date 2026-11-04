@@ -481,7 +481,7 @@ export default function DispatchPage() {
             </button>
             <button
               onClick={() => window.print()}
-              className="bg-[#0073b7] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              className="bg-[#e85d04] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#c74e03] transition-colors inline-flex items-center gap-1.5 shadow-sm"
             >
               <Printer size={14} /> Print / Save PDF
             </button>
@@ -676,7 +676,7 @@ export default function DispatchPage() {
               {currentPartyObj?.name || currentDispatch.party_name}
             </div>
             <div className="flex items-center gap-2 mt-0.5">
-              <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
+              <div className="w-7 h-7 rounded bg-orange-50 text-[#e85d04] flex items-center justify-center border border-orange-200">
                 <TableIcon size={16} />
               </div>
               <h1 className="text-xl font-bold text-text-primary">
@@ -687,7 +687,7 @@ export default function DispatchPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setViewMode("print")}
-              className="bg-[#5cb85c] hover:bg-green-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
             >
               <Printer size={13} /> Print Chalan
             </button>
@@ -702,7 +702,7 @@ export default function DispatchPage() {
 
         {/* ── 1. BLUE TABLE: OUTWARD ITEMS FROM THIS CHALAN ── */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+          <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
             <span>OUTWARD ITEMS FROM THIS CHALAN</span>
             <button
               onClick={loadData}
@@ -729,7 +729,7 @@ export default function DispatchPage() {
                 value={detailSearchOutward}
                 onChange={e => setDetailSearchOutward(e.target.value)}
                 placeholder="Search gauges..."
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
               />
             </div>
           </div>
@@ -766,7 +766,7 @@ export default function DispatchPage() {
                       <td className="px-4 py-3 border-r border-border text-center font-mono text-text-secondary">
                         {item.inward_bills?.inward_no || "-"}
                       </td>
-                      <td className="px-4 py-3 border-r border-border font-mono font-bold text-blue-700">
+                      <td className="px-4 py-3 border-r border-border font-mono font-bold text-[#e85d04]">
                         {item.lab_id}
                       </td>
                       <td className="px-4 py-3 border-r border-border font-medium text-text-primary">
@@ -868,7 +868,7 @@ export default function DispatchPage() {
                       <p className="mb-2">No pending inwarded items found for this client.</p>
                       <button
                         onClick={handleCreateSampleInward}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded transition-colors shadow-sm"
                       >
                         <Plus className="w-3.5 h-3.5" /> Quick Add Inwarded Item for Testing
                       </button>
@@ -883,7 +883,7 @@ export default function DispatchPage() {
                       <td className="px-4 py-3 border-r border-border text-center font-mono text-text-secondary">
                         {item.inward_bills?.inward_no || "-"}
                       </td>
-                      <td className="px-4 py-3 border-r border-border font-mono font-bold text-blue-700">
+                      <td className="px-4 py-3 border-r border-border font-mono font-bold text-[#e85d04]">
                         {item.lab_id}
                       </td>
                       <td className="px-4 py-3 border-r border-border font-medium text-text-primary">
@@ -904,7 +904,7 @@ export default function DispatchPage() {
                       <td className="px-4 py-3 text-center">
                         <button
                           onClick={() => handleAddItem(item.id)}
-                          className="bg-[#5cb85c] hover:bg-green-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
                         >
                           + Add
                         </button>
@@ -937,7 +937,7 @@ export default function DispatchPage() {
     >
       {/* Page Header matching MaterialInwardPage lines 970-978 */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -954,7 +954,7 @@ export default function DispatchPage() {
 
       {/* ── CARD 1: CREATE CHALAN FORM ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm relative z-30">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
           <span>Creat Chalan</span>
         </div>
 
@@ -1000,7 +1000,7 @@ export default function DispatchPage() {
             <button
               type="submit"
               disabled={creating}
-              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
+              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
             >
               {creating && <RefreshCw className="w-3 h-3 animate-spin" />}
               Create Chalan
@@ -1011,7 +1011,7 @@ export default function DispatchPage() {
                 setFormClient("");
                 setFormTransport("");
               }}
-              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm"
+              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm"
             >
               Close
             </button>
@@ -1021,7 +1021,7 @@ export default function DispatchPage() {
 
       {/* ── CARD 2: DATA TABLE ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden relative z-10">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>Data Table</span>
         </div>
 
@@ -1061,7 +1061,7 @@ export default function DispatchPage() {
                   setSearchTerm(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search outward..."
               />
             </div>
@@ -1090,7 +1090,7 @@ export default function DispatchPage() {
               ) : (
                 paginatedDispatches.map(d => (
                   <tr key={d.id} className="hover:bg-surface-subtle transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-blue-700 border-r border-border">
+                    <td className="px-4 py-3 font-mono font-bold text-[#e85d04] border-r border-border">
                       {d.dc_no}
                     </td>
                     <td className="px-4 py-3 font-semibold text-text-primary border-r border-border uppercase">
@@ -1109,7 +1109,7 @@ export default function DispatchPage() {
                             setCurrentDispatch(d);
                             setViewMode("detail");
                           }}
-                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
                         >
                           Open
                         </button>
@@ -1118,7 +1118,7 @@ export default function DispatchPage() {
                             setCurrentDispatch(d);
                             setViewMode("print");
                           }}
-                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
                         >
                           Print
                         </button>
@@ -1157,7 +1157,7 @@ export default function DispatchPage() {
                 onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${
                   currentPage === pg
-                    ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                    ? "bg-[#e85d04] text-white border-[#e85d04] font-semibold"
                     : "border-border hover:bg-surface-muted text-text-secondary"
                 }`}
               >

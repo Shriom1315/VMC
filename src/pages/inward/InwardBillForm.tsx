@@ -105,7 +105,7 @@ export default function InwardBillForm({
 
   return (
     <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-      <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+      <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
         <span>{editingId !== null ? `Edit Chalan #${editingId}` : "Creat Chalan"}</span>
         {editingId !== null && (
           <button onClick={onCancel} className="text-[11px] bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-white font-medium">✕ Cancel</button>
@@ -218,17 +218,17 @@ export default function InwardBillForm({
       <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
         {editingId === null ? (
           <button onClick={() => onSave(collect())}
-            className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
             Create Chalan
           </button>
         ) : (
           <button onClick={() => onUpdate(collect())}
-            className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
             Update
           </button>
         )}
         <button onClick={onCancel}
-          className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
+          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
           Close
         </button>
         {editingId !== null && (

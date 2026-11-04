@@ -15,7 +15,7 @@ interface InvoiceOption {
 
 const MODE_COLOR: Record<Receipt["mode"], string> = {
   cash:   "bg-green-100 text-green-700",
-  cheque: "bg-blue-100 text-blue-700",
+  cheque: "bg-orange-100 text-[#e85d04]",
   upi:    "bg-purple-100 text-purple-700",
   neft:   "bg-amber-100 text-amber-700",
   rtgs:   "bg-orange-100 text-orange-700",
@@ -333,7 +333,7 @@ export default function ReceiptPage() {
                   </td>
                   <td className="px-4 py-3 font-mono text-text-secondary border-r border-border">{r.reference || "—"}</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => handleEdit(r)} className="text-xs text-blue-600 hover:underline">Edit</button>
+                    <button onClick={() => handleEdit(r)} className="text-xs text-[#e85d04] hover:underline">Edit</button>
                   </td>
                 </tr>
               ))}

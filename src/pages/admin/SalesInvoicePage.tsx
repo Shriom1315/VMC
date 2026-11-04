@@ -749,7 +749,7 @@ export default function SalesInvoicePage() {
             </button>
             <button
               onClick={() => window.print()}
-              className="bg-[#0073b7] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              className="bg-[#e85d04] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#c74e03] transition-colors inline-flex items-center gap-1.5 shadow-sm"
             >
               <Printer size={14} /> Print / Save PDF
             </button>
@@ -899,7 +899,7 @@ export default function SalesInvoicePage() {
         {/* Header */}
         <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-border shadow-sm">
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-lg ${isModify ? "bg-red-50 text-red-600 border-red-200" : "bg-blue-50 text-blue-600 border-blue-200"} flex items-center justify-center border shadow-sm`}>
+            <div className={`w-10 h-10 rounded-lg ${isModify ? "bg-red-50 text-red-600 border-red-200" : "bg-orange-50 text-[#e85d04] border-orange-200"} flex items-center justify-center border shadow-sm`}>
               <TableIcon size={22} />
             </div>
             <div>
@@ -908,7 +908,7 @@ export default function SalesInvoicePage() {
               </h1>
               {isModify && selectedInvoice && (
                 <p className="text-xs text-text-muted mt-0.5">
-                  Editing Bill No: <span className="font-mono font-bold text-blue-700">{selectedInvoice.invoice_no}</span>
+                  Editing Bill No: <span className="font-mono font-bold text-[#e85d04]">{selectedInvoice.invoice_no}</span>
                 </p>
               )}
             </div>
@@ -923,7 +923,7 @@ export default function SalesInvoicePage() {
 
         {/* ── CARD 1: FILTER CARD ── */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20">
-          <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
+          <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
             <span>Filter</span>
           </div>
 
@@ -949,7 +949,7 @@ export default function SalesInvoicePage() {
                   type="date"
                   value={parseDMYtoYMD(formBillingDate)}
                   onChange={e => setFormBillingDate(fromIsoDate(e.target.value))}
-                  className="w-48 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7]"
+                  className="w-48 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04]"
                 />
               </div>
             </div>
@@ -995,7 +995,7 @@ export default function SalesInvoicePage() {
                 <button
                   type="button"
                   onClick={handleFetchOutwardGauges}
-                  className="px-4 py-1 bg-[#0073b7] hover:bg-blue-700 text-white rounded font-semibold text-xs transition-colors shadow-sm"
+                  className="px-4 py-1 bg-[#e85d04] hover:bg-[#c74e03] text-white rounded font-semibold text-xs transition-colors shadow-sm"
                 >
                   View
                 </button>
@@ -1028,13 +1028,13 @@ export default function SalesInvoicePage() {
 
         {/* ── CARD 2: NEW / MODIFY INVOICE ITEMS ── */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className={`${isModify ? "bg-[#d9534f]" : "bg-[#0073b7]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between`}>
+          <div className={`${isModify ? "bg-[#d9534f]" : "bg-[#e85d04]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between`}>
             <span>{isModify ? "Modify Invoice" : "New Invoice"}</span>
           </div>
 
           <div className="p-4 overflow-x-auto">
             {/* Upper Summary Bar (Images 2 & 5) */}
-            <div className="bg-[#222d32] text-white text-xs font-semibold px-3 py-2 flex items-center justify-between border-b border-gray-700">
+            <div className="bg-[#c74e03] text-white text-xs font-semibold px-3 py-2 flex items-center justify-between border-b border-gray-700">
               <div className="grid grid-cols-10 gap-2 w-full text-center text-[11px]">
                 <span className="col-span-1">SN</span>
                 <span className="col-span-1">SYS IW ID</span>
@@ -1050,19 +1050,19 @@ export default function SalesInvoicePage() {
             {/* Lower Editable Items Table */}
             <table className="w-full text-left border-collapse text-xs mt-1">
               <thead>
-                <tr className="bg-[#222d32] text-white text-[11px]">
-                  <th className="py-2 px-2 border border-gray-700 text-center w-10">SN</th>
-                  <th className="py-2 px-2 border border-gray-700 text-center w-14">S.ID</th>
-                  <th className="py-2 px-3 border border-gray-700 w-44">GUAGE NAME</th>
-                  <th className="py-2 px-3 border border-gray-700 w-40">SPECIFICATION</th>
-                  <th className="py-2 px-2 border border-gray-700 w-28">IDENTIFICATION</th>
-                  <th className="py-2 px-2 border border-gray-700 w-24">DC NO.</th>
-                  <th className="py-2 px-2 border border-gray-700 w-24">HSN</th>
-                  <th className="py-2 px-2 border border-gray-700 text-center w-14">QTY</th>
-                  <th className="py-2 px-2 border border-gray-700 text-right w-24">CALIBRATION</th>
-                  <th className="py-2 px-2 border border-gray-700 text-right w-24">REPAIR</th>
-                  <th className="py-2 px-2 border border-gray-700 text-right w-24">AMOUNT</th>
-                  <th className="py-2 px-2 border border-gray-700 text-center w-20">
+                <tr className="bg-[#c74e03] text-white text-[11px]">
+                  <th className="py-2 px-2 border border-border text-center w-10">SN</th>
+                  <th className="py-2 px-2 border border-border text-center w-14">S.ID</th>
+                  <th className="py-2 px-3 border border-border w-44">GUAGE NAME</th>
+                  <th className="py-2 px-3 border border-border w-40">SPECIFICATION</th>
+                  <th className="py-2 px-2 border border-border w-28">IDENTIFICATION</th>
+                  <th className="py-2 px-2 border border-border w-24">DC NO.</th>
+                  <th className="py-2 px-2 border border-border w-24">HSN</th>
+                  <th className="py-2 px-2 border border-border text-center w-14">QTY</th>
+                  <th className="py-2 px-2 border border-border text-right w-24">CALIBRATION</th>
+                  <th className="py-2 px-2 border border-border text-right w-24">REPAIR</th>
+                  <th className="py-2 px-2 border border-border text-right w-24">AMOUNT</th>
+                  <th className="py-2 px-2 border border-border text-center w-20">
                     <button
                       type="button"
                       onClick={() => handleAddRow()}
@@ -1171,7 +1171,7 @@ export default function SalesInvoicePage() {
                           type="button"
                           onClick={() => handleAddRow(idx)}
                           title="Add row below"
-                          className="w-5 h-5 bg-gray-100 hover:bg-blue-50 text-gray-700 hover:text-blue-600 rounded border border-gray-300 flex items-center justify-center text-[10px] font-bold"
+                          className="w-5 h-5 bg-gray-100 hover:bg-orange-50 text-gray-700 hover:text-[#e85d04] rounded border border-gray-300 flex items-center justify-center text-[10px] font-bold"
                         >
                           +
                         </button>
@@ -1317,7 +1317,7 @@ export default function SalesInvoicePage() {
                   type="text"
                   readOnly
                   value={calculations.netAmt.toFixed(2)}
-                  className="bg-blue-50 border border-blue-300 rounded px-2.5 py-1 font-mono font-bold text-blue-900"
+                  className="bg-orange-50 border border-orange-300 rounded px-2.5 py-1 font-mono font-bold text-[#c74e03]"
                 />
               </div>
             </div>
@@ -1336,7 +1336,7 @@ export default function SalesInvoicePage() {
                   <button
                     type="button"
                     onClick={() => handleUpdateInvoice(false)}
-                    className="px-4 py-2 bg-[#0073b7] hover:bg-blue-700 text-white rounded font-semibold text-xs transition-colors shadow-sm"
+                    className="px-4 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white rounded font-semibold text-xs transition-colors shadow-sm"
                   >
                     Save Changes
                   </button>
@@ -1353,7 +1353,7 @@ export default function SalesInvoicePage() {
                   <button
                     type="button"
                     onClick={() => handleSaveInvoice(true)}
-                    className="px-5 py-2 bg-[#0073b7] hover:bg-blue-700 text-white rounded font-semibold text-xs transition-colors shadow-sm"
+                    className="px-5 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white rounded font-semibold text-xs transition-colors shadow-sm"
                   >
                     Save &amp; Print
                   </button>
@@ -1392,7 +1392,7 @@ export default function SalesInvoicePage() {
     >
       {/* Page Header matching Image 1: TABLES / Billing Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -1407,11 +1407,11 @@ export default function SalesInvoicePage() {
         </div>
       )}
 
-      {/* [New] Button (Green button #5cb85c) */}
+      {/* [New] Button (Green button #e85d04) */}
       <div>
         <button
           onClick={handleOpenNewInvoice}
-          className="bg-[#5cb85c] hover:bg-green-700 text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
+          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
         >
           New
         </button>
@@ -1502,7 +1502,7 @@ export default function SalesInvoicePage() {
 
       {/* ── CARD 1: DATA TABLE ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden relative z-10">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>Data Table</span>
         </div>
 
@@ -1534,7 +1534,7 @@ export default function SalesInvoicePage() {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+              className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
               placeholder="Search bills, client..."
             />
           </div>
@@ -1543,13 +1543,13 @@ export default function SalesInvoicePage() {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[950px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
-                <th className="py-2.5 px-4 border border-gray-700 w-24">SYS ID</th>
-                <th className="py-2.5 px-4 border border-gray-700 w-36">BILL NO</th>
-                <th className="py-2.5 px-4 border border-gray-700 w-32 text-center">DATE</th>
-                <th className="py-2.5 px-4 border border-gray-700">PARTY NAME</th>
-                <th className="py-2.5 px-4 border border-gray-700 text-center w-64">ACTION</th>
+                <th className="py-2.5 px-4 border border-border w-24">SYS ID</th>
+                <th className="py-2.5 px-4 border border-border w-36">BILL NO</th>
+                <th className="py-2.5 px-4 border border-border w-32 text-center">DATE</th>
+                <th className="py-2.5 px-4 border border-border">PARTY NAME</th>
+                <th className="py-2.5 px-4 border border-border text-center w-64">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -1565,7 +1565,7 @@ export default function SalesInvoicePage() {
                     <td className="py-2.5 px-4 font-mono font-bold text-gray-800 border-r border-border">
                       {inv.sys_id}
                     </td>
-                    <td className="py-2.5 px-4 font-mono font-bold text-blue-700 border-r border-border">
+                    <td className="py-2.5 px-4 font-mono font-bold text-[#e85d04] border-r border-border">
                       {inv.invoice_no}
                     </td>
                     <td className="py-2.5 px-4 text-center text-text-secondary border-r border-border">
@@ -1583,7 +1583,7 @@ export default function SalesInvoicePage() {
                             setPrintVariant("A");
                             setViewMode("print");
                           }}
-                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-sm"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-sm"
                         >
                           Print
                         </button>
@@ -1595,7 +1595,7 @@ export default function SalesInvoicePage() {
                             setPrintVariant("B");
                             setViewMode("print");
                           }}
-                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-sm"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-sm"
                         >
                           Print B
                         </button>
@@ -1657,7 +1657,7 @@ export default function SalesInvoicePage() {
                 onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${
                   currentPage === pg
-                    ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                    ? "bg-[#e85d04] text-white border-[#e85d04] font-semibold"
                     : "border-border hover:bg-surface-muted text-text-secondary"
                 }`}
               >
@@ -1685,7 +1685,7 @@ export default function SalesInvoicePage() {
 
       {/* ── CARD 2: BOTTOM FILTER CARD (Image 1) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl">
           <span>Filter</span>
         </div>
 
@@ -1728,14 +1728,14 @@ export default function SalesInvoicePage() {
                 type="date"
                 value={parseDMYtoYMD(filterFrom)}
                 onChange={e => setFilterFrom(fromIsoDate(e.target.value))}
-                className="w-40 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7]"
+                className="w-40 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04]"
               />
               <span className="font-semibold text-gray-600">To :</span>
               <input
                 type="date"
                 value={parseDMYtoYMD(filterTo)}
                 onChange={e => setFilterTo(fromIsoDate(e.target.value))}
-                className="w-40 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7]"
+                className="w-40 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04]"
               />
             </div>
           </div>
@@ -1745,7 +1745,7 @@ export default function SalesInvoicePage() {
             <button
               type="button"
               onClick={() => setCurrentPage(1)}
-              className="px-4 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white rounded font-semibold text-xs transition-colors shadow-sm"
+              className="px-4 py-1.5 bg-[#e85d04] hover:bg-[#c74e03] text-white rounded font-semibold text-xs transition-colors shadow-sm"
             >
               Submit
             </button>

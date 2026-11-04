@@ -257,7 +257,7 @@ export default function RateRegisterPage() {
 
   const inputCls = (isEdit: boolean) =>
     `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
-      isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#0073b7] focus:border-[#0073b7]"
+      isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
     } transition-colors shadow-2xs`;
 
   const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
@@ -307,7 +307,7 @@ export default function RateRegisterPage() {
             className={`w-10 h-10 rounded-full border-2 flex items-center justify-center shadow-2xs ${
               formMode === "edit"
                 ? "border-red-600 text-red-600 bg-red-50/50"
-                : "border-[#0073b7] text-[#0073b7] bg-blue-50/50"
+                : "border-[#e85d04] text-[#e85d04] bg-orange-50/50"
             }`}
           >
             <Tag size={20} />
@@ -326,7 +326,7 @@ export default function RateRegisterPage() {
           <button
             type="button"
             onClick={handleOpenNew}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer self-start sm:self-auto"
           >
             <Plus size={15} />
             <span>New</span>
@@ -334,7 +334,7 @@ export default function RateRegisterPage() {
         )}
       </div>
 
-      {/* ── Form Card (New: #0073b7 | Edit: #d9534f) ── */}
+      {/* ── Form Card (New: #e85d04 | Edit: #d9534f) ── */}
       {formMode && (
         <div
           ref={formRef}
@@ -343,7 +343,7 @@ export default function RateRegisterPage() {
           {/* Card Header Banner */}
           <div
             className={`px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl ${
-              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#e85d04]"
             }`}
           >
             <span>{formMode === "edit" ? "Edit Rate form" : "New Rate form"}</span>
@@ -369,7 +369,7 @@ export default function RateRegisterPage() {
                   onChange={setGaugeType}
                   options={GAUGE_TYPES}
                   placeholder="Select Gauge Type"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
 
@@ -379,7 +379,7 @@ export default function RateRegisterPage() {
                   value={processType}
                   onChange={setProcessType}
                   options={PROCESS_TYPES}
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
 
@@ -389,7 +389,7 @@ export default function RateRegisterPage() {
                   value={calibType}
                   onChange={setCalibType}
                   options={CALIB_TYPES}
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
 
@@ -399,7 +399,7 @@ export default function RateRegisterPage() {
                   value={unit}
                   onChange={setUnit}
                   options={UNIT_OPTIONS}
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
             </div>
@@ -468,7 +468,7 @@ export default function RateRegisterPage() {
                 <>
                   <button
                     type="submit"
-                    className="px-6 py-2 bg-[#0073b7] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                    className="px-6 py-2 bg-[#e85d04] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                   >
                     Save
                   </button>
@@ -478,7 +478,7 @@ export default function RateRegisterPage() {
                       resetForm();
                       setFormMode(null);
                     }}
-                    className="px-5 py-2 bg-[#0073b7]/90 hover:bg-[#0073b7] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                    className="px-5 py-2 bg-[#e85d04]/90 hover:bg-[#e85d04] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                   >
                     Close
                   </button>
@@ -492,7 +492,7 @@ export default function RateRegisterPage() {
       {/* ── Data Table Card ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
         {/* Table Banner */}
-        <div className="bg-[#0073b7] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide flex items-center justify-between">
+        <div className="bg-[#e85d04] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide flex items-center justify-between">
           <span>DATA TABLE</span>
           <span className="text-[11px] font-normal text-white/80">
             Total: {rates.length} rates
@@ -510,7 +510,7 @@ export default function RateRegisterPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7]"
+              className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -544,7 +544,7 @@ export default function RateRegisterPage() {
                   setCurrentPage(1);
                 }}
                 placeholder="Search rate records..."
-                className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7]"
+                className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
               />
               <Search
                 size={14}
@@ -557,40 +557,40 @@ export default function RateRegisterPage() {
         {/* The Main Data Table */}
         <div className="overflow-x-auto w-full">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
                 {visibleCols.includes("gaugeType") && (
-                  <th className="px-4 py-2.5 border-r border-[#374850] text-left">
+                  <th className="px-4 py-2.5 border-r border-border text-left">
                     GAUGE TYPE
                   </th>
                 )}
                 {visibleCols.includes("processType") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     PROCESS
                   </th>
                 )}
                 {visibleCols.includes("calibType") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     CALIB. TYPE
                   </th>
                 )}
                 {visibleCols.includes("repairRate") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center font-mono">
+                  <th className="px-3 py-2.5 border-r border-border text-center font-mono">
                     REPAIR RATE
                   </th>
                 )}
                 {visibleCols.includes("calibRate") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center font-mono">
+                  <th className="px-3 py-2.5 border-r border-border text-center font-mono">
                     CALIB. RATE
                   </th>
                 )}
                 {visibleCols.includes("unit") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     UNIT
                   </th>
                 )}
                 {visibleCols.includes("remark") && (
-                  <th className="px-4 py-2.5 border-r border-[#374850] text-left">
+                  <th className="px-4 py-2.5 border-r border-border text-left">
                     REMARK
                   </th>
                 )}
@@ -602,7 +602,7 @@ export default function RateRegisterPage() {
                 <tr>
                   <td colSpan={visibleCols.length + 1} className="px-6 py-10 text-center text-text-muted">
                     <div className="flex items-center justify-center gap-2">
-                      <span className="w-4 h-4 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
+                      <span className="w-4 h-4 border-2 border-[#e85d04] border-t-transparent rounded-full animate-spin" />
                       <span>Loading rates...</span>
                     </div>
                   </td>
@@ -617,7 +617,7 @@ export default function RateRegisterPage() {
                 paginated.map((r, idx) => (
                   <tr
                     key={r.id}
-                    className={`hover:bg-blue-50/40 transition-colors ${
+                    className={`hover:bg-orange-50/40 transition-colors ${
                       editingId === r.id
                         ? "bg-red-50/50"
                         : idx % 2 === 1
@@ -639,7 +639,7 @@ export default function RateRegisterPage() {
                     )}
                     {visibleCols.includes("calibType") && (
                       <td className="px-3 py-2.5 text-center text-text-secondary border-r border-border">
-                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-orange-50 text-[#e85d04] border border-orange-200">
                           {r.calibType}
                         </span>
                       </td>
@@ -669,7 +669,7 @@ export default function RateRegisterPage() {
                         <button
                           type="button"
                           onClick={() => handleEdit(r)}
-                          className="px-3 py-1 bg-[#0073b7] hover:bg-[#005a91] text-white text-[11px] font-semibold rounded transition-colors cursor-pointer shadow-2xs"
+                          className="px-3 py-1 bg-[#e85d04] hover:bg-[#005a91] text-white text-[11px] font-semibold rounded transition-colors cursor-pointer shadow-2xs"
                         >
                           Edit
                         </button>
@@ -730,7 +730,7 @@ export default function RateRegisterPage() {
                 onClick={() => setCurrentPage(pg)}
                 className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   currentPage === pg
-                    ? "bg-[#0073b7] text-white shadow-xs"
+                    ? "bg-[#e85d04] text-white shadow-xs"
                     : "border border-border bg-white hover:bg-surface-subtle text-text-primary"
                 }`}
               >

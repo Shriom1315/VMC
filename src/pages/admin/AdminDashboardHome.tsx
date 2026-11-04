@@ -155,7 +155,7 @@ function AdminDashboard({ name }: { name: string }) {
       <div>
         <SectionTitle title="Quick Actions" subtitle="Jump directly to key modules" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
-          <QuickLink to="/admin/basic-registration/party" icon={Users} label="Party Registration" desc="Add or manage client records" color="bg-blue-100 text-blue-700" />
+          <QuickLink to="/admin/basic-registration/party" icon={Users} label="Party Registration" desc="Add or manage client records" color="bg-orange-100 text-[#e85d04]" />
           <QuickLink to="/admin/basic-registration/gauge-info" icon={Gauge} label="Gauge Info" desc="Register and manage gauge master data" color="bg-purple-100 text-purple-700" />
           <QuickLink to="/admin/transactions/quotation" icon={FileText} label="Quotation" desc="Create and export client quotations" color="bg-orange-100 text-orange-700" />
           <QuickLink to="/admin/transactions/purchase-order" icon={ShoppingBag} label="Purchase Order" desc="Log and manage purchase orders" color="bg-green-100 text-green-700" />
@@ -228,12 +228,12 @@ function ManagerDashboard({ name }: { name: string }) {
               </Link>
             </div>
           </div>
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-            <CheckCircle size={18} className="text-blue-600 shrink-0 mt-0.5" />
+          <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 flex items-start gap-3">
+            <CheckCircle size={18} className="text-[#e85d04] shrink-0 mt-0.5" />
             <div>
-              <div className="text-sm font-semibold text-blue-800">Quotation Approvals</div>
-              <div className="text-xs text-blue-700 mt-0.5">Review and approve pending quotations for clients</div>
-              <Link to="/admin/transactions/quotation" className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline mt-2">
+              <div className="text-sm font-semibold text-[#c74e03]">Quotation Approvals</div>
+              <div className="text-xs text-[#e85d04] mt-0.5">Review and approve pending quotations for clients</div>
+              <Link to="/admin/transactions/quotation" className="inline-flex items-center gap-1 text-xs font-medium text-[#e85d04] hover:underline mt-2">
                 Open quotations <ArrowRight size={11} />
               </Link>
             </div>
@@ -247,7 +247,7 @@ function ManagerDashboard({ name }: { name: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
           <QuickLink to="/admin/transactions/quotation"           icon={FileText}      label="Quotation"             desc="Create and approve client quotations"        color="bg-orange-100 text-orange-700" />
           <QuickLink to="/admin/transactions/purchase-order"      icon={ShoppingBag}   label="Purchase Order"        desc="Log and manage purchase orders"              color="bg-green-100 text-green-700" />
-          <QuickLink to="/admin/transactions/inward"              icon={PackageOpen}   label="Inward"                desc="Record incoming instruments (GRN)"           color="bg-blue-100 text-blue-700" />
+          <QuickLink to="/admin/transactions/inward"              icon={PackageOpen}   label="Inward"                desc="Record incoming instruments (GRN)"           color="bg-orange-100 text-[#e85d04]" />
           <QuickLink to="/admin/transactions/calib-status"        icon={ClipboardCheck}label="Calibration Certificate" desc="Certificate Master & Calibration Certificates" color="bg-purple-100 text-purple-700" />
           <QuickLink to="/admin/transactions/dispatch"            icon={Truck}         label="Dispatch"              desc="Log outgoing instrument dispatches"          color="bg-teal-100 text-teal-700" />
           <QuickLink to="/admin/transactions/sales-invoice"       icon={Receipt}       label="Sales Invoice"         desc="Generate and manage GST invoices"            color="bg-amber-100 text-amber-700" />
@@ -300,7 +300,7 @@ function StaffDashboard({ name }: { name: string }) {
       <div>
         <SectionTitle title="Today's Status" subtitle="Your active work items" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
-          <MetricCard label="Inward Today" value={loading ? "—" : counts.inwardToday} delta="New entries" color="text-blue-600" />
+          <MetricCard label="Inward Today" value={loading ? "—" : counts.inwardToday} delta="New entries" color="text-[#e85d04]" />
           <MetricCard label="Pending Calib." value={loading ? "—" : counts.calibPending} color={counts.calibPending > 0 ? "text-amber-600" : "text-green-600"} delta={counts.calibPending > 0 ? "Needs work" : "All done"} />
           <MetricCard label="Certs. Generated" value={loading ? "—" : counts.calibInProgress} delta="Completed" color="text-green-600" />
           <MetricCard label="Dispatched" value={loading ? "—" : counts.dispatchReady} delta="In transit" color="text-purple-600" />
@@ -313,14 +313,14 @@ function StaffDashboard({ name }: { name: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
           {/* Inward — primary task */}
           <Link to="/admin/transactions/inward"
-            className="bg-blue-600 text-white rounded-xl p-5 flex items-start gap-4 hover:bg-blue-700 transition-colors group">
+            className="bg-[#e85d04] text-white rounded-xl p-5 flex items-start gap-4 hover:bg-[#c74e03] transition-colors group">
             <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
               <PackageOpen size={22} />
             </div>
             <div>
               <div className="text-base font-semibold">Inward</div>
-              <div className="text-sm text-blue-100 mt-1">Record incoming instruments from clients (GRN)</div>
-              <div className="flex items-center gap-1 text-xs text-blue-200 mt-3 group-hover:text-white transition-colors">
+              <div className="text-sm text-orange-100 mt-1">Record incoming instruments from clients (GRN)</div>
+              <div className="flex items-center gap-1 text-xs text-orange-200 mt-3 group-hover:text-white transition-colors">
                 Open module <ArrowRight size={12} />
               </div>
             </div>
@@ -360,7 +360,7 @@ function StaffDashboard({ name }: { name: string }) {
         <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Daily Workflow</div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 text-xs text-text-secondary">
           {[
-            { step: "1", label: "Log Inward", color: "bg-blue-500" },
+            { step: "1", label: "Log Inward", color: "bg-orange-500" },
             { step: "2", label: "Update Calibration Status", color: "bg-purple-500" },
             { step: "3", label: "Generate Certificates", color: "bg-green-500" },
             { step: "4", label: "Log Dispatch", color: "bg-teal-500" },

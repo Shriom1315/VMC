@@ -295,7 +295,7 @@ export default function GaugeInfoPage() {
     }));
   }, [filtered]);
 
-  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7]";
+  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04]";
   const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
 
   if (loading) {
@@ -316,7 +316,7 @@ export default function GaugeInfoPage() {
     >
       {/* Page Header: TABLES / Gauge Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] bg-blue-50/50 flex items-center justify-center text-[#0073b7] shadow-sm">
+        <div className="w-10 h-10 rounded-full border-2 border-[#e85d04] bg-orange-50/50 flex items-center justify-center text-[#e85d04] shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -331,12 +331,12 @@ export default function GaugeInfoPage() {
         </div>
       )}
 
-      {/* Top [New] Button (Green #5cb85c: visible initially & when editing, hidden when creating New) */}
+      {/* Top [New] Button (Green #e85d04: visible initially & when editing, hidden when creating New) */}
       {formMode !== "new" && (
         <div>
           <button
             onClick={handleOpenNewForm}
-            className="bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
           >
             New
           </button>
@@ -348,13 +348,13 @@ export default function GaugeInfoPage() {
         <div
           ref={formRef}
           className={`bg-white rounded-xl border ${
-            formMode === "edit" ? "border-red-300" : "border-blue-200"
+            formMode === "edit" ? "border-red-300" : "border-orange-200"
           } shadow-sm overflow-visible relative z-20 animate-fadeIn`}
         >
           {/* Header Bar */}
           <div
             className={`${
-              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#e85d04]"
             } text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl`}
           >
             <span>{formMode === "edit" ? "Edit Guage form" : "New Gauge form"}</span>
@@ -373,7 +373,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder=""
                 />
@@ -387,7 +387,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder=""
                 />
@@ -405,7 +405,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder="VMC/F/55, Rev.-00, Rev. Date: --"
                 />
@@ -419,7 +419,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder="VMC/F/55, Rev.-00, Rev. Date: --"
                 />
@@ -437,7 +437,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder="VMC/F-45/P-07"
                 />
@@ -456,7 +456,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder="VMC-LD"
                 />
@@ -470,7 +470,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder="VMC/P/07"
                 />
@@ -486,7 +486,7 @@ export default function GaugeInfoPage() {
                   onChange={setGaugeType}
                   options={GAUGE_TYPES.filter(Boolean)}
                   placeholder="Select Gauge Type"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
               <div>
@@ -498,7 +498,7 @@ export default function GaugeInfoPage() {
                   className={`w-full border rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none ${
                     formMode === "edit"
                       ? "border-gray-300 focus:border-[#d9534f]"
-                      : "border-gray-300 focus:border-[#0073b7]"
+                      : "border-gray-300 focus:border-[#e85d04]"
                   }`}
                   placeholder="temperature"
                 />
@@ -527,7 +527,7 @@ export default function GaugeInfoPage() {
                 <>
                   <button
                     type="submit"
-                    className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                    className="px-5 py-1.5 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded shadow-sm transition-colors"
                   >
                     Save
                   </button>
@@ -545,9 +545,9 @@ export default function GaugeInfoPage() {
         </div>
       )}
 
-      {/* ── CARD 2: DATA TABLE (Blue Header #0073b7) ── */}
+      {/* ── CARD 2: DATA TABLE (Blue Header #e85d04) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>Data Table</span>
         </div>
 
@@ -587,7 +587,7 @@ export default function GaugeInfoPage() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder=""
               />
             </div>
@@ -597,19 +597,19 @@ export default function GaugeInfoPage() {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[1100px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
-                <th className="py-2.5 px-3 border border-gray-700 w-14 text-center">ID</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-48">NAME</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-36">IS STANDARD</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-32">GAUGE CODE</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-36">CALIBRATION METHOD</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-44">NABL F NO</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-44">NON NABL F NO</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-32">DS F NO</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-28">GAUGE TYPE</th>
-                <th className="py-2.5 px-3 border border-gray-700">ENV.COND.</th>
-                <th className="py-2.5 px-3 border border-gray-700 text-center w-28">ACTION</th>
+                <th className="py-2.5 px-3 border border-border w-14 text-center">ID</th>
+                <th className="py-2.5 px-3 border border-border w-48">NAME</th>
+                <th className="py-2.5 px-3 border border-border w-36">IS STANDARD</th>
+                <th className="py-2.5 px-3 border border-border w-32">GAUGE CODE</th>
+                <th className="py-2.5 px-3 border border-border w-36">CALIBRATION METHOD</th>
+                <th className="py-2.5 px-3 border border-border w-44">NABL F NO</th>
+                <th className="py-2.5 px-3 border border-border w-44">NON NABL F NO</th>
+                <th className="py-2.5 px-3 border border-border w-32">DS F NO</th>
+                <th className="py-2.5 px-3 border border-border w-28">GAUGE TYPE</th>
+                <th className="py-2.5 px-3 border border-border">ENV.COND.</th>
+                <th className="py-2.5 px-3 border border-border text-center w-28">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -661,7 +661,7 @@ export default function GaugeInfoPage() {
                       <div className="inline-flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleEdit(g)}
-                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-2xs"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-2xs"
                         >
                           Edit
                         </button>
@@ -712,7 +712,7 @@ export default function GaugeInfoPage() {
                 onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${
                   currentPage === pg
-                    ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                    ? "bg-[#e85d04] text-white border-[#e85d04] font-semibold"
                     : "border-border hover:bg-surface-muted text-text-secondary"
                 }`}
               >

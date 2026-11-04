@@ -609,7 +609,7 @@ export default function MaterialInwardPage() {
           </button>
           <button
             onClick={() => window.print()}
-            className="bg-[#0073b7] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+            className="bg-[#e85d04] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#c74e03] transition-colors inline-flex items-center gap-1.5 shadow-sm"
           >
             <Printer size={14} /> Print / Save PDF
           </button>
@@ -656,7 +656,7 @@ export default function MaterialInwardPage() {
               {activeBill?.clientName}
             </div>
             <div className="flex items-center gap-2 mt-0.5">
-              <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
+              <div className="w-7 h-7 rounded bg-orange-50 text-[#e85d04] flex items-center justify-center border border-orange-200">
                 <TableIcon size={16} />
               </div>
               <h1 className="text-xl font-bold text-text-primary">
@@ -673,7 +673,7 @@ export default function MaterialInwardPage() {
             </button>
             <button
               onClick={() => { setView("list"); setActiveBillId(null); }}
-              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition-colors shadow-sm"
+              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition-colors shadow-sm"
             >
               Close
             </button>
@@ -749,7 +749,7 @@ export default function MaterialInwardPage() {
                     <td className="px-4 py-2.5 text-center">
                       <button
                         onClick={() => handleUsePastGauge(pg)}
-                        className="text-[#0073b7] hover:underline font-bold text-xs"
+                        className="text-[#e85d04] hover:underline font-bold text-xs"
                       >
                         Add
                       </button>
@@ -766,7 +766,7 @@ export default function MaterialInwardPage() {
 
         {/* ── 3. Inward Gauges / Instruments (Blue Header) ── */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+          <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
             <span>Inward Gauges / Instruments</span>
             <button
               onClick={() => { setTagModalSelectedItem(null); setTagModalOpen(true); }}
@@ -796,7 +796,7 @@ export default function MaterialInwardPage() {
               <input
                 value={itemSearch}
                 onChange={e => { setItemSearch(e.target.value); setItemPage(1); }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
               />
             </div>
           </div>
@@ -826,7 +826,7 @@ export default function MaterialInwardPage() {
                     <td className="px-4 py-3 font-mono text-text-secondary border-r border-border">
                       {activeBill?.inwardNo || activeBill?.id} / {(itemPage - 1) * itemRowsPerPage + idx + 1}
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-blue-700 border-r border-border">
+                    <td className="px-4 py-3 font-mono font-bold text-[#e85d04] border-r border-border">
                       {it.labId || it.id}
                     </td>
                     <td className="px-4 py-3 font-medium text-text-primary border-r border-border">
@@ -851,21 +851,21 @@ export default function MaterialInwardPage() {
                       <div className="flex items-center justify-center gap-1.5 text-xs">
                         <button
                           onClick={() => { setTagModalSelectedItem(it); setTagModalOpen(true); }}
-                          className="text-[#0073b7] hover:underline font-medium"
+                          className="text-[#e85d04] hover:underline font-medium"
                         >
                           Tag
                         </button>
                         <span className="text-gray-300">|</span>
                         <button
                           onClick={() => setDatasheetModalItem(it)}
-                          className="text-[#0073b7] hover:underline font-medium"
+                          className="text-[#e85d04] hover:underline font-medium"
                         >
                           Datasheet
                         </button>
                         <span className="text-gray-300">|</span>
                         <button
                           onClick={() => handleItemEdit(it)}
-                          className="text-[#0073b7] hover:underline font-medium"
+                          className="text-[#e85d04] hover:underline font-medium"
                         >
                           Edit
                         </button>
@@ -889,7 +889,7 @@ export default function MaterialInwardPage() {
             <div className="flex items-center gap-1">
               <button onClick={() => setItemPage(p => Math.max(1, p - 1))} disabled={itemPage === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
               {Array.from({ length: Math.min(totalItemPages, 5) }, (_, i) => i + 1).map(pg => (
-                <button key={pg} onClick={() => setItemPage(pg)} className={`px-3 py-1 border rounded transition-colors ${itemPage === pg ? "bg-[#0073b7] text-white border-[#0073b7]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
+                <button key={pg} onClick={() => setItemPage(pg)} className={`px-3 py-1 border rounded transition-colors ${itemPage === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
               ))}
               <button onClick={() => setItemPage(p => Math.min(totalItemPages, p + 1))} disabled={itemPage === totalItemPages || totalItemPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
             </div>
@@ -935,7 +935,7 @@ export default function MaterialInwardPage() {
                       <td className="px-4 py-2 text-center">
                         <button
                           onClick={() => handleItemEdit(sItem)}
-                          className="text-[#0073b7] hover:underline font-semibold text-xs"
+                          className="text-[#e85d04] hover:underline font-semibold text-xs"
                         >
                           Edit
                         </button>
@@ -968,7 +968,7 @@ export default function MaterialInwardPage() {
 
       {/* Page Header matching Image 1: TABLES / Inward Chalan */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -995,7 +995,7 @@ export default function MaterialInwardPage() {
 
       {/* ── 2. View List (Image 1 date filter card) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+        <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase">
           <span>View List</span>
         </div>
         <div className="p-4 flex items-center gap-4 flex-wrap text-xs bg-surface-subtle/50">
@@ -1005,7 +1005,7 @@ export default function MaterialInwardPage() {
               type="date"
               value={dateFrom}
               onChange={e => setDateFrom(e.target.value)}
-              className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600"
+              className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -1014,7 +1014,7 @@ export default function MaterialInwardPage() {
               type="date"
               value={dateTo}
               onChange={e => setDateTo(e.target.value)}
-              className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600"
+              className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             />
           </div>
           <button
@@ -1026,7 +1026,7 @@ export default function MaterialInwardPage() {
               }
               setBillPage(1);
             }}
-            className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold px-4 py-1.5 rounded text-xs transition-colors shadow-sm"
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold px-4 py-1.5 rounded text-xs transition-colors shadow-sm"
           >
             View
           </button>
@@ -1043,7 +1043,7 @@ export default function MaterialInwardPage() {
 
       {/* ── 3. Data table (Image 1 challans table) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+        <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase">
           <span>Data table</span>
         </div>
 
@@ -1076,7 +1076,7 @@ export default function MaterialInwardPage() {
               <input
                 value={billSearch}
                 onChange={e => { setBillSearch(e.target.value); setBillPage(1); }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search challan, party..."
               />
             </div>
@@ -1103,7 +1103,7 @@ export default function MaterialInwardPage() {
               ) : paginatedBills.map(bill => (
                 <tr key={bill.id} className="hover:bg-surface-subtle transition-colors">
                   {billVisibleCols.includes("inwardNo") && (
-                    <td className="px-4 py-3 font-mono font-bold text-blue-700 border-r border-border">
+                    <td className="px-4 py-3 font-mono font-bold text-[#e85d04] border-r border-border">
                       {bill.inwardNo || bill.id}
                     </td>
                   )}
@@ -1147,7 +1147,7 @@ export default function MaterialInwardPage() {
                       {/* Open Button (goes to Image 2) */}
                       <button
                         onClick={() => handleOpenChallan(bill)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-2 rounded text-center transition-colors shadow-sm"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2 rounded text-center transition-colors shadow-sm"
                       >
                         Open
                       </button>
@@ -1155,7 +1155,7 @@ export default function MaterialInwardPage() {
                       {/* Print IW */}
                       <button
                         onClick={() => handlePrintChallan(bill)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-2 rounded text-center transition-colors shadow-sm"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2 rounded text-center transition-colors shadow-sm"
                       >
                         Print IW
                       </button>
@@ -1163,7 +1163,7 @@ export default function MaterialInwardPage() {
                       {/* OA / Pro.Inv. */}
                       <button
                         onClick={() => handleOpenOA(bill)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-1.5 rounded text-center transition-colors shadow-sm whitespace-nowrap text-[10px]"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-1.5 rounded text-center transition-colors shadow-sm whitespace-nowrap text-[10px]"
                       >
                         OA / Pro.Inv.
                       </button>
@@ -1171,7 +1171,7 @@ export default function MaterialInwardPage() {
                       {/* Edit */}
                       <button
                         onClick={() => handleBillEdit(bill)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-2 rounded text-center transition-colors shadow-sm"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2 rounded text-center transition-colors shadow-sm"
                       >
                         Edit
                       </button>
@@ -1188,7 +1188,7 @@ export default function MaterialInwardPage() {
           <div className="flex items-center gap-1">
             <button onClick={() => setBillPage(p => Math.max(1, p - 1))} disabled={billPage === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalBillPages, 5) }, (_, i) => i + 1).map(pg => (
-              <button key={pg} onClick={() => setBillPage(pg)} className={`px-3 py-1 border rounded transition-colors ${billPage === pg ? "bg-[#0073b7] text-white border-[#0073b7]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
+              <button key={pg} onClick={() => setBillPage(pg)} className={`px-3 py-1 border rounded transition-colors ${billPage === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
             <button onClick={() => setBillPage(p => Math.min(totalBillPages, p + 1))} disabled={billPage === totalBillPages || totalBillPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
           </div>

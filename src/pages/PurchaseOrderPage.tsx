@@ -347,7 +347,7 @@ export default function PurchaseOrderPage() {
             <FileDown size={13} /> Export PDF
           </button>
           {canSave && (
-            <button onClick={handleSavePO} className="inline-flex items-center gap-1.5 bg-green-600 text-white text-xs font-medium px-3 py-2 rounded-lg hover:bg-green-700 transition-colors">
+            <button onClick={handleSavePO} className="inline-flex items-center gap-1.5 bg-green-600 text-white text-xs font-medium px-3 py-2 rounded-lg hover:bg-[#c74e03] transition-colors">
               <Save size={13} /> Save PO
             </button>
           )}
@@ -452,14 +452,14 @@ export default function PurchaseOrderPage() {
               <tbody className="divide-y divide-border print:divide-black">
                 {items.map(item => (
                   <tr key={item.id} className="group hover:bg-surface-subtle text-text-primary">
-                    <td className="p-0 border-r border-border print:border-black"><input value={item.poCode}      onChange={e => updateItem(item.id,"poCode",e.target.value)}      className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none font-mono text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input value={item.particular}  onChange={e => updateItem(item.id,"particular",e.target.value)}  className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input value={item.category}    onChange={e => updateItem(item.id,"category",e.target.value)}    className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input value={item.size}        onChange={e => updateItem(item.id,"size",e.target.value)}        className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="1"  value={item.qty}         onChange={e => updateItem(item.id,"qty",e.target.value)}         className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-right font-mono text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="0"  value={item.repair}      onChange={e => updateItem(item.id,"repair",e.target.value)}      className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-right font-mono text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="0"  value={item.calibration} onChange={e => updateItem(item.id,"calibration",e.target.value)} className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-right font-mono text-xs" /></td>
-                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="0"  value={item.discount}    onChange={e => updateItem(item.id,"discount",e.target.value)}    className="w-full px-3 py-2.5 bg-transparent focus:bg-blue-50 focus:outline-none text-right font-mono text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input value={item.poCode}      onChange={e => updateItem(item.id,"poCode",e.target.value)}      className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none font-mono text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input value={item.particular}  onChange={e => updateItem(item.id,"particular",e.target.value)}  className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input value={item.category}    onChange={e => updateItem(item.id,"category",e.target.value)}    className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input value={item.size}        onChange={e => updateItem(item.id,"size",e.target.value)}        className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="1"  value={item.qty}         onChange={e => updateItem(item.id,"qty",e.target.value)}         className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-right font-mono text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="0"  value={item.repair}      onChange={e => updateItem(item.id,"repair",e.target.value)}      className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-right font-mono text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="0"  value={item.calibration} onChange={e => updateItem(item.id,"calibration",e.target.value)} className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-right font-mono text-xs" /></td>
+                    <td className="p-0 border-r border-border print:border-black"><input type="number" min="0"  value={item.discount}    onChange={e => updateItem(item.id,"discount",e.target.value)}    className="w-full px-3 py-2.5 bg-transparent focus:bg-orange-50 focus:outline-none text-right font-mono text-xs" /></td>
                     <td className="px-3 py-2.5 text-right font-mono text-text-secondary border-r border-border print:border-black">{calcRate(item).toFixed(2)}</td>
                     <td className="px-3 py-2.5 text-right font-mono font-semibold text-text-primary border-r border-border print:border-black">{calcTotal(item).toFixed(2)}</td>
                     <td className="px-2 py-2.5 text-center print:hidden">
@@ -529,7 +529,7 @@ export default function PurchaseOrderPage() {
                     <td className="px-4 py-3 flex items-center gap-2">
                       <button
                         onClick={() => handleViewPO(po)}
-                        className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                        className="inline-flex items-center gap-1 text-xs text-[#e85d04] hover:underline"
                       >
                         <Eye size={12} /> View
                       </button>

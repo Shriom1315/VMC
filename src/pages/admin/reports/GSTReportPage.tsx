@@ -59,7 +59,7 @@ export default function GSTReportPage() {
       {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5">{error}</div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {[{ label: "Taxable Value", value: totals.taxable, color: "text-text-primary" }, { label: "CGST (9%)", value: totals.cgst, color: "text-blue-600" }, { label: "SGST (9%)", value: totals.sgst, color: "text-blue-600" }, { label: "IGST (18%)", value: totals.igst, color: "text-purple-600" }, { label: "Total Tax", value: totals.cgst + totals.sgst + totals.igst, color: "text-brand-orange" }].map(c => (
+        {[{ label: "Taxable Value", value: totals.taxable, color: "text-text-primary" }, { label: "CGST (9%)", value: totals.cgst, color: "text-[#e85d04]" }, { label: "SGST (9%)", value: totals.sgst, color: "text-[#e85d04]" }, { label: "IGST (18%)", value: totals.igst, color: "text-purple-600" }, { label: "Total Tax", value: totals.cgst + totals.sgst + totals.igst, color: "text-brand-orange" }].map(c => (
           <div key={c.label} className="bg-white rounded-lg border border-border p-4">
             <div className="text-xs text-text-secondary mb-1">{c.label}</div>
             <div className={`text-lg font-semibold ${c.color}`}>₹{c.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
@@ -79,8 +79,8 @@ export default function GSTReportPage() {
                 <td className="px-4 py-3 font-medium text-text-primary border-r border-border">{r.party}</td>
                 <td className="px-4 py-3 text-text-secondary border-r border-border">{r.date}</td>
                 <td className="px-4 py-3 font-mono text-text-primary border-r border-border">₹{r.taxable.toLocaleString()}</td>
-                <td className="px-4 py-3 font-mono text-blue-600 border-r border-border">{r.cgst > 0 ? `₹${r.cgst.toFixed(0)}` : "—"}</td>
-                <td className="px-4 py-3 font-mono text-blue-600 border-r border-border">{r.sgst > 0 ? `₹${r.sgst.toFixed(0)}` : "—"}</td>
+                <td className="px-4 py-3 font-mono text-[#e85d04] border-r border-border">{r.cgst > 0 ? `₹${r.cgst.toFixed(0)}` : "—"}</td>
+                <td className="px-4 py-3 font-mono text-[#e85d04] border-r border-border">{r.sgst > 0 ? `₹${r.sgst.toFixed(0)}` : "—"}</td>
                 <td className="px-4 py-3 font-mono text-purple-600 border-r border-border">{r.igst > 0 ? `₹${r.igst.toFixed(0)}` : "—"}</td>
                 <td className="px-4 py-3 font-mono font-semibold text-text-primary">₹{r.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
               </tr>
@@ -88,8 +88,8 @@ export default function GSTReportPage() {
             <tr className="bg-surface-muted font-semibold">
               <td colSpan={3} className="px-4 py-3 text-text-primary border-r border-border">Totals</td>
               <td className="px-4 py-3 font-mono text-text-primary border-r border-border">₹{totals.taxable.toLocaleString()}</td>
-              <td className="px-4 py-3 font-mono text-blue-600 border-r border-border">₹{totals.cgst.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
-              <td className="px-4 py-3 font-mono text-blue-600 border-r border-border">₹{totals.sgst.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+              <td className="px-4 py-3 font-mono text-[#e85d04] border-r border-border">₹{totals.cgst.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+              <td className="px-4 py-3 font-mono text-[#e85d04] border-r border-border">₹{totals.sgst.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
               <td className="px-4 py-3 font-mono text-purple-600 border-r border-border">₹{totals.igst.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
               <td className="px-4 py-3 font-mono text-text-primary">₹{totals.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
             </tr>

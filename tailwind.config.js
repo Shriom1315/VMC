@@ -12,8 +12,10 @@ export default {
         mono: ["JetBrains Mono", "Courier New", "monospace"],
       },
       colors: {
-        "brand-orange": "#e85d04",
+        "brand-orange":       "#e85d04",
+        "brand-orange-dark":  "#c74e03",
         "brand-orange-light": "#fff3ec",
+        "brand-orange-50":    "#fff7f0",
         surface: {
           DEFAULT: "#ffffff",
           subtle: "#f9fafb",

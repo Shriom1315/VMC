@@ -187,9 +187,9 @@ export default function CreateJobModal({ bill, item, onClose, onSaved }: Props) 
         </div>
 
         {/* Pre-filled info banner */}
-        <div className="px-5 py-3 bg-blue-50 border-b border-blue-100">
-          <p className="text-xs font-medium text-blue-800">Pre-filled from inward item</p>
-          <p className="text-xs text-blue-600 mt-0.5">
+        <div className="px-5 py-3 bg-orange-50 border-b border-orange-100">
+          <p className="text-xs font-medium text-[#c74e03]">Pre-filled from inward item</p>
+          <p className="text-xs text-[#e85d04] mt-0.5">
             <strong>{item.gaugeName}</strong> · {item.identificationNo} · {bill.clientName}
           </p>
         </div>

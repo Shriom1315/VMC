@@ -380,7 +380,7 @@ export default function NewEquipmentPage() {
   const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
   const inputCls = (isEdit: boolean) =>
     `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
-      isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-blue-600 focus:border-blue-600"
+      isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
     } transition-colors shadow-2xs`;
 
   // ─── Printable Directory Report ─────────────────────────────────────────────
@@ -397,7 +397,7 @@ export default function NewEquipmentPage() {
           </button>
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#5cb85c] hover:bg-green-700 rounded shadow-sm transition-colors"
+            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#e85d04] hover:bg-[#c74e03] rounded shadow-sm transition-colors"
           >
             <Printer size={14} /> Print / Save as PDF
           </button>
@@ -480,7 +480,7 @@ export default function NewEquipmentPage() {
     >
       {/* Page Header: TABLES / Ref.Std./Master Equipment Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -500,14 +500,14 @@ export default function NewEquipmentPage() {
         {formMode === "edit" && (
           <button
             onClick={handleOpenNew}
-            className="bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
           >
             New
           </button>
         )}
         <button
           onClick={() => setShowPrintReport(true)}
-          className="bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
+          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
         >
           Print List
         </button>
@@ -521,7 +521,7 @@ export default function NewEquipmentPage() {
         {/* Header Bar */}
         <div
           className={`${
-            formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+            formMode === "edit" ? "bg-[#d9534f]" : "bg-[#e85d04]"
           } text-white px-5 py-3 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl tracking-wide`}
         >
           <span>
@@ -661,7 +661,7 @@ export default function NewEquipmentPage() {
                   value={periodQty}
                   onChange={e => setPeriodQty(e.target.value)}
                   className={`w-28 border border-border rounded-lg px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 ${
-                    formMode === "edit" ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-blue-600 focus:border-blue-600"
+                    formMode === "edit" ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
                   } shadow-2xs`}
                   placeholder="e.g. 2"
                 />
@@ -671,7 +671,7 @@ export default function NewEquipmentPage() {
                     onChange={setPeriodUnit}
                     options={["DAYS", "WEEKS", "MONTHS", "YEARS"]}
                     placeholder="Select Unit"
-                    accentColor={formMode === "edit" ? "red" : "blue"}
+                    accentColor={formMode === "edit" ? "red" : "orange"}
                   />
                 </div>
               </div>
@@ -717,7 +717,7 @@ export default function NewEquipmentPage() {
                       type="text"
                       value={r.range}
                       onChange={e => handleUpdateRange(idx, "range", e.target.value)}
-                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-36 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 shadow-2xs"
+                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-36 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
                       placeholder=""
                     />
                   </div>
@@ -727,7 +727,7 @@ export default function NewEquipmentPage() {
                       type="text"
                       value={r.maxError}
                       onChange={e => handleUpdateRange(idx, "maxError", e.target.value)}
-                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-36 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 shadow-2xs"
+                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-36 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
                       placeholder=""
                     />
                   </div>
@@ -767,14 +767,14 @@ export default function NewEquipmentPage() {
               <>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                  className="px-5 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                 >
                   Save
                 </button>
                 <button
                   type="button"
                   onClick={handleOpenNew}
-                  className="px-5 py-2 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                  className="px-5 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -784,9 +784,9 @@ export default function NewEquipmentPage() {
         </form>
       </div>
 
-      {/* ── CARD 2: DATA TABLE (Blue Header #0073b7) ── */}
+      {/* ── CARD 2: DATA TABLE (Blue Header #e85d04) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>Data Table</span>
         </div>
 
@@ -826,7 +826,7 @@ export default function NewEquipmentPage() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder=""
               />
             </div>
@@ -836,16 +836,16 @@ export default function NewEquipmentPage() {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[900px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
-                <th className="py-2.5 px-3 border border-gray-700 w-14 text-center">ID</th>
-                <th className="py-2.5 px-3 border border-gray-700">NAME</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-36">CODE</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-28">SR.NO</th>
-                <th className="py-2.5 px-3 border border-gray-700">CAL.AGENCY</th>
-                <th className="py-2.5 px-3 border border-gray-700 w-36">RANGE</th>
-                <th className="py-2.5 px-3 border border-gray-700 text-center w-28">PERIODICITY</th>
-                <th className="py-2.5 px-3 border border-gray-700 text-center w-24">ACTION</th>
+                <th className="py-2.5 px-3 border border-border w-14 text-center">ID</th>
+                <th className="py-2.5 px-3 border border-border">NAME</th>
+                <th className="py-2.5 px-3 border border-border w-36">CODE</th>
+                <th className="py-2.5 px-3 border border-border w-28">SR.NO</th>
+                <th className="py-2.5 px-3 border border-border">CAL.AGENCY</th>
+                <th className="py-2.5 px-3 border border-border w-36">RANGE</th>
+                <th className="py-2.5 px-3 border border-border text-center w-28">PERIODICITY</th>
+                <th className="py-2.5 px-3 border border-border text-center w-24">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -886,7 +886,7 @@ export default function NewEquipmentPage() {
                     <td className="py-2.5 px-3 text-center">
                       <button
                         onClick={() => handleModify(eq)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
                       >
                         Modify
                       </button>
@@ -928,7 +928,7 @@ export default function NewEquipmentPage() {
                 key={pg}
                 onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${currentPage === pg
-                  ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                  ? "bg-[#e85d04] text-white border-[#e85d04] font-semibold"
                   : "border-border hover:bg-surface-muted text-text-secondary"
                   }`}
               >

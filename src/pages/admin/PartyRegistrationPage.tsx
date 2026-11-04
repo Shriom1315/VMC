@@ -292,7 +292,7 @@ export default function PartyRegistrationPage() {
     }));
   }, [filtered]);
 
-  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7]";
+  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04]";
   const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
 
   if (loading) {
@@ -351,7 +351,7 @@ export default function PartyRegistrationPage() {
             </button>
             <button
               onClick={() => window.print()}
-              className="bg-[#0073b7] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              className="bg-[#e85d04] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#c74e03] transition-colors inline-flex items-center gap-1.5 shadow-sm"
             >
               <Printer size={14} /> Print / Save as PDF
             </button>
@@ -438,7 +438,7 @@ export default function PartyRegistrationPage() {
     >
       {/* Page Header matching Image 1: TABLES / Party Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] bg-blue-50/50 flex items-center justify-center text-[#0073b7] shadow-sm">
+        <div className="w-10 h-10 rounded-full border-2 border-[#e85d04] bg-orange-50/50 flex items-center justify-center text-[#e85d04] shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -453,19 +453,19 @@ export default function PartyRegistrationPage() {
         </div>
       )}
 
-      {/* [Print List] Top Button (Light green button #5cb85c) */}
+      {/* [Print List] Top Button (Light green button #e85d04) */}
       <div>
         <button
           onClick={() => setViewMode("print")}
-          className="bg-[#5cb85c] hover:bg-green-700 text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
+          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-1.5 rounded transition-colors shadow-sm inline-flex items-center gap-1.5"
         >
           Print List
         </button>
       </div>
 
-      {/* ── CARD 1: NEW PARTY FORM (Blue Header #0073b7 / Red for Edit) ── */}
+      {/* ── CARD 1: NEW PARTY FORM (Blue Header #e85d04 / Red for Edit) ── */}
       <div ref={formRef} className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20">
-        <div className={`${editingPartyId ? "bg-[#d9534f]" : "bg-[#0073b7]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl`}>
+        <div className={`${editingPartyId ? "bg-[#d9534f]" : "bg-[#e85d04]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between rounded-t-xl`}>
           <span>{editingPartyId ? "Edit Party form" : "New Party form"}</span>
           {editingPartyId && (
             <button
@@ -684,7 +684,7 @@ export default function PartyRegistrationPage() {
               <>
                 <button
                   type="submit"
-                  className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors"
+                  className="px-5 py-1.5 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded shadow-sm transition-colors"
                 >
                   Save
                 </button>
@@ -701,9 +701,9 @@ export default function PartyRegistrationPage() {
         </form>
       </div>
 
-      {/* ── CARD 2: DATA TABLE (Blue Header #0073b7) ── */}
+      {/* ── CARD 2: DATA TABLE (Blue Header #e85d04) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>Data Table</span>
         </div>
 
@@ -743,7 +743,7 @@ export default function PartyRegistrationPage() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search parties..."
               />
             </div>
@@ -753,15 +753,15 @@ export default function PartyRegistrationPage() {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[950px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
-                <th className="py-2.5 px-4 border border-gray-700 w-16 text-center">ID</th>
-                <th className="py-2.5 px-4 border border-gray-700 w-56">NAME</th>
-                <th className="py-2.5 px-4 border border-gray-700">ADDRESS(S)</th>
-                <th className="py-2.5 px-4 border border-gray-700 w-32 text-center">CONTACT NO.</th>
-                <th className="py-2.5 px-4 border border-gray-700 w-40 text-center">GST NO.</th>
-                <th className="py-2.5 px-4 border border-gray-700 w-44">EMAIL</th>
-                <th className="py-2.5 px-4 border border-gray-700 text-center w-36">ACTION</th>
+                <th className="py-2.5 px-4 border border-border w-16 text-center">ID</th>
+                <th className="py-2.5 px-4 border border-border w-56">NAME</th>
+                <th className="py-2.5 px-4 border border-border">ADDRESS(S)</th>
+                <th className="py-2.5 px-4 border border-border w-32 text-center">CONTACT NO.</th>
+                <th className="py-2.5 px-4 border border-border w-40 text-center">GST NO.</th>
+                <th className="py-2.5 px-4 border border-border w-44">EMAIL</th>
+                <th className="py-2.5 px-4 border border-border text-center w-36">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -776,7 +776,7 @@ export default function PartyRegistrationPage() {
                   <tr
                     key={p.id}
                     className={`hover:bg-surface-subtle transition-colors text-[11.5px] ${
-                      editingPartyId === p.id ? "bg-blue-50/50" : ""
+                      editingPartyId === p.id ? "bg-orange-50/50" : ""
                     }`}
                   >
                     <td className="py-2.5 px-4 font-mono font-bold text-gray-800 border-r border-border text-center">
@@ -801,7 +801,7 @@ export default function PartyRegistrationPage() {
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           onClick={() => handleEdit(p)}
-                          className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
                         >
                           Edit
                         </button>
@@ -851,7 +851,7 @@ export default function PartyRegistrationPage() {
                 onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${
                   currentPage === pg
-                    ? "bg-[#0073b7] text-white border-[#0073b7] font-semibold"
+                    ? "bg-[#e85d04] text-white border-[#e85d04] font-semibold"
                     : "border-border hover:bg-surface-muted text-text-secondary"
                 }`}
               >

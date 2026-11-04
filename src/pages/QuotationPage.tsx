@@ -745,7 +745,7 @@ export default function QuotationPage() {
               <FileDown size={13} /> Export PDF
             </button>
             {canSave && (
-              <button onClick={handleSaveQuotation} className="inline-flex items-center gap-1.5 bg-green-600 text-white text-xs font-medium px-3 py-2 rounded-lg hover:bg-green-700 transition-colors">
+              <button onClick={handleSaveQuotation} className="inline-flex items-center gap-1.5 bg-green-600 text-white text-xs font-medium px-3 py-2 rounded-lg hover:bg-[#c74e03] transition-colors">
                 <Save size={13} /> Save Quotation
               </button>
             )}
@@ -978,7 +978,7 @@ export default function QuotationPage() {
                       <td className="px-4 py-3 text-text-secondary border-r border-border">{new Date(q.createdAt).toLocaleDateString()}</td>
                       <td className="px-4 py-3 flex items-center gap-2">
                         <button onClick={() => handleView(q)}
-                          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                          className="inline-flex items-center gap-1 text-xs text-[#e85d04] hover:underline">
                           <Eye size={12} /> View
                         </button>
                         <button onClick={() => handleDownload(q)}

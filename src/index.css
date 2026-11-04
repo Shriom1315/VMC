@@ -6,8 +6,10 @@
 
 @layer base {
   :root {
-    --color-brand-orange: #e85d04;
-    --color-brand-orange-light: #fff3ec;
+    --color-brand-orange:      #e85d04;
+    --color-brand-orange-dark: #c74e03;
+    --color-brand-orange-light:#fff3ec;
+    --color-brand-orange-50:   #fff7f0;
     --color-surface: #ffffff;
     --color-surface-subtle: #f9fafb;
     --color-surface-muted: #f3f4f6;

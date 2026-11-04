@@ -147,12 +147,12 @@ export default function FirmCreationPage() {
     isDefault: f.isDefault ? "Yes" : "No",
   }));
 
-  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#0073b7] transition-colors";
+  const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04] transition-colors";
   const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">
-      <div className="w-6 h-6 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
+      <div className="w-6 h-6 border-2 border-[#e85d04] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 
@@ -162,7 +162,7 @@ export default function FirmCreationPage() {
       
       {/* Page Header: TABLES / Firm Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] bg-blue-50/50 flex items-center justify-center text-[#0073b7] shadow-sm">
+        <div className="w-10 h-10 rounded-full border-2 border-[#e85d04] bg-orange-50/50 flex items-center justify-center text-[#e85d04] shadow-sm">
           <Building2 size={22} />
         </div>
         <div>
@@ -173,9 +173,9 @@ export default function FirmCreationPage() {
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">{error}</div>}
 
-      {/* ── CARD 1: FORM (Blue #0073b7 for New, Red #d9534f for Edit) ── */}
+      {/* ── CARD 1: FORM (Blue #e85d04 for New, Red #d9534f for Edit) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className={`${editingId !== null ? "bg-[#d9534f]" : "bg-[#0073b7]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between`}>
+        <div className={`${editingId !== null ? "bg-[#d9534f]" : "bg-[#e85d04]"} text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between`}>
           <span>{editingId !== null ? `Edit Firm Form` : "New Firm Form"}</span>
           {editingId !== null && (
             <button onClick={resetForm} className="text-white hover:text-white/80 text-xs font-semibold underline">
@@ -228,7 +228,7 @@ export default function FirmCreationPage() {
             </div>
             <div className="flex items-center gap-2 mt-1 md:col-span-2">
               <input type="checkbox" id="isDefault" checked={isDefault} onChange={e => setIsDefault(e.target.checked)}
-                className="w-4 h-4 accent-[#0073b7] cursor-pointer" />
+                className="w-4 h-4 accent-[#e85d04] cursor-pointer" />
               <label htmlFor="isDefault" className="text-xs text-text-primary cursor-pointer select-none">Set as default billing firm</label>
             </div>
           </div>
@@ -248,7 +248,7 @@ export default function FirmCreationPage() {
             ) : (
               <>
                 <button type="submit"
-                  className="px-5 py-1.5 bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold rounded shadow-sm transition-colors">
+                  className="px-5 py-1.5 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded shadow-sm transition-colors">
                   Save
                 </button>
                 <button type="button" onClick={resetForm}
@@ -261,9 +261,9 @@ export default function FirmCreationPage() {
         </form>
       </div>
 
-      {/* ── CARD 2: DATA TABLE (Blue Header #0073b7) ── */}
+      {/* ── CARD 2: DATA TABLE (Blue Header #e85d04) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>Data Table</span>
         </div>
 
@@ -309,7 +309,7 @@ export default function FirmCreationPage() {
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="border border-border rounded text-xs pl-7 pr-3 py-1 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] w-full md:w-48"
+                  className="border border-border rounded text-xs pl-7 pr-3 py-1 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-full md:w-48"
                   placeholder=""
                 />
               </div>
@@ -320,14 +320,14 @@ export default function FirmCreationPage() {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[900px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
                 {COLUMNS.filter(c => visibleCols.includes(c.key)).map(col => (
-                  <th key={col.key} className="py-2.5 px-3 border border-gray-700">
+                  <th key={col.key} className="py-2.5 px-3 border border-border">
                     {col.label}
                   </th>
                 ))}
-                <th className="py-2.5 px-3 border border-gray-700 text-center w-28">ACTION</th>
+                <th className="py-2.5 px-3 border border-border text-center w-28">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -350,7 +350,7 @@ export default function FirmCreationPage() {
                   <td className="py-2.5 px-3 text-center">
                     <div className="inline-flex items-center justify-center gap-1.5">
                       <button onClick={() => handleSelect(f)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-2xs">
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-2xs">
                         Edit
                       </button>
                       <button onClick={() => handleDelete(f.id, f.firmName)}
@@ -373,7 +373,7 @@ export default function FirmCreationPage() {
               className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
               <button key={pg} onClick={() => setCurrentPage(pg)}
-                className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-[#0073b7] text-white border-[#0073b7]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
+                className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
             <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}
               className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>

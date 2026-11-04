@@ -884,7 +884,7 @@ export default function CalibrationStatusPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => window.print()}
-              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
             >
               <Printer size={14} /> Print Datasheet
             </button>
@@ -906,7 +906,7 @@ export default function CalibrationStatusPage() {
         {/* Top Header */}
         <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-border shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
+            <div className="w-10 h-10 rounded-lg bg-orange-50 text-[#e85d04] flex items-center justify-center border border-orange-200">
               <TableIcon size={20} />
             </div>
             <div>
@@ -933,7 +933,7 @@ export default function CalibrationStatusPage() {
             </button>
             <button
               onClick={() => setView("table")}
-              className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-sm"
+              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-sm"
             >
               Go Back
             </button>
@@ -944,7 +944,7 @@ export default function CalibrationStatusPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Box 1: INWARD DETAILS */}
           <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+            <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase">
               <span>INWARD DETAILS</span>
             </div>
             <div className="p-4 space-y-2.5 text-xs text-text-primary">
@@ -965,7 +965,7 @@ export default function CalibrationStatusPage() {
 
           {/* Box 2: CALIBRATION CERTIFICATE DETAILS */}
           <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+            <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase">
               <span>CALIBRATION CERTIFICATE DETAILS</span>
             </div>
             <div className="p-4 space-y-3 text-xs">
@@ -975,7 +975,7 @@ export default function CalibrationStatusPage() {
                   type="date"
                   value={fIssueDate}
                   onChange={e => setFIssueDate(e.target.value)}
-                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div className="flex items-center">
@@ -984,7 +984,7 @@ export default function CalibrationStatusPage() {
                   type="date"
                   value={fCalibDate}
                   onChange={e => setFCalibDate(e.target.value)}
-                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
             </div>
@@ -995,7 +995,7 @@ export default function CalibrationStatusPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Box 3: Description & Identification on Instruments */}
           <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase">
+            <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase">
               <span>Description &amp; Identification on Instruments</span>
             </div>
             <div className="p-4 space-y-3 text-xs">
@@ -1008,7 +1008,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fNomenclature}
                   onChange={e => setFNomenclature(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1016,7 +1016,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fIdentNo}
                   onChange={e => setFIdentNo(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1024,7 +1024,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fSerialNo}
                   onChange={e => setFSerialNo(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1032,7 +1032,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fFreq}
                   onChange={e => setFFreq(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1040,7 +1040,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fLabId}
                   onChange={e => setFLabId(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white font-mono font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white font-mono font-bold text-[#e85d04] focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1048,7 +1048,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fSpec}
                   onChange={e => setFSpec(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1056,7 +1056,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fTemp}
                   onChange={e => setFTemp(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1065,7 +1065,7 @@ export default function CalibrationStatusPage() {
                   <input
                     value={fScopeId}
                     onChange={e => setFScopeId(e.target.value)}
-                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                   />
                 </div>
                 <div>
@@ -1073,7 +1073,7 @@ export default function CalibrationStatusPage() {
                   <input
                     value={fUncertainty}
                     onChange={e => setFUncertainty(e.target.value)}
-                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                   />
                 </div>
               </div>
@@ -1098,7 +1098,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fCondition}
                   onChange={e => setFCondition(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1107,7 +1107,7 @@ export default function CalibrationStatusPage() {
                   value={fRemark}
                   onChange={e => setFRemark(e.target.value)}
                   rows={2}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                   placeholder="Additional remarks..."
                 />
               </div>
@@ -1116,7 +1116,7 @@ export default function CalibrationStatusPage() {
 
           {/* Box 4: Equipment Used */}
           <div className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20 flex flex-col">
-            <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase rounded-t-xl">
+            <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase rounded-t-xl">
               <span>Equipment Used</span>
             </div>
             <div className="p-4 space-y-4 text-xs flex-1">
@@ -1138,7 +1138,7 @@ export default function CalibrationStatusPage() {
                       setFSelectedEquipToAdd("");
                     }
                   }}
-                  className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold px-4 py-1.5 rounded transition-colors"
+                  className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold px-4 py-1.5 rounded transition-colors"
                 >
                   Add
                 </button>
@@ -1164,7 +1164,7 @@ export default function CalibrationStatusPage() {
 
         {/* Box 5: Observations Table */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-[#0073b7] text-white px-4 py-2 font-bold text-xs uppercase flex items-center justify-between">
+          <div className="bg-[#e85d04] text-white px-4 py-2 font-bold text-xs uppercase flex items-center justify-between">
             <span className="text-sm">Observations</span>
             <div className="flex items-center gap-2">
               <button
@@ -1220,7 +1220,7 @@ export default function CalibrationStatusPage() {
                       <input
                         value={row.dim}
                         onChange={e => handleObsChange(idx, "dim", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
                         placeholder="0"
                       />
                     </td>
@@ -1230,7 +1230,7 @@ export default function CalibrationStatusPage() {
                       <input
                         value={row.r1}
                         onChange={e => handleObsChange(idx, "r1", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
                       />
                     </td>
 
@@ -1239,7 +1239,7 @@ export default function CalibrationStatusPage() {
                       <input
                         value={row.r2}
                         onChange={e => handleObsChange(idx, "r2", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
                       />
                     </td>
 
@@ -1248,7 +1248,7 @@ export default function CalibrationStatusPage() {
                       <input
                         value={row.r3}
                         onChange={e => handleObsChange(idx, "r3", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
                       />
                     </td>
 
@@ -1284,7 +1284,7 @@ export default function CalibrationStatusPage() {
                             }
                           }
                         }}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#e85d04] focus:border-[#e85d04]"
                         placeholder="0"
                       />
                     </td>
@@ -1294,7 +1294,7 @@ export default function CalibrationStatusPage() {
                       <input
                         value={row.error}
                         onChange={e => handleObsChange(idx, "error", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
                         placeholder="0.0"
                       />
                     </td>
@@ -1323,7 +1323,7 @@ export default function CalibrationStatusPage() {
               <button
                 type="button"
                 onClick={handleAddObsRow}
-                className="text-xs text-[#0073b7] hover:underline font-semibold flex items-center gap-1"
+                className="text-xs text-[#e85d04] hover:underline font-semibold flex items-center gap-1"
               >
                 + Add Dimension Row
               </button>
@@ -1370,7 +1370,7 @@ export default function CalibrationStatusPage() {
                             next[idx] = e.target.value;
                             setTypeAReadings(next);
                           }}
-                          className="w-full text-center border border-gray-300 rounded px-1.5 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                          className="w-full text-center border border-gray-300 rounded px-1.5 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
                         />
                       </div>
                     ))}
@@ -1416,7 +1416,7 @@ export default function CalibrationStatusPage() {
                   type="button"
                   onClick={handleSaveCertificate}
                   disabled={savingCert}
-                  className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm disabled:opacity-50"
+                  className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm disabled:opacity-50"
                 >
                   {savingCert ? "Generating..." : "Create Certificate"}
                 </button>
@@ -1472,7 +1472,7 @@ export default function CalibrationStatusPage() {
 
       {/* Page Header matching Image 1: TABLES / Certificate Master */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-sm">
+        <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
@@ -1488,7 +1488,7 @@ export default function CalibrationStatusPage() {
 
         {/* 1. Left Card: New Certificate (Blue Header) */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase">
+          <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase">
             <span>New Certificate</span>
           </div>
           <div className="p-4 space-y-3 text-xs bg-surface-subtle/40">
@@ -1517,7 +1517,7 @@ export default function CalibrationStatusPage() {
                   type="date"
                   value={newFrom}
                   onChange={e => setNewFrom(e.target.value)}
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1526,7 +1526,7 @@ export default function CalibrationStatusPage() {
                   type="date"
                   value={newTo}
                   onChange={e => setNewTo(e.target.value)}
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1535,7 +1535,7 @@ export default function CalibrationStatusPage() {
                   value={newLabId}
                   onChange={e => setNewLabId(e.target.value)}
                   placeholder="Enter LAB ID"
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
             </div>
@@ -1554,7 +1554,7 @@ export default function CalibrationStatusPage() {
                   });
                   setPage(1);
                 }}
-                className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm"
+                className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm"
               >
                 View
               </button>
@@ -1642,7 +1642,7 @@ export default function CalibrationStatusPage() {
 
       {/* Bottom Section: Inward Guages Data Table (Image 1) */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+        <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>
             {activeFilter.mode === "new" ? "Inward Guages Data Table (Pending Certificates)" : "Generated Calibration Certificates"}
           </span>
@@ -1680,7 +1680,7 @@ export default function CalibrationStatusPage() {
               <input
                 value={search}
                 onChange={e => { setSearch(e.target.value); setPage(1); }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48"
+                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search gauge, party..."
               />
             </div>
@@ -1736,7 +1736,7 @@ export default function CalibrationStatusPage() {
                       </td>
                     )}
                     {visibleCols.includes("iwn") && (
-                      <td className="px-3 py-3 font-mono font-bold text-blue-700 border-r border-border">
+                      <td className="px-3 py-3 font-mono font-bold text-[#e85d04] border-r border-border">
                         {r.iwn}
                       </td>
                     )}
@@ -1772,7 +1772,7 @@ export default function CalibrationStatusPage() {
                     )}
                     {visibleCols.includes("process") && (
                       <td className="px-3 py-3 text-text-secondary border-r border-border">
-                        <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[10px] font-semibold border border-blue-200">
+                        <span className="bg-orange-50 text-[#e85d04] px-2 py-0.5 rounded text-[10px] font-semibold border border-orange-200">
                           {r.process}
                         </span>
                       </td>
@@ -1785,7 +1785,7 @@ export default function CalibrationStatusPage() {
                             type="button"
                             onClick={() => handleOpenDatasheet(r)}
                             title="Calibration Data Sheet"
-                            className="bg-[#0073b7] hover:bg-blue-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
+                            className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
                           >
                             DS
                           </button>
@@ -1794,7 +1794,7 @@ export default function CalibrationStatusPage() {
                             type="button"
                             onClick={() => handleOpenCertificateForm(r, "nabl")}
                             title="NABL Certificate Form"
-                            className="bg-[#0073b7] hover:bg-blue-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
+                            className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
                           >
                             NABL
                           </button>
@@ -1836,7 +1836,7 @@ export default function CalibrationStatusPage() {
                                 doc.save(`Certificate-${r.certNo || r.labId}.pdf`);
                               }
                             }}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
+                            className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
                           >
                             PDF
                           </button>
@@ -1855,7 +1855,7 @@ export default function CalibrationStatusPage() {
                                 setEmailModalOpen(true);
                               }
                             }}
-                            className="bg-green-600 hover:bg-green-700 text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
+                            className="bg-green-600 hover:bg-[#c74e03] text-white font-semibold text-[10px] px-2 py-1 rounded shadow-sm"
                           >
                             Email
                           </button>
@@ -1874,7 +1874,7 @@ export default function CalibrationStatusPage() {
           <div className="flex items-center gap-1">
             <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
-              <button key={pg} onClick={() => setPage(pg)} className={`px-3 py-1 border rounded transition-colors ${page === pg ? "bg-[#0073b7] text-white border-[#0073b7]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
+              <button key={pg} onClick={() => setPage(pg)} className={`px-3 py-1 border rounded transition-colors ${page === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
             <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages || totalPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
           </div>

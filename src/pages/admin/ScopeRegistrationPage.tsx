@@ -135,7 +135,7 @@ const EXPORT_COLS: ColumnDef[] = [
 // Consistent UI tokens matching Inward page
 const inputCls = (isEdit: boolean) =>
   `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
-    isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-blue-600 focus:border-blue-600"
+    isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs`;
 
 const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
@@ -147,7 +147,7 @@ interface MultiSelectProps {
   onChange: (value: string[]) => void;
   options: string[];
   placeholder?: string;
-  accentColor?: "blue" | "red";
+  accentColor?: "orange" | "red";
 }
 
 function MultiSelectPicker({
@@ -155,7 +155,7 @@ function MultiSelectPicker({
   onChange,
   options,
   placeholder = "Select Some Options",
-  accentColor = "blue",
+  accentColor = "orange",
 }: MultiSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -193,7 +193,7 @@ function MultiSelectPicker({
       {/* Box containing pills and dropdown trigger */}
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="min-h-[42px] w-full bg-white border border-border rounded-lg p-1.5 flex flex-wrap items-center gap-1.5 cursor-pointer focus-within:ring-1 focus-within:ring-blue-600 shadow-2xs"
+        className="min-h-[42px] w-full bg-white border border-border rounded-lg p-1.5 flex flex-wrap items-center gap-1.5 cursor-pointer focus-within:ring-1 focus-within:ring-[#e85d04] shadow-2xs"
       >
         {value.length === 0 ? (
           <span className="text-text-muted text-xs px-2 py-1">{placeholder}</span>
@@ -231,7 +231,7 @@ function MultiSelectPicker({
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder="Search equipment..."
-                className="w-full border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-blue-600 shadow-2xs"
+                className="w-full border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
                 onClick={e => e.stopPropagation()}
               />
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -255,7 +255,7 @@ function MultiSelectPicker({
                   <span className="font-mono text-[11px] truncate">{opt}</span>
                   <Plus
                     size={14}
-                    className="text-text-muted group-hover:text-blue-600 shrink-0 ml-2 transition-colors"
+                    className="text-text-muted group-hover:text-[#e85d04] shrink-0 ml-2 transition-colors"
                   />
                 </li>
               ))
@@ -570,7 +570,7 @@ export default function ScopeRegistrationPage() {
           </button>
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#5cb85c] hover:bg-green-700 rounded-lg shadow-sm transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#e85d04] hover:bg-[#c74e03] rounded-lg shadow-sm transition-colors cursor-pointer"
           >
             <Printer size={14} /> Print / Save as PDF
           </button>
@@ -662,7 +662,7 @@ export default function ScopeRegistrationPage() {
       {/* ── Page Header (Matching Inward Page Header style) ── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center border border-blue-200 shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-xs">
             <TableIcon size={22} />
           </div>
           <div>
@@ -678,7 +678,7 @@ export default function ScopeRegistrationPage() {
           <button
             type="button"
             onClick={handleOpenNew}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
           >
             <Plus size={15} />
             New
@@ -686,7 +686,7 @@ export default function ScopeRegistrationPage() {
           <button
             type="button"
             onClick={() => setShowPrintReport(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
           >
             <Printer size={15} />
             Print List
@@ -694,7 +694,7 @@ export default function ScopeRegistrationPage() {
         </div>
       </div>
 
-      {/* ── Form Card (New: #0073b7 | Edit: #d9534f) ── */}
+      {/* ── Form Card (New: #e85d04 | Edit: #d9534f) ── */}
       {formMode && (
         <div
           ref={formRef}
@@ -703,7 +703,7 @@ export default function ScopeRegistrationPage() {
           {/* Header Banner */}
           <div
             className={`px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl ${
-              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#e85d04]"
             }`}
           >
             <span>{formMode === "edit" ? "Edit Party form" : "New Scoop Form"}</span>
@@ -730,7 +730,7 @@ export default function ScopeRegistrationPage() {
                   onChange={setGaugeType}
                   options={gaugeTypeOptions.length > 0 ? gaugeTypeOptions : ["2 D Height Guage", "Air Gauge Unit", "Bench Centre", "BEVEL PROTRACTOR", "Bore Gauge"]}
                   placeholder="Select an Option"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                   searchable
                 />
               </div>
@@ -812,7 +812,7 @@ export default function ScopeRegistrationPage() {
                   onChange={setCalibLocation}
                   options={CALIBRATION_LOCATIONS}
                   placeholder="Select Location"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
             </div>
@@ -837,7 +837,7 @@ export default function ScopeRegistrationPage() {
                 onChange={setSelectedEquipments}
                 options={equipmentOptions}
                 placeholder="Select equipments used for calibration"
-                accentColor={formMode === "edit" ? "red" : "blue"}
+                accentColor={formMode === "edit" ? "red" : "orange"}
               />
             </div>
 
@@ -849,7 +849,7 @@ export default function ScopeRegistrationPage() {
                 onChange={setSelectedMasterEquipList}
                 options={equipmentOptions}
                 placeholder="Select Some Options"
-                accentColor={formMode === "edit" ? "red" : "blue"}
+                accentColor={formMode === "edit" ? "red" : "orange"}
               />
             </div>
 
@@ -860,7 +860,7 @@ export default function ScopeRegistrationPage() {
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+                    className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
                   >
                     Save
                   </button>
@@ -870,7 +870,7 @@ export default function ScopeRegistrationPage() {
                       resetForm();
                       setFormMode(null);
                     }}
-                    className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+                    className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -904,7 +904,7 @@ export default function ScopeRegistrationPage() {
       {/* ── Data Table Card (Matching Inward Data Table card style) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
         {/* Banner Header */}
-        <div className="bg-[#0073b7] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between tracking-wide">
+        <div className="bg-[#e85d04] text-white px-5 py-2.5 font-bold text-xs uppercase flex items-center justify-between tracking-wide">
           <span>Data Table</span>
         </div>
 
@@ -919,7 +919,7 @@ export default function ScopeRegistrationPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded-md px-2 py-1.5 bg-white text-text-primary text-xs focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+              className="border border-border rounded-md px-2 py-1.5 bg-white text-text-primary text-xs focus:outline-none focus:ring-1 focus:ring-[#e85d04] cursor-pointer"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -949,7 +949,7 @@ export default function ScopeRegistrationPage() {
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="border border-border rounded-md px-2.5 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-blue-600 w-48 shadow-2xs"
+                  className="border border-border rounded-md px-2.5 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48 shadow-2xs"
                   placeholder="Search scope..."
                 />
                 {searchQuery && (
@@ -969,45 +969,45 @@ export default function ScopeRegistrationPage() {
         {/* Table Content */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[950px]">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
                 {visibleCols.includes("sysId") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-14 uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-14 uppercase tracking-wider">
                     ID
                   </th>
                 )}
                 {visibleCols.includes("gaugeType") && (
-                  <th className="px-3.5 py-2.5 border-r border-[#374850] uppercase tracking-wider">
+                  <th className="px-3.5 py-2.5 border-r border-border uppercase tracking-wider">
                     EQUIPMENT TYPE
                   </th>
                 )}
                 {visibleCols.includes("rangeDisplay") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     RANGE
                   </th>
                 )}
                 {visibleCols.includes("leastCount") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     LEAST COUNT
                   </th>
                 )}
                 {visibleCols.includes("uncertaintyMeasurement") && (
-                  <th className="px-3.5 py-2.5 border-r border-[#374850] uppercase tracking-wider">
+                  <th className="px-3.5 py-2.5 border-r border-border uppercase tracking-wider">
                     UNCERTAINTY
                   </th>
                 )}
                 {visibleCols.includes("calibLocation") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     CAL. LOCATION
                   </th>
                 )}
                 {visibleCols.includes("validDate") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-3 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     VALIDITY
                   </th>
                 )}
                 {visibleCols.includes("remark") && (
-                  <th className="px-2.5 py-2.5 border-r border-[#374850] text-center uppercase tracking-wider">
+                  <th className="px-2.5 py-2.5 border-r border-border text-center uppercase tracking-wider">
                     REMARK
                   </th>
                 )}
@@ -1082,7 +1082,7 @@ export default function ScopeRegistrationPage() {
                       <button
                         type="button"
                         onClick={() => handleModifyClick(r)}
-                        className="bg-[#0073b7] hover:bg-blue-700 text-white text-xs font-semibold py-1 px-3 rounded shadow-sm transition-colors cursor-pointer"
+                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3 rounded shadow-sm transition-colors cursor-pointer"
                       >
                         Modify
                       </button>
@@ -1133,7 +1133,7 @@ export default function ScopeRegistrationPage() {
                       onClick={() => setCurrentPage(p)}
                       className={`px-2.5 py-1 border rounded cursor-pointer transition-colors ${
                         currentPage === p
-                          ? "bg-[#0073b7] text-white border-[#0073b7] font-bold"
+                          ? "bg-[#e85d04] text-white border-[#e85d04] font-bold"
                           : "border-border bg-white hover:bg-surface-subtle text-text-primary"
                       }`}
                     >

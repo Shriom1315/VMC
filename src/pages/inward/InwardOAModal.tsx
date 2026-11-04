@@ -111,7 +111,7 @@ export default function InwardOAModal({ bill, items, clientAddress = "", onClose
                     </tr>
                     <tr>
                       <td className="font-bold py-0.5 text-gray-700">Commitment Date:</td>
-                      <td className="font-bold text-blue-900">{formatDate(bill.commitDate)}</td>
+                      <td className="font-bold text-[#c74e03]">{formatDate(bill.commitDate)}</td>
                     </tr>
                     <tr>
                       <td className="font-bold py-0.5 text-gray-700">Calibration Method:</td>

@@ -99,7 +99,7 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
     if (!calcInfo) return null;
     const isSnap = calcInfo.kind === "snap";
     return (
-      <div className="flex flex-wrap gap-4 text-xs text-text-secondary bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5">
+      <div className="flex flex-wrap gap-4 text-xs text-text-secondary bg-orange-50 border border-orange-200 rounded-lg px-4 py-2.5">
         <span>K = <strong className="text-text-primary">{fmt4(calcInfo.K)}</strong></span>
         <span>G = <strong className="text-text-primary">{fmt4(calcInfo.G)}</strong></span>
         <span>T = <strong className="text-text-primary">{calcInfo.T_um} μm</strong></span>
@@ -228,7 +228,7 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
 
   return (
     <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
-      <div className="bg-[#0073b7] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
+      <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
         <span>Guage Inward Form</span>
         {editingItemId !== null && (
           <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">
@@ -313,17 +313,17 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
       <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
         {editingItemId === null ? (
           <button onClick={onSave}
-            className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
             Add
           </button>
         ) : (
           <button onClick={onUpdate}
-            className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
+            className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
             Update
           </button>
         )}
         <button onClick={onBack}
-          className="bg-[#0073b7] hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
+          className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm">
           Close
         </button>
       </div>

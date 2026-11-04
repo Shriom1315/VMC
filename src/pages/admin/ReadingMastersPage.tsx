@@ -290,7 +290,7 @@ export default function ReadingMastersPage() {
       {/* ── Top Header Banner (TABLES / Reading Master) ── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-2 border-[#0073b7] flex items-center justify-center text-[#0073b7] bg-blue-50/50 shadow-2xs">
+          <div className="w-10 h-10 rounded-full border-2 border-[#e85d04] flex items-center justify-center text-[#e85d04] bg-orange-50/50 shadow-2xs">
             <TableIcon size={20} />
           </div>
           <div>
@@ -304,10 +304,10 @@ export default function ReadingMastersPage() {
         </div>
       </div>
 
-      {/* ── Main Blue Card: New Data form (#0073b7) ── */}
+      {/* ── Main Blue Card: New Data form (#e85d04) ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-visible relative z-20">
         {/* Card Header */}
-        <div className="bg-[#0073b7] px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl shadow-xs">
+        <div className="bg-[#e85d04] px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl shadow-xs">
           <span>New Data form</span>
         </div>
 
@@ -325,7 +325,7 @@ export default function ReadingMastersPage() {
                 onChange={val => setSelectedType(val)}
                 options={gaugeTypes}
                 placeholder="Select an Option"
-                accentColor="blue"
+                accentColor="orange"
               />
             </div>
 
@@ -349,7 +349,7 @@ export default function ReadingMastersPage() {
                       ? "e.g. 50.0000"
                       : "Select an option first..."
                   }
-                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7] focus:border-[#0073b7] transition-colors shadow-2xs font-mono disabled:bg-surface-subtle disabled:cursor-not-allowed"
+                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04] transition-colors shadow-2xs font-mono disabled:bg-surface-subtle disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -357,7 +357,7 @@ export default function ReadingMastersPage() {
                 type="button"
                 onClick={handleAddRange}
                 disabled={!selectedType || !newRange.trim() || adding}
-                className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 bg-[#0073b7] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 bg-[#e85d04] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
                 {adding ? (
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -377,7 +377,7 @@ export default function ReadingMastersPage() {
                 <div className="flex items-center justify-between pb-3 text-xs text-text-muted">
                   <span className="font-medium text-text-secondary">
                     Registered Readings for{" "}
-                    <span className="text-[#0073b7] font-semibold">
+                    <span className="text-[#e85d04] font-semibold">
                       {selectedType}
                     </span>{" "}
                     ({readings.length})
@@ -409,9 +409,9 @@ export default function ReadingMastersPage() {
                 {/* The Reading Master Table Matching CalSoft layout */}
                 <div className="border border-border rounded-xl overflow-hidden shadow-2xs bg-white">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-[#222d32] text-white font-semibold">
+                    <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
                       <tr>
-                        <th className="px-6 py-2.5 uppercase tracking-wider text-center border-r border-[#374850] w-3/4">
+                        <th className="px-6 py-2.5 uppercase tracking-wider text-center border-r border-border w-3/4">
                           READING VALUE
                         </th>
                         <th className="px-6 py-2.5 uppercase tracking-wider text-center w-1/4">
@@ -424,7 +424,7 @@ export default function ReadingMastersPage() {
                         <tr>
                           <td colSpan={2} className="px-6 py-10 text-center text-text-muted">
                             <div className="flex items-center justify-center gap-2">
-                              <span className="w-4 h-4 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
+                              <span className="w-4 h-4 border-2 border-[#e85d04] border-t-transparent rounded-full animate-spin" />
                               <span>Loading reading values...</span>
                             </div>
                           </td>
@@ -443,7 +443,7 @@ export default function ReadingMastersPage() {
                         readings.map((r, idx) => (
                           <tr
                             key={r.id}
-                            className={`hover:bg-blue-50/40 transition-colors ${
+                            className={`hover:bg-orange-50/40 transition-colors ${
                               idx % 2 === 1 ? "bg-surface-subtle/30" : "bg-white"
                             }`}
                           >
@@ -476,7 +476,7 @@ export default function ReadingMastersPage() {
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(r.id)}
-                                  className="text-[#0073b7] hover:text-red-600 font-medium text-xs hover:underline transition-colors cursor-pointer"
+                                  className="text-[#e85d04] hover:text-red-600 font-medium text-xs hover:underline transition-colors cursor-pointer"
                                 >
                                   Delete
                                 </button>

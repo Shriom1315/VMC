@@ -12,7 +12,7 @@ interface CustomSelectProps {
   options: (string | CustomSelectOption)[];
   placeholder?: string;
   className?: string;
-  accentColor?: "blue" | "red";
+  accentColor?: "orange" | "red";
   disabled?: boolean;
   searchable?: boolean;
 }
@@ -23,7 +23,7 @@ export default function CustomSelect({
   options,
   placeholder = "Select an Option",
   className = "",
-  accentColor = "blue",
+  accentColor = "orange",
   disabled = false,
   searchable,
 }: CustomSelectProps) {
@@ -120,17 +120,17 @@ export default function CustomSelect({
   const activeHoverBg =
     accentColor === "red"
       ? "hover:bg-[#d9534f] hover:text-white"
-      : "hover:bg-[#0073b7] hover:text-white";
+      : "hover:bg-[#e85d04] hover:text-white";
 
   const selectedBg =
     accentColor === "red"
       ? "bg-red-50 text-[#d9534f] font-semibold"
-      : "bg-blue-50 text-[#0073b7] font-semibold";
+      : "bg-orange-50 text-[#e85d04] font-semibold";
 
   const borderColor =
     accentColor === "red"
       ? "focus:border-[#d9534f] focus:ring-1 focus:ring-[#d9534f]/30"
-      : "focus:border-[#0073b7] focus:ring-1 focus:ring-[#0073b7]/30";
+      : "focus:border-[#e85d04] focus:ring-1 focus:ring-[#e85d04]/30";
 
   return (
     <div
@@ -179,7 +179,7 @@ export default function CustomSelect({
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder="Search..."
-                className="w-full bg-white border border-gray-200 rounded px-2 py-1 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-blue-500"
+                className="w-full bg-white border border-gray-200 rounded px-2 py-1 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#e85d04]"
               />
             </div>
           )}

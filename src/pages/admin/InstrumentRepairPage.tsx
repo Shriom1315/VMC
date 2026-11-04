@@ -89,14 +89,14 @@ const inputCls = (isEdit: boolean) =>
   `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
     isEdit
       ? "focus:ring-red-600 focus:border-red-600"
-      : "focus:ring-[#0073b7] focus:border-[#0073b7]"
+      : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs`;
 
 const tableInputCls = (isEdit: boolean) =>
   `w-full bg-white border border-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 ${
     isEdit
       ? "focus:ring-red-600 focus:border-red-600"
-      : "focus:ring-[#0073b7] focus:border-[#0073b7]"
+      : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs font-mono`;
 
 const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
@@ -486,7 +486,7 @@ export default function InstrumentRepairPage() {
             className={`w-10 h-10 rounded-full border-2 flex items-center justify-center shadow-2xs ${
               formMode === "edit"
                 ? "border-red-600 text-red-600 bg-red-50/50"
-                : "border-[#0073b7] text-[#0073b7] bg-blue-50/50"
+                : "border-[#e85d04] text-[#e85d04] bg-orange-50/50"
             }`}
           >
             <Wrench size={20} />
@@ -506,7 +506,7 @@ export default function InstrumentRepairPage() {
           <button
             type="button"
             onClick={handleOpenNew}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#5cb85c] hover:bg-[#4cae4c] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
           >
             <Plus size={15} />
             New
@@ -514,7 +514,7 @@ export default function InstrumentRepairPage() {
         )}
       </div>
 
-      {/* ── Form Card (New: #0073b7 | Edit: #d9534f) ── */}
+      {/* ── Form Card (New: #e85d04 | Edit: #d9534f) ── */}
       {formMode && (
         <div
           ref={formRef}
@@ -523,7 +523,7 @@ export default function InstrumentRepairPage() {
           {/* Card Header Banner */}
           <div
             className={`px-5 py-3 text-white font-bold text-xs uppercase flex items-center justify-between tracking-wide rounded-t-xl ${
-              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#0073b7]"
+              formMode === "edit" ? "bg-[#d9534f]" : "bg-[#e85d04]"
             }`}
           >
             <span>
@@ -554,7 +554,7 @@ export default function InstrumentRepairPage() {
                   onChange={setGaugeName}
                   options={gaugeOptions}
                   placeholder="Select an Option"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
 
@@ -565,7 +565,7 @@ export default function InstrumentRepairPage() {
                   onChange={setClassName}
                   options={CLASS_OPTIONS}
                   placeholder="Select Class"
-                  accentColor={formMode === "edit" ? "red" : "blue"}
+                  accentColor={formMode === "edit" ? "red" : "orange"}
                 />
               </div>
 
@@ -630,15 +630,15 @@ export default function InstrumentRepairPage() {
             {/* Dynamic Matrix Sub-Table for Parts / Description */}
             <div className="border border-border rounded-xl overflow-hidden shadow-2xs">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-[#222d32] text-white font-semibold">
+                <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
                   <tr>
-                    <th className="px-4 py-2.5 uppercase tracking-wider text-left border-r border-[#374850] w-1/2">
+                    <th className="px-4 py-2.5 uppercase tracking-wider text-left border-r border-border w-1/2">
                       DESCRIPTION
                     </th>
-                    <th className="px-4 py-2.5 uppercase tracking-wider text-center border-r border-[#374850] w-1/6">
+                    <th className="px-4 py-2.5 uppercase tracking-wider text-center border-r border-border w-1/6">
                       RATE RS.
                     </th>
-                    <th className="px-4 py-2.5 uppercase tracking-wider text-center border-r border-[#374850] w-1/4">
+                    <th className="px-4 py-2.5 uppercase tracking-wider text-center border-r border-border w-1/4">
                       MAKE/ OTHER
                     </th>
                     <th className="px-3 py-2.5 text-center w-16">
@@ -733,7 +733,7 @@ export default function InstrumentRepairPage() {
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="px-6 py-2 bg-[#0073b7] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                    className="px-6 py-2 bg-[#e85d04] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                   >
                     Save
                   </button>
@@ -743,7 +743,7 @@ export default function InstrumentRepairPage() {
                       resetForm();
                       setFormMode(null);
                     }}
-                    className="px-5 py-2 bg-[#0073b7]/90 hover:bg-[#0073b7] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+                    className="px-5 py-2 bg-[#e85d04]/90 hover:bg-[#e85d04] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
                   >
                     Close
                   </button>
@@ -757,7 +757,7 @@ export default function InstrumentRepairPage() {
       {/* ── Data Table Card ── */}
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
         {/* Table Banner */}
-        <div className="bg-[#0073b7] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide">
+        <div className="bg-[#e85d04] px-5 py-3 text-white font-bold text-xs uppercase tracking-wide">
           <span>DATA TABLE</span>
         </div>
 
@@ -772,7 +772,7 @@ export default function InstrumentRepairPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7]"
+              className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -806,7 +806,7 @@ export default function InstrumentRepairPage() {
                   setCurrentPage(1);
                 }}
                 placeholder="Search instrument..."
-                className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#0073b7]"
+                className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
               />
               <Search
                 size={14}
@@ -819,45 +819,45 @@ export default function InstrumentRepairPage() {
         {/* The Main Data Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-[#222d32] text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
                 {visibleCols.includes("sysId") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center w-14">
+                  <th className="px-3 py-2.5 border-r border-border text-center w-14">
                     ID
                   </th>
                 )}
                 {visibleCols.includes("gaugeName") && (
-                  <th className="px-4 py-2.5 border-r border-[#374850] text-left">
+                  <th className="px-4 py-2.5 border-r border-border text-left">
                     GAUGE NAME
                   </th>
                 )}
                 {visibleCols.includes("className") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     CLASS
                   </th>
                 )}
                 {visibleCols.includes("make") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     MAKE
                   </th>
                 )}
                 {visibleCols.includes("range") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     RANGE
                   </th>
                 )}
                 {visibleCols.includes("leastCount") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     LEAST COUNT
                   </th>
                 )}
                 {visibleCols.includes("otherInfo") && (
-                  <th className="px-3 py-2.5 border-r border-[#374850] text-center">
+                  <th className="px-3 py-2.5 border-r border-border text-center">
                     OTHER INFO
                   </th>
                 )}
                 {visibleCols.includes("partsSummary") && (
-                  <th className="px-4 py-2.5 border-r border-[#374850] text-left">
+                  <th className="px-4 py-2.5 border-r border-border text-left">
                     PARTS & CHARGES
                   </th>
                 )}
@@ -869,7 +869,7 @@ export default function InstrumentRepairPage() {
                 <tr>
                   <td colSpan={visibleCols.length + 1} className="px-6 py-10 text-center text-text-muted">
                     <div className="flex items-center justify-center gap-2">
-                      <span className="w-4 h-4 border-2 border-[#0073b7] border-t-transparent rounded-full animate-spin" />
+                      <span className="w-4 h-4 border-2 border-[#e85d04] border-t-transparent rounded-full animate-spin" />
                       <span>Loading repair instruments...</span>
                     </div>
                   </td>
@@ -884,7 +884,7 @@ export default function InstrumentRepairPage() {
                 paginatedRecords.map((r, idx) => (
                   <tr
                     key={r.id}
-                    className={`hover:bg-blue-50/40 transition-colors ${
+                    className={`hover:bg-orange-50/40 transition-colors ${
                       editingId === r.id
                         ? "bg-red-50/50"
                         : idx % 2 === 1
@@ -936,7 +936,7 @@ export default function InstrumentRepairPage() {
                             <div key={pIdx} className="text-[11px] flex items-center justify-between gap-2">
                               <span className="font-medium text-text-primary">{p.description}</span>
                               {p.rate && (
-                                <span className="text-[#0073b7] font-semibold font-mono">
+                                <span className="text-[#e85d04] font-semibold font-mono">
                                   ₹{p.rate}
                                 </span>
                               )}
@@ -950,7 +950,7 @@ export default function InstrumentRepairPage() {
                         <button
                           type="button"
                           onClick={() => handleEditClick(r)}
-                          className="px-3 py-1 bg-[#0073b7] hover:bg-[#005a91] text-white text-[11px] font-semibold rounded transition-colors cursor-pointer shadow-2xs"
+                          className="px-3 py-1 bg-[#e85d04] hover:bg-[#005a91] text-white text-[11px] font-semibold rounded transition-colors cursor-pointer shadow-2xs"
                         >
                           Modify
                         </button>
@@ -993,7 +993,7 @@ export default function InstrumentRepairPage() {
                 onClick={() => setCurrentPage(pg)}
                 className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   currentPage === pg
-                    ? "bg-[#0073b7] text-white shadow-xs"
+                    ? "bg-[#e85d04] text-white shadow-xs"
                     : "border border-border bg-white hover:bg-surface-subtle text-text-primary"
                 }`}
               >

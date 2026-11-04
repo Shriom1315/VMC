@@ -193,7 +193,7 @@ export default function ExportToolbar({
                   type="checkbox"
                   checked={visible.includes(col.key)}
                   onChange={() => toggleColumn(col.key)}
-                  className="rounded border-border text-[#0073b7] focus:ring-[#0073b7]"
+                  className="rounded border-border text-[#e85d04] focus:ring-[#e85d04]"
                 />
                 <span className="truncate">{col.label}</span>
               </label>
