@@ -98,7 +98,7 @@ export default function TotalQuotationsPage() {
             <div className="relative">
               <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
               <input value={search} onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
-                className="border border-border rounded-md text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44" placeholder="Search..." />
+                className="border border-gray-300 rounded-md text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44" placeholder="Search..." />
             </div>
           </div>
         </div>
@@ -132,13 +132,13 @@ export default function TotalQuotationsPage() {
           <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length}</span>
           <div className="flex items-center gap-1">
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
+              className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
               <button key={pg} onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-brand-orange text-white border-brand-orange" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
             <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}
-              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
+              className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
           </div>
         </div>
       </div>

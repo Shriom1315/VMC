@@ -501,7 +501,7 @@ export default function BulkDataImportPage() {
       </div>
 
       {/* Target Master Info Banner */}
-      <div className="bg-white border border-border rounded-xl p-4 flex items-center justify-between shadow-sm">
+      <div className="bg-white border border-gray-300 rounded-xl p-4 flex items-center justify-between shadow-sm">
         <div className="flex items-start gap-3">
           <div className="p-2 rounded-lg bg-orange-50 text-brand-orange mt-0.5">
             <ShieldCheck size={18} />

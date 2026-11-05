@@ -38,7 +38,7 @@ export default function GSTReportPage() {
       <div className="flex items-center justify-between">
         <div><h1 className="text-lg font-semibold text-text-primary">Sales GST Report</h1><p className="text-xs text-text-secondary mt-0.5">Monthly GST summary for filing — CGST / SGST / IGST breakup</p></div>
         <div className="flex items-center gap-2">
-          <select value={month} onChange={e => setMonth(e.target.value)} className="border border-border rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange">
+          <select value={month} onChange={e => setMonth(e.target.value)} className="border border-gray-300 rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange">
             {MONTHS.map(m => <option key={m}>{m}</option>)}
           </select>
           <button

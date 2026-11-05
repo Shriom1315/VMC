@@ -42,7 +42,7 @@ export default function SearchAutocomplete() {
     <div className="relative hidden lg:block">
       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted w-3.5 h-3.5" />
       <input
-        className="bg-surface-muted border border-border rounded text-xs pl-8 pr-3 py-1.5 w-40 xl:w-52 text-text-primary placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-all"
+        className="bg-surface-muted border border-gray-300 rounded text-xs pl-8 pr-3 py-1.5 w-40 xl:w-52 text-text-primary placeholder-gray-500 text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-all"
         placeholder="Search..."
         type="text"
         value={query}
@@ -56,7 +56,7 @@ export default function SearchAutocomplete() {
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
-            className="absolute top-full left-0 w-full bg-white border border-border rounded shadow-lg z-[60] mt-1 overflow-hidden"
+            className="absolute top-full left-0 w-full bg-white border border-gray-300 rounded shadow-lg z-[60] mt-1 overflow-hidden"
           >
             <ul className="text-xs">
               {suggestions.map((term) => (

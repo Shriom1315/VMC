@@ -177,8 +177,8 @@ export default function ReceiptPage() {
   );
   const totalCollected = receipts.reduce((s, r) => s + r.amount, 0);
 
-  const fieldCls = "w-full border border-border rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1";
+  const fieldCls = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   if (loading) return <div className="flex items-center justify-center py-20"><div className="w-6 h-6 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" /></div>;
 
@@ -306,7 +306,7 @@ export default function ReceiptPage() {
           </div>
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-            <input value={search} onChange={e => setSearch(e.target.value)} className="border border-border rounded-md text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44" placeholder="Search..." />
+            <input value={search} onChange={e => setSearch(e.target.value)} className="border border-gray-300 rounded-md text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-orange w-44" placeholder="Search..." />
           </div>
         </div>
         <div className="overflow-x-auto">

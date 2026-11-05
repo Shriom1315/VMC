@@ -7,6 +7,7 @@ interface Props {
   form: Omit<InwardItem, "id" | "inwardBillId">;
   editingItemId: number | null;
   gaugeNames: string[];
+  readingMastersMap?: Record<string, number>;
   onChange: (field: keyof Omit<InwardItem, "id" | "inwardBillId">, value: any) => void;
   onSave: () => void;
   onUpdate: () => void;
@@ -27,16 +28,33 @@ function isSnapType(gaugeType: string): boolean {
   return SNAP_GAUGE_TYPES.has(gaugeType);
 }
 
-export default function InwardItemForm({ form, editingItemId, gaugeNames, onChange, onSave, onUpdate, onBack }: Props) {
+export default function InwardItemForm({ form, editingItemId, gaugeNames, readingMastersMap, onChange, onSave, onUpdate, onBack }: Props) {
   const [calcInfo, setCalcInfo] = useState<CalcResult | null>(null);
   // Grade Method: K and G entered directly
   const [kValue, setKValue] = useState("");
   const [gValue, setGValue] = useState("");
 
-  const f   = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const getFreqWarning = () => {
+    const raw = (form.calibFrequency || "").trim();
+    if (!raw) {
+      return { type: "warn", message: "Invalid frequency limit: Frequency is not set" };
+    }
+    const num = parseInt(raw.replace(/\D+/g, ""), 10);
+    if (isNaN(num) || num <= 0) {
+      return { type: "error", message: "Invalid frequency limit: Must be a positive number" };
+    }
+    const norm = (form.gaugeName || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
+    const max = readingMastersMap?.[norm];
+    if (max && num > max) {
+      return { type: "error", message: `Frequency limit exceeded: Max available is ${max}` };
+    }
+    return { type: "ok", message: `${num} checkpoints` };
+  };
+
+  const f   = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
   const s   = `${f} appearance-none cursor-pointer`;
-  const l   = "block text-xs font-medium text-text-secondary mb-1";
-  const inp = "w-full border border-border rounded px-2 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white";
+  const l   = "block text-xs font-semibold text-gray-800 mb-1";
+  const inp = "w-full border border-gray-300 rounded px-2 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white";
 
   // ── Auto-calculate: Tolerance Method ──────────────────────────────────────
   useEffect(() => {
@@ -137,19 +155,19 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-text-secondary whitespace-nowrap">Size (D)</span>
               <input value={form.size} onChange={e => onChange("size", e.target.value)}
-                className="w-24 border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white"
+                className="w-24 border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white"
                 placeholder="e.g. 50" />
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-text-secondary whitespace-nowrap">Upper Tolerance</span>
               <input value={form.upperTolerance} onChange={e => onChange("upperTolerance", e.target.value)}
-                className="w-28 border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white"
+                className="w-28 border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white"
                 placeholder="e.g. +0.350" />
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-text-secondary whitespace-nowrap">Lower Tolerance</span>
               <input value={form.lowerTolerance} onChange={e => onChange("lowerTolerance", e.target.value)}
-                className="w-28 border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white"
+                className="w-28 border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white"
                 placeholder="e.g. -0.350" />
             </div>
           </div>
@@ -259,7 +277,40 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, onChan
         </div>
 
         <div><label className={l}>Identi No.:</label><input value={form.identificationNo} onChange={e => onChange("identificationNo", e.target.value)} className={f} /></div>
-        <div><label className={l}>Cal.Freq:</label><input value={form.calibFrequency} onChange={e => onChange("calibFrequency", e.target.value)} className={f} /></div>
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className={l.replace("mb-1", "")}>Cal.Freq:</label>
+            {(() => {
+              const info = getFreqWarning();
+              if (info.type === "warn") {
+                return <span className="text-[10px] text-amber-600 font-semibold">⚠️ Not set</span>;
+              }
+              if (info.type === "error") {
+                return <span className="text-[10px] text-red-600 font-semibold">⚠️ {info.message.replace(/^.*:\s*/, "")}</span>;
+              }
+              return <span className="text-[10px] text-green-600 font-semibold">✓ {info.message}</span>;
+            })()}
+          </div>
+          <input
+            value={form.calibFrequency}
+            onChange={e => onChange("calibFrequency", e.target.value)}
+            className={`${f} ${
+              getFreqWarning().type === "warn"
+                ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500"
+                : getFreqWarning().type === "error"
+                ? "border-red-500 focus:border-red-600 focus:ring-red-500"
+                : ""
+            }`}
+            placeholder="e.g. 5"
+          />
+          {getFreqWarning().type !== "ok" && (
+            <p className={`text-[11px] mt-1 font-medium ${
+              getFreqWarning().type === "warn" ? "text-amber-700" : "text-red-600"
+            }`}>
+              {getFreqWarning().message}
+            </p>
+          )}
+        </div>
         <div><label className={l}>Make:</label><input value={form.make} onChange={e => onChange("make", e.target.value)} className={f} /></div>
 
         <div><label className={l}>Manf. SR. No:</label><input value={form.manuSrNo} onChange={e => onChange("manuSrNo", e.target.value)} className={f} /></div>

@@ -148,7 +148,7 @@ export default function FirmCreationPage() {
   }));
 
   const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04] transition-colors";
-  const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">
@@ -277,7 +277,7 @@ export default function FirmCreationPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -309,7 +309,7 @@ export default function FirmCreationPage() {
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="border border-border rounded text-xs pl-7 pr-3 py-1 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-full md:w-48"
+                  className="border border-gray-300 rounded text-xs pl-7 pr-3 py-1 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-full md:w-48"
                   placeholder=""
                 />
               </div>
@@ -370,13 +370,13 @@ export default function FirmCreationPage() {
           <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} entries</span>
           <div className="flex items-center gap-1">
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
+              className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
               <button key={pg} onClick={() => setCurrentPage(pg)}
                 className={`px-3 py-1 border rounded transition-colors ${currentPage === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
             <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}
-              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
+              className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
           </div>
         </div>
       </div>

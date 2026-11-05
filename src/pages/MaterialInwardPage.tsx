@@ -120,6 +120,7 @@ export default function MaterialInwardPage() {
   // ── Master data ──
   const [partyNames,        setPartyNames]        = useState<string[]>([]);
   const [gaugeNames,        setGaugeNames]        = useState<string[]>([]);
+  const [readingMastersMap, setReadingMastersMap] = useState<Record<string, number>>({});
   const [partyAddressMap,   setPartyAddressMap]   = useState<Record<string, string>>({});
   const [partyMap,          setPartyMap]          = useState<Record<string, { id: string; name: string }>>({});
   const [partyDetailsMap,   setPartyDetailsMap]   = useState<Record<string, any>>({});
@@ -157,6 +158,14 @@ export default function MaterialInwardPage() {
     });
     supabase.from("gauges").select("gauge_name").order("gauge_name").then(({ data }) => {
       setGaugeNames((data ?? []).map((r: any) => r.gauge_name));
+    });
+    supabase.from("reading_masters").select("gauge_type").then(({ data }) => {
+      const counts: Record<string, number> = {};
+      (data || []).forEach((r: any) => {
+        const k = (r.gauge_type || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
+        if (k) counts[k] = (counts[k] || 0) + 1;
+      });
+      setReadingMastersMap(counts);
     });
   }, []);
 
@@ -389,6 +398,25 @@ export default function MaterialInwardPage() {
   const handleItemSave = async () => {
     if (!itemForm.gaugeName || activeBillId === null) return;
     setItemError(null);
+
+    // Calibration frequency validation
+    const rawFreq = (itemForm.calibFrequency || "").trim();
+    if (!rawFreq) {
+      setItemError("Invalid frequency limit: Calibration frequency is not set. Please specify a frequency limit (e.g. 5).");
+      return;
+    }
+    const freqNum = parseInt(rawFreq.replace(/\D+/g, ""), 10);
+    if (isNaN(freqNum) || freqNum <= 0) {
+      setItemError("Invalid frequency limit: Calibration frequency must be a valid positive number.");
+      return;
+    }
+    const normGauge = (itemForm.gaugeName || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
+    const maxReadings = readingMastersMap[normGauge];
+    if (maxReadings && freqNum > maxReadings) {
+      setItemError(`Frequency limit exceeded: The entered frequency (${freqNum}) exceeds the available readings (${maxReadings}) in Reading Master for ${itemForm.gaugeName}.`);
+      return;
+    }
+
     let finalLabId = itemForm.labId?.trim();
     if (!finalLabId) {
       finalLabId = await generateNextLabId();
@@ -412,6 +440,26 @@ export default function MaterialInwardPage() {
 
   const handleItemUpdate = async () => {
     if (editingItemId === null || activeBillId === null) return;
+    setItemError(null);
+
+    // Calibration frequency validation
+    const rawFreq = (itemForm.calibFrequency || "").trim();
+    if (!rawFreq) {
+      setItemError("Invalid frequency limit: Calibration frequency is not set. Please specify a frequency limit (e.g. 5).");
+      return;
+    }
+    const freqNum = parseInt(rawFreq.replace(/\D+/g, ""), 10);
+    if (isNaN(freqNum) || freqNum <= 0) {
+      setItemError("Invalid frequency limit: Calibration frequency must be a valid positive number.");
+      return;
+    }
+    const normGauge = (itemForm.gaugeName || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
+    const maxReadings = readingMastersMap[normGauge];
+    if (maxReadings && freqNum > maxReadings) {
+      setItemError(`Frequency limit exceeded: The entered frequency (${freqNum}) exceeds the available readings (${maxReadings}) in Reading Master for ${itemForm.gaugeName}.`);
+      return;
+    }
+
     const payload = {
       gauge_name: itemForm.gaugeName, class: itemForm.class, gauge_type: itemForm.gaugeType,
       identification_no: itemForm.identificationNo, calib_frequency: itemForm.calibFrequency,
@@ -494,7 +542,7 @@ export default function MaterialInwardPage() {
       class: past.class || "No Type",
       gaugeType: past.gauge_type || "OD Limit Gauge",
       identificationNo: past.identification_no || "",
-      calibFrequency: past.calib_frequency || "6 mons.",
+      calibFrequency: past.calib_frequency || "",
       make: past.make || "",
       manuSrNo: past.manu_sr_no || "",
       process: past.process || "Calibration",
@@ -688,6 +736,7 @@ export default function MaterialInwardPage() {
             form={itemForm}
             editingItemId={editingItemId}
             gaugeNames={gaugeNames}
+            readingMastersMap={readingMastersMap}
             onChange={(field, value) => setItemForm(prev => ({ ...prev, [field]: value }))}
             onSave={handleItemSave}
             onUpdate={handleItemUpdate}
@@ -783,7 +832,7 @@ export default function MaterialInwardPage() {
               <select
                 value={itemRowsPerPage}
                 onChange={e => { setItemRowsPerPage(Number(e.target.value)); setItemPage(1); }}
-                className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+                className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>
@@ -796,7 +845,7 @@ export default function MaterialInwardPage() {
               <input
                 value={itemSearch}
                 onChange={e => { setItemSearch(e.target.value); setItemPage(1); }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
               />
             </div>
           </div>
@@ -887,11 +936,11 @@ export default function MaterialInwardPage() {
           <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
             <span>Showing {filteredItems.length === 0 ? 0 : (itemPage - 1) * itemRowsPerPage + 1} to {Math.min(itemPage * itemRowsPerPage, filteredItems.length)} of {filteredItems.length} entries</span>
             <div className="flex items-center gap-1">
-              <button onClick={() => setItemPage(p => Math.max(1, p - 1))} disabled={itemPage === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
+              <button onClick={() => setItemPage(p => Math.max(1, p - 1))} disabled={itemPage === 1} className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
               {Array.from({ length: Math.min(totalItemPages, 5) }, (_, i) => i + 1).map(pg => (
                 <button key={pg} onClick={() => setItemPage(pg)} className={`px-3 py-1 border rounded transition-colors ${itemPage === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
               ))}
-              <button onClick={() => setItemPage(p => Math.min(totalItemPages, p + 1))} disabled={itemPage === totalItemPages || totalItemPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
+              <button onClick={() => setItemPage(p => Math.min(totalItemPages, p + 1))} disabled={itemPage === totalItemPages || totalItemPages === 0} className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
             </div>
           </div>
         </div>
@@ -1005,7 +1054,7 @@ export default function MaterialInwardPage() {
               type="date"
               value={dateFrom}
               onChange={e => setDateFrom(e.target.value)}
-              className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+              className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -1014,7 +1063,7 @@ export default function MaterialInwardPage() {
               type="date"
               value={dateTo}
               onChange={e => setDateTo(e.target.value)}
-              className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+              className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             />
           </div>
           <button
@@ -1053,7 +1102,7 @@ export default function MaterialInwardPage() {
             <select
               value={rowsPerPage}
               onChange={e => { setRowsPerPage(Number(e.target.value)); setBillPage(1); }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -1076,7 +1125,7 @@ export default function MaterialInwardPage() {
               <input
                 value={billSearch}
                 onChange={e => { setBillSearch(e.target.value); setBillPage(1); }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search challan, party..."
               />
             </div>
@@ -1186,11 +1235,11 @@ export default function MaterialInwardPage() {
         <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
           <span>Showing {filteredBills.length === 0 ? 0 : (billPage - 1) * rowsPerPage + 1} to {Math.min(billPage * rowsPerPage, filteredBills.length)} of {filteredBills.length} entries</span>
           <div className="flex items-center gap-1">
-            <button onClick={() => setBillPage(p => Math.max(1, p - 1))} disabled={billPage === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
+            <button onClick={() => setBillPage(p => Math.max(1, p - 1))} disabled={billPage === 1} className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalBillPages, 5) }, (_, i) => i + 1).map(pg => (
               <button key={pg} onClick={() => setBillPage(pg)} className={`px-3 py-1 border rounded transition-colors ${billPage === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
-            <button onClick={() => setBillPage(p => Math.min(totalBillPages, p + 1))} disabled={billPage === totalBillPages || totalBillPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
+            <button onClick={() => setBillPage(p => Math.min(totalBillPages, p + 1))} disabled={billPage === totalBillPages || totalBillPages === 0} className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
           </div>
         </div>
       </div>

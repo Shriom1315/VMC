@@ -317,7 +317,7 @@ export default function ReadingMastersPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
             {/* Type selector */}
             <div className="lg:col-span-5">
-              <label className="block text-xs font-medium text-text-secondary mb-1.5">
+              <label className="block text-xs font-semibold text-gray-800 mb-1">
                 Type:
               </label>
               <CustomSelect
@@ -332,7 +332,7 @@ export default function ReadingMastersPage() {
             {/* New Range Input & Add Button */}
             <div className="lg:col-span-7 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
               <div className="flex-1">
-                <label className="block text-xs font-medium text-text-secondary mb-1.5">
+                <label className="block text-xs font-semibold text-gray-800 mb-1">
                   New Range:
                 </label>
                 <input
@@ -349,7 +349,7 @@ export default function ReadingMastersPage() {
                       ? "e.g. 50.0000"
                       : "Select an option first..."
                   }
-                  className="w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04] transition-colors shadow-2xs font-mono disabled:bg-surface-subtle disabled:cursor-not-allowed"
+                  className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04] transition-colors shadow-2xs font-mono disabled:bg-surface-subtle disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -407,7 +407,7 @@ export default function ReadingMastersPage() {
                 </div>
 
                 {/* The Reading Master Table Matching CalSoft layout */}
-                <div className="border border-border rounded-xl overflow-hidden shadow-2xs bg-white">
+                <div className="border border-gray-300 rounded-xl overflow-hidden shadow-2xs bg-white">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
                       <tr>

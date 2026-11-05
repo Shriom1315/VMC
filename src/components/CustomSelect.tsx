@@ -148,7 +148,7 @@ export default function CustomSelect({
       >
         <span
           className={`truncate block ${
-            !value ? "text-gray-400" : "text-gray-800 font-medium"
+            !value ? "text-gray-500" : "text-gray-900 font-semibold"
           }`}
         >
           {displayLabel}

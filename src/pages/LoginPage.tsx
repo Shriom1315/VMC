@@ -45,8 +45,8 @@ export default function LoginPage() {
     );
   }
 
-  const inputCls = "w-full border border-border rounded-lg px-3 py-2.5 text-sm text-text-primary bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange focus:border-brand-orange transition-colors placeholder-text-muted";
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
+  const inputCls = "w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm text-text-primary bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange focus:border-brand-orange transition-colors placeholder-gray-500 text-gray-900 font-medium";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   return (
     <div className="w-full px-4 py-12 md:py-16 flex items-center justify-center">

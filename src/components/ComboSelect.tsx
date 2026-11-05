@@ -120,7 +120,7 @@ export default function ComboSelect({
   const displayLabel = selectedMatch ? (selectedMatch.label || selectedMatch.value) : value;
   const displayValue = open ? query : displayLabel;
 
-  const base = `w-full bg-white border border-border rounded-lg px-3.5 py-2 text-sm text-text-primary
+  const base = `w-full bg-white border border-gray-300 rounded-lg px-3.5 py-2 text-sm text-text-primary
     shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange
     transition-all ${disabled ? "opacity-50 cursor-not-allowed bg-surface-muted" : "cursor-text"} ${className}`;
 
@@ -189,7 +189,7 @@ export default function ComboSelect({
       {open && !disabled && (
         <ul
           ref={listRef}
-          className="absolute z-50 left-0 right-0 top-full mt-1.5 bg-white border border-border rounded-xl shadow-xl max-h-60 overflow-y-auto py-1 divide-y divide-gray-50/80 ring-1 ring-black/5"
+          className="absolute z-50 left-0 right-0 top-full mt-1.5 bg-white border border-gray-300 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1 divide-y divide-gray-50/80 ring-1 ring-black/5"
         >
           {filtered.length === 0 ? (
             <li className="px-4 py-3 text-xs text-text-muted italic flex items-center justify-between">

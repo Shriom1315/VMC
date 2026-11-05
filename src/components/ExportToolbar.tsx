@@ -141,7 +141,7 @@ export default function ExportToolbar({
   };
 
   const btnCls =
-    "inline-flex items-center justify-center gap-1 text-[11px] font-medium px-2.5 py-1.5 bg-white border border-border rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-subtle transition-colors shadow-2xs cursor-pointer select-none whitespace-nowrap";
+    "inline-flex items-center justify-center gap-1 text-[11px] font-medium px-2.5 py-1.5 bg-white border border-gray-300 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-subtle transition-colors shadow-2xs cursor-pointer select-none whitespace-nowrap";
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
@@ -180,7 +180,7 @@ export default function ExportToolbar({
           />
         </button>
         {showColMenu && (
-          <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 bg-white border border-border rounded-xl shadow-lg z-50 min-w-[180px] max-h-64 overflow-y-auto py-1 animate-fadeIn">
+          <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 bg-white border border-gray-300 rounded-xl shadow-lg z-50 min-w-[180px] max-h-64 overflow-y-auto py-1 animate-fadeIn">
             <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-text-muted border-b border-border tracking-wider">
               Toggle Columns
             </div>

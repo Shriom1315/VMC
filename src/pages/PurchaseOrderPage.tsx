@@ -314,9 +314,9 @@ export default function PurchaseOrderPage() {
     doc.save(`${poNumber}.pdf`);
   };
 
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1";
-  const inputCls = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const readonlyCls = "w-full bg-surface-muted border border-border rounded-md px-3 py-2 text-sm text-text-secondary cursor-not-allowed font-mono";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
+  const inputCls = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const readonlyCls = "w-full bg-surface-muted border border-gray-300 rounded-md px-3 py-2 text-sm text-text-secondary cursor-not-allowed font-mono";
   const thCls = "px-3 py-2.5 text-xs font-medium text-text-secondary border-r border-border last:border-r-0";
 
   return (
@@ -382,7 +382,7 @@ export default function PurchaseOrderPage() {
                     const found = quotationsList.find(q => String(q.id) === val);
                     if (found) loadQuotationData(found);
                   }}
-                  className="w-full border border-border rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange h-[38px]"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange h-[38px]"
                 >
                   <option value="">-- Select Quotation --</option>
                   {quotationsList.map(q => (

@@ -432,8 +432,8 @@ export default function DispatchPage() {
     return parties.find(p => p.id === currentDispatch.party_id);
   }, [currentDispatch, parties]);
 
-  const inputCls = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1";
+  const inputCls = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   if (loading) {
     return (
@@ -716,7 +716,7 @@ export default function DispatchPage() {
           <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
             <div className="flex items-center gap-2">
               <span className="text-text-secondary">Show</span>
-              <select className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs">
+              <select className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs">
                 <option>10</option>
                 <option>25</option>
                 <option>50</option>
@@ -729,7 +729,7 @@ export default function DispatchPage() {
                 value={detailSearchOutward}
                 onChange={e => setDetailSearchOutward(e.target.value)}
                 placeholder="Search gauges..."
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
               />
             </div>
           </div>
@@ -840,7 +840,7 @@ export default function DispatchPage() {
                 value={detailSearchInward}
                 onChange={e => setDetailSearchInward(e.target.value)}
                 placeholder="Search gauges..."
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-red-600 w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-red-600 w-48"
               />
             </div>
           </div>
@@ -1035,7 +1035,7 @@ export default function DispatchPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -1061,7 +1061,7 @@ export default function DispatchPage() {
                   setSearchTerm(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search outward..."
               />
             </div>
@@ -1146,7 +1146,7 @@ export default function DispatchPage() {
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors"
+              className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors"
             >
               Previous
             </button>
@@ -1168,7 +1168,7 @@ export default function DispatchPage() {
             <button
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages || totalPages === 0}
-              className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors"
+              className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors"
             >
               Next
             </button>

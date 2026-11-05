@@ -166,8 +166,8 @@ export default function CreateJobModal({ bill, item, onClose, onSaved }: Props) 
     onClose();
   };
 
-  const f = "w-full border border-border rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const l = "block text-xs font-medium text-text-secondary mb-1";
+  const f = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const l = "block text-xs font-semibold text-gray-800 mb-1";
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/40" onClick={onClose}>
@@ -203,27 +203,27 @@ export default function CreateJobModal({ bill, item, onClose, onSaved }: Props) 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={l}>Gauge Name</label>
-              <input value={item.gaugeName} readOnly className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
+              <input value={item.gaugeName} readOnly className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
             </div>
             <div>
               <label className={l}>Identification No.</label>
-              <input value={item.identificationNo} readOnly className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
+              <input value={item.identificationNo} readOnly className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
             </div>
             <div>
               <label className={l}>Client Name</label>
-              <input value={bill.clientName} readOnly className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
+              <input value={bill.clientName} readOnly className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
             </div>
             <div>
               <label className={l}>DC No.</label>
-              <input value={bill.clientDcNo} readOnly className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
+              <input value={bill.clientDcNo} readOnly className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
             </div>
             <div>
               <label className={l}>Process</label>
-              <input value={item.process} readOnly className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
+              <input value={item.process} readOnly className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
             </div>
             <div>
               <label className={l}>Specification</label>
-              <input value={item.specification} readOnly className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
+              <input value={item.specification} readOnly className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed" />
             </div>
           </div>
 

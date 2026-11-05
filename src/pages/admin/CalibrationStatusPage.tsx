@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { useState, useEffect } from "react";
-import { Search, Table as TableIcon, Printer, ArrowLeft, Plus, Trash2, Mail, ExternalLink, Check, ChevronDown, Tag } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Search, Table as TableIcon, Printer, ArrowLeft, Plus, Trash2, Mail, ExternalLink, Check, ChevronDown, Tag, AlertCircle } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useAuth, can } from "../../context/AuthContext";
@@ -122,16 +123,16 @@ interface ObsRow {
 // ─── Columns for ExportToolbar ────────────────────────────────────────────────
 
 const TABLE_COLS: ColumnDef[] = [
-  { key: "sn",               label: "SN" },
-  { key: "sysId",            label: "SYS.ID" },
-  { key: "iwn",              label: "IWN" },
-  { key: "coName",           label: "CO. NAME" },
-  { key: "labId",            label: "LAB ID" },
-  { key: "name",             label: "NAME" },
-  { key: "specification",    label: "SPECIFICATION" },
-  { key: "srNo",             label: "SR NO" },
+  { key: "sn", label: "SN" },
+  { key: "sysId", label: "SYS.ID" },
+  { key: "iwn", label: "IWN" },
+  { key: "coName", label: "CO. NAME" },
+  { key: "labId", label: "LAB ID" },
+  { key: "name", label: "NAME" },
+  { key: "specification", label: "SPECIFICATION" },
+  { key: "srNo", label: "SR NO" },
   { key: "identificationNo", label: "IDENTIFICATION NO" },
-  { key: "process",          label: "PROCESS" },
+  { key: "process", label: "PROCESS" },
 ];
 
 function sanitizePdfText(str: string): string {
@@ -221,8 +222,31 @@ export default function CalibrationStatusPage() {
   const { user } = useAuth();
   const today = new Date().toISOString().split("T")[0];
 
+  // Search parameters for browser history navigation synchronization
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlSubview = searchParams.get("subview") as ("table" | "form" | "datasheet" | "certificate" | null);
+
   // Active View mode: "table" (Certificate Master), "form" (NABL/NON NABL Form), "datasheet", "certificate"
-  const [view, setView] = useState<"table" | "form" | "datasheet" | "certificate">("table");
+  const [view, setViewState] = useState<"table" | "form" | "datasheet" | "certificate">(urlSubview || "table");
+
+  // Keep view in sync when browser Back / Forward is clicked
+  useEffect(() => {
+    if (urlSubview && ["table", "form", "datasheet", "certificate"].includes(urlSubview)) {
+      setViewState(urlSubview);
+    } else {
+      setViewState("table");
+    }
+  }, [urlSubview]);
+
+  const changeView = (nextView: "table" | "form" | "datasheet" | "certificate") => {
+    setViewState(nextView);
+    if (nextView === "table") {
+      setSearchParams({}, { replace: false });
+    } else {
+      setSearchParams({ subview: nextView }, { replace: false });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const [formType, setFormType] = useState<"nabl" | "non_nabl">("nabl");
 
   // Filter mode in table view: "new" (Pending) or "view" (Generated Certificates)
@@ -291,7 +315,9 @@ export default function CalibrationStatusPage() {
   const [fNomenclature, setFNomenclature] = useState("");
   const [fIdentNo, setFIdentNo] = useState("");
   const [fSerialNo, setFSerialNo] = useState("");
-  const [fFreq, setFFreq] = useState("6 mons.");
+  const [fFreq, setFFreq] = useState("");
+  const [gaugeMasterDims, setGaugeMasterDims] = useState<string[]>([]);
+  const [freqWarning, setFreqWarning] = useState<string | null>(null);
   const [fLabId, setFLabId] = useState("");
   const [fSpec, setFSpec] = useState("");
   const [fTemp, setFTemp] = useState("20°C ± 2°C & Humidity 40 to 60 % Rh.");
@@ -312,9 +338,9 @@ export default function CalibrationStatusPage() {
 
   // Observations
   const [obsRows, setObsRows] = useState<ObsRow[]>([
-    { dim: "0",   r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "20",  r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "50",  r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "0", r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "20", r1: "", r2: "", r3: "", actual: "", error: "" },
+    { dim: "50", r1: "", r2: "", r3: "", actual: "", error: "" },
     { dim: "100", r1: "", r2: "", r3: "", actual: "", error: "" },
     { dim: "150", r1: "", r2: "", r3: "", actual: "", error: "" },
     { dim: "200", r1: "", r2: "", r3: "", actual: "", error: "" },
@@ -440,7 +466,7 @@ export default function CalibrationStatusPage() {
           srNo: r.manu_sr_no || "—",
           identificationNo: r.identification_no || "—",
           process: r.process ? (r.process.includes("NABL") ? r.process : `NABL ${r.process}`) : "NABL Calibration",
-          calibFrequency: r.calib_frequency || "6 mons.",
+          calibFrequency: r.calib_frequency ? String(r.calib_frequency).trim() : "",
           unit: r.unit || "mm",
           calibLocation: r.calib_location || "Permanent Facility",
           calibUnder: r.calib_under || "NABL",
@@ -529,8 +555,83 @@ export default function CalibrationStatusPage() {
     process: r.process,
   }));
 
+  // ── Helper: Parse count from calibFrequency (e.g. "5", "5 nos" -> 5) ──
+  const parseFreqCount = (val?: string): number => {
+    if (!val) return 0;
+    const match = String(val).trim().match(/\d+/);
+    if (!match) return 0;
+    const n = parseInt(match[0], 10);
+    return isNaN(n) ? 0 : n;
+  };
+
+  // ── Helper: Normalize gauge names for robust matching ──
+  const normalizeGaugeName = (s: string) => {
+    return (s || "")
+      .toLowerCase()
+      .replace(/guage/g, "gauge")
+      .replace(/[^a-z0-9]/g, "")
+      .trim();
+  };
+
+  // ── Helper: Fetch master readings for gauge from reading_masters ──
+  const fetchMasterReadingsForGauge = async (gaugeName: string, altName?: string): Promise<string[]> => {
+    try {
+      const { data, error } = await supabase
+        .from("reading_masters")
+        .select("*");
+
+      if (error || !data || data.length === 0) return [];
+
+      const t1 = normalizeGaugeName(gaugeName);
+      const t2 = normalizeGaugeName(altName || "");
+
+      // 1. Exact normalized match
+      let matched = data.filter((item: any) => {
+        const mg = normalizeGaugeName(item.gauge_type);
+        return mg && (mg === t1 || (t2 && mg === t2));
+      });
+
+      // 2. Substring match if no exact match found
+      if (matched.length === 0) {
+        matched = data.filter((item: any) => {
+          const mg = normalizeGaugeName(item.gauge_type);
+          if (!mg) return false;
+          return (t1 && (t1.includes(mg) || mg.includes(t1))) || (t2 && (t2.includes(mg) || mg.includes(t2)));
+        });
+      }
+
+      if (matched.length === 0) return [];
+
+      const parseNumeric = (val: string): number => {
+        if (!val) return 0;
+        const num = parseFloat(String(val).replace(/,/g, "").trim());
+        return isNaN(num) ? 0 : num;
+      };
+
+      // Sort ascending by numeric value
+      matched.sort((a: any, b: any) => {
+        const valA = a.parameter_name || a.nominal_value || "";
+        const valB = b.parameter_name || b.nominal_value || "";
+        return parseNumeric(valA) - parseNumeric(valB);
+      });
+
+      // Format dimension values cleanly (e.g. "0.0000" -> "0", "20.0000" -> "20", "0.025" -> "0.025")
+      return matched.map((item: any) => {
+        const raw = (item.parameter_name || item.nominal_value || "").trim();
+        const num = parseNumeric(raw);
+        if (raw !== "" && !isNaN(num)) {
+          return num % 1 === 0 ? String(num) : String(parseFloat(num.toFixed(4)));
+        }
+        return raw;
+      });
+    } catch (err) {
+      console.error("Failed to fetch reading masters for gauge:", err);
+      return [];
+    }
+  };
+
   // ── Open NABL / NON NABL Form (Images 3 & 4) ──
-  const handleOpenCertificateForm = (row: InwardGaugeRow, type: "nabl" | "non_nabl") => {
+  const handleOpenCertificateForm = async (row: InwardGaugeRow, type: "nabl" | "non_nabl") => {
     setSelectedRow(row);
     setFormType(type);
 
@@ -540,7 +641,7 @@ export default function CalibrationStatusPage() {
     setFNomenclature(row.name);
     setFIdentNo(row.identificationNo !== "—" ? row.identificationNo : "");
     setFSerialNo(row.srNo !== "—" ? row.srNo : "");
-    setFFreq(row.calibFrequency || "6 mons.");
+    setFFreq(row.calibFrequency || "");
     setFLabId(row.labId !== "—" ? row.labId : "");
     setFSpec(row.specification !== "—" ? row.specification : "");
     setFTemp("20°C ± 2°C & Humidity 40 to 60 % Rh.");
@@ -555,15 +656,67 @@ export default function CalibrationStatusPage() {
     setFRemark("");
     setFCalibratedBy("Kiran Patil");
 
-    // Default dimension observation checkpoints
-    const defaultDims = ["0", "20", "50", "100", "150", "200", "300"];
-    setObsRows(defaultDims.map(d => ({ dim: d, r1: "", r2: "", r3: "", actual: "", error: "" })));
+    // Dynamic checkpoint population from reading_masters and Cal.Freq
+    const masterDims = await fetchMasterReadingsForGauge(row.gaugeName, row.name);
+    setGaugeMasterDims(masterDims);
+
+    const rawFreq = (row.calibFrequency || "").trim();
+    const freqCount = parseFreqCount(rawFreq);
+
+    if (!rawFreq || freqCount <= 0) {
+      setFreqWarning("Invalid frequency limit: Calibration frequency is not set for this gauge. Please specify a frequency limit (e.g. 5).");
+    } else if (masterDims.length > 0 && freqCount > masterDims.length) {
+      setFreqWarning(`Frequency limit exceeded: The entered frequency (${freqCount}) exceeds the ${masterDims.length} readings registered in Reading Master for ${row.name}. Sliced to maximum available (${masterDims.length}) checkpoints.`);
+    } else {
+      setFreqWarning(null);
+    }
+
+    let initialDims: string[] = [];
+    if (masterDims.length > 0) {
+      // If user provided a frequency count (e.g. 5), take first N rows; otherwise take all
+      initialDims = freqCount > 0 ? masterDims.slice(0, freqCount) : masterDims;
+    } else {
+      const fallbackDims = ["0", "20", "50", "100", "150", "200", "300"];
+      initialDims = freqCount > 0 ? fallbackDims.slice(0, freqCount) : fallbackDims;
+    }
+
+    setObsRows(initialDims.map(d => ({ dim: d, r1: "", r2: "", r3: "", actual: "", error: "" })));
     setFParallelism("");
     setFFlatness("");
     setTypeAReadings(["", "", "", "", ""]);
 
-    setView("form");
+    changeView("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ── Handle Frequency Change inside Form (Dynamically re-slices observations) ──
+  const handleFreqChange = (newFreqVal: string) => {
+    setFFreq(newFreqVal);
+    const trimmed = newFreqVal.trim();
+    const n = parseFreqCount(trimmed);
+
+    if (!trimmed || n <= 0) {
+      setFreqWarning("Invalid frequency limit: Calibration frequency is not set or cannot be 0. Please specify a valid frequency limit (e.g. 5).");
+    } else if (gaugeMasterDims.length > 0 && n > gaugeMasterDims.length) {
+      setFreqWarning(`Frequency limit exceeded: The entered frequency (${n}) exceeds the ${gaugeMasterDims.length} readings available in Reading Master for this gauge.`);
+    } else {
+      setFreqWarning(null);
+    }
+
+    if (n > 0) {
+      const baseList = gaugeMasterDims.length > 0
+        ? gaugeMasterDims
+        : ["0", "20", "50", "100", "150", "200", "300"];
+      const targetDims = baseList.slice(0, n);
+      setObsRows(prev => {
+        return targetDims.map((dim, idx) => {
+          if (prev[idx]) {
+            return { ...prev[idx], dim: prev[idx].dim || dim };
+          }
+          return { dim, r1: "", r2: "", r3: "", actual: "", error: "" };
+        });
+      });
+    }
   };
 
   // ── Live Calculation in Observation Rows ──
@@ -631,7 +784,7 @@ export default function CalibrationStatusPage() {
   // ── Open Calibration Data Sheet (Image 2) ──
   const handleOpenDatasheet = (row: InwardGaugeRow) => {
     setSelectedRow(row);
-    setView("datasheet");
+    changeView("datasheet");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -642,11 +795,11 @@ export default function CalibrationStatusPage() {
     const coName = r?.coName && r.coName !== "—" ? r.coName : (clientP?.name || "VIKRAMADITYA METROLOGY CENTRE LLP");
     const coAddr = r?.clientAddress || clientP?.address || "Plot No. A-15/1, Near Ultratech M.I.D.C. Shiroli (P), Kolhapur 416 122";
 
-    const eqList = fEquipmentUsed.length > 0 
-      ? fEquipmentUsed 
+    const eqList = fEquipmentUsed.length > 0
+      ? fEquipmentUsed
       : (r?.calibJob?.standardEquipment && r.calibJob.standardEquipment.length > 0
-          ? r.calibJob.standardEquipment
-          : ["LONG SLIP GAUGE BOX", "SURFACE PLATE"]);
+        ? r.calibJob.standardEquipment
+        : ["LONG SLIP GAUGE BOX", "SURFACE PLATE"]);
 
     return {
       labId: fLabId || r?.labId || "26103366",
@@ -699,13 +852,20 @@ export default function CalibrationStatusPage() {
     setPrevView(from);
     const job = row.calibJob ? { ...row.calibJob, obsRows: obsRows } : buildJobFromRow(row);
     setActiveCertJob(job);
-    setView("certificate");
+    changeView("certificate");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // ── Save Certificate & Generate ──
   const handleSaveCertificate = async () => {
     if (!selectedRow) return;
+
+    const n = parseFreqCount(fFreq);
+    if (!fFreq.trim() || n <= 0) {
+      alert("Invalid frequency limit: Calibration frequency is not set. Please set a valid calibration frequency limit (e.g. 5).");
+      return;
+    }
+
     setSavingCert(true);
     try {
       const certSeq = Math.floor(1000 + Math.random() * 9000);
@@ -777,7 +937,7 @@ export default function CalibrationStatusPage() {
       };
       setActiveCertJob(fullJob);
       setPrevView("table");
-      setView("certificate");
+      changeView("certificate");
       setFilterMode("view");
       setActiveFilter({
         mode: "view",
@@ -797,12 +957,22 @@ export default function CalibrationStatusPage() {
     return (
       <div className="bg-white min-h-screen">
         <div className="print:hidden p-4 border-b border-border flex items-center justify-between bg-surface-subtle sticky top-0 z-20 shadow-xs">
-          <button
-            onClick={() => setView(prevView)}
-            className="border border-border text-text-secondary text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5"
-          >
-            <ArrowLeft size={14} /> Back
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => changeView(prevView)}
+              className="border border-gray-300 bg-white text-gray-800 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5 shadow-2xs"
+            >
+              <ArrowLeft size={14} /> Back to {prevView === "form" ? "Certificate Form" : "Certificate Master"}
+            </button>
+            {prevView === "form" && (
+              <button
+                onClick={() => changeView("table")}
+                className="border border-gray-300 bg-white text-gray-800 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5 shadow-2xs"
+              >
+                Back to Certificate Master
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-5">
             <label className="flex items-center gap-2 text-xs font-semibold text-text-secondary cursor-pointer select-none bg-white px-3 py-1.5 rounded-lg border border-border">
               <input
@@ -876,8 +1046,8 @@ export default function CalibrationStatusPage() {
       <div className="bg-white min-h-screen">
         <div className="print:hidden p-4 border-b border-border flex items-center justify-between bg-surface-subtle">
           <button
-            onClick={() => setView("table")}
-            className="border border-border text-text-secondary text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5"
+            onClick={() => changeView("table")}
+            className="border border-gray-300 bg-white text-gray-800 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-surface-muted transition-colors flex items-center gap-1.5 shadow-2xs"
           >
             <ArrowLeft size={14} /> Back to Certificate Master
           </button>
@@ -925,17 +1095,17 @@ export default function CalibrationStatusPage() {
                 const job = buildJobFromRow(selectedRow);
                 setActiveCertJob(job);
                 setPrevView("form");
-                setView("certificate");
+                changeView("certificate");
               }}
               className="bg-brand-orange hover:bg-orange-600 text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
             >
               <Printer size={13} /> View Certificate (PH)
             </button>
             <button
-              onClick={() => setView("table")}
-              className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-sm"
+              onClick={() => changeView("table")}
+              className="border border-gray-300 bg-white hover:bg-surface-muted text-gray-800 text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-2xs flex items-center gap-1.5"
             >
-              Go Back
+              <ArrowLeft size={14} /> Back to Certificate Master
             </button>
           </div>
         </div>
@@ -975,7 +1145,7 @@ export default function CalibrationStatusPage() {
                   type="date"
                   value={fIssueDate}
                   onChange={e => setFIssueDate(e.target.value)}
-                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div className="flex items-center">
@@ -984,7 +1154,7 @@ export default function CalibrationStatusPage() {
                   type="date"
                   value={fCalibDate}
                   onChange={e => setFCalibDate(e.target.value)}
-                  className="border border-border rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
             </div>
@@ -1008,7 +1178,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fNomenclature}
                   onChange={e => setFNomenclature(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1016,7 +1186,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fIdentNo}
                   onChange={e => setFIdentNo(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1024,23 +1194,40 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fSerialNo}
                   onChange={e => setFSerialNo(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
-                <label className="block text-text-muted font-medium mb-1">Calibration Freq.:</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-text-muted font-medium">Calibration Freq.:</label>
+                  {freqWarning && (
+                    <span className="text-[10px] font-semibold text-amber-700 flex items-center gap-0.5">
+                      ⚠️ Limit Notice
+                    </span>
+                  )}
+                </div>
                 <input
                   value={fFreq}
-                  onChange={e => setFFreq(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  onChange={e => handleFreqChange(e.target.value)}
+                  className={`w-full border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 ${
+                    freqWarning
+                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500"
+                      : "border-gray-300 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                  }`}
+                  placeholder="e.g. 5"
                 />
+                {freqWarning && (
+                  <p className="text-[11px] text-amber-700 font-medium mt-1">
+                    {freqWarning}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-text-muted font-medium mb-1">LAB ID:</label>
                 <input
                   value={fLabId}
                   onChange={e => setFLabId(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white font-mono font-bold text-[#e85d04] focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white font-mono font-bold text-[#e85d04] focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1048,7 +1235,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fSpec}
                   onChange={e => setFSpec(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1056,7 +1243,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fTemp}
                   onChange={e => setFTemp(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1065,7 +1252,7 @@ export default function CalibrationStatusPage() {
                   <input
                     value={fScopeId}
                     onChange={e => setFScopeId(e.target.value)}
-                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                    className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                   />
                 </div>
                 <div>
@@ -1073,7 +1260,7 @@ export default function CalibrationStatusPage() {
                   <input
                     value={fUncertainty}
                     onChange={e => setFUncertainty(e.target.value)}
-                    className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                    className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                   />
                 </div>
               </div>
@@ -1098,7 +1285,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fCondition}
                   onChange={e => setFCondition(e.target.value)}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
@@ -1107,7 +1294,7 @@ export default function CalibrationStatusPage() {
                   value={fRemark}
                   onChange={e => setFRemark(e.target.value)}
                   rows={2}
-                  className="w-full border border-border rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                   placeholder="Additional remarks..."
                 />
               </div>
@@ -1184,6 +1371,17 @@ export default function CalibrationStatusPage() {
               </button>
             </div>
           </div>
+
+          {/* Frequency Warning Alert Banner */}
+          {freqWarning && (
+            <div className="mx-4 mt-3 bg-amber-50 border border-amber-300 rounded-lg p-3 flex items-start gap-2.5 shadow-xs">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-xs font-bold text-amber-900">Calibration Frequency Notice</p>
+                <p className="text-xs text-amber-800 mt-0.5">{freqWarning}</p>
+              </div>
+            </div>
+          )}
 
           <div className="p-4 overflow-x-auto">
             <table className="w-full text-center text-xs min-w-[850px] border border-gray-300">
@@ -1335,7 +1533,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fParallelism}
                   onChange={e => setFParallelism(e.target.value)}
-                  className="w-24 border border-border rounded px-2 py-1 text-xs bg-white"
+                  className="w-24 border border-gray-300 rounded px-2 py-1 text-xs bg-white"
                   placeholder="μm"
                 />
                 <span>μm.</span>
@@ -1345,7 +1543,7 @@ export default function CalibrationStatusPage() {
                 <input
                   value={fFlatness}
                   onChange={e => setFFlatness(e.target.value)}
-                  className="w-24 border border-border rounded px-2 py-1 text-xs bg-white"
+                  className="w-24 border border-gray-300 rounded px-2 py-1 text-xs bg-white"
                   placeholder="μm"
                 />
                 <span>μm.</span>
@@ -1406,7 +1604,7 @@ export default function CalibrationStatusPage() {
                     const job = buildJobFromRow(selectedRow);
                     setActiveCertJob(job);
                     setPrevView("form");
-                    setView("certificate");
+                    changeView("certificate");
                   }}
                   className="bg-brand-orange hover:bg-orange-600 text-white font-semibold text-xs px-4 py-2 rounded transition-colors shadow-sm flex items-center gap-1.5"
                 >
@@ -1422,10 +1620,10 @@ export default function CalibrationStatusPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setView("table")}
-                  className="bg-gray-600 hover:bg-gray-700 text-white font-semibold text-xs px-5 py-2 rounded transition-colors shadow-sm"
+                  onClick={() => changeView("table")}
+                  className="border border-gray-300 bg-white hover:bg-surface-muted text-gray-800 font-semibold text-xs px-5 py-2 rounded-lg transition-colors shadow-2xs flex items-center gap-1.5"
                 >
-                  Go Back
+                  <ArrowLeft size={14} /> Back to Certificate Master
                 </button>
               </div>
             </div>
@@ -1493,7 +1691,7 @@ export default function CalibrationStatusPage() {
           </div>
           <div className="p-4 space-y-3 text-xs bg-surface-subtle/40">
             <div>
-              <label className="block text-text-secondary font-medium mb-1">Company Name*:</label>
+              <label className="block text-gray-800 font-semibold mb-1">Company Name*:</label>
               <ComboSelect
                 value={newCompany}
                 onChange={setNewCompany}
@@ -1502,7 +1700,7 @@ export default function CalibrationStatusPage() {
               />
             </div>
             <div>
-              <label className="block text-text-secondary font-medium mb-1">Guage Name*:</label>
+              <label className="block text-gray-800 font-semibold mb-1">Guage Name*:</label>
               <ComboSelect
                 value={newGauge}
                 onChange={setNewGauge}
@@ -1512,30 +1710,30 @@ export default function CalibrationStatusPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
               <div>
-                <label className="block text-text-secondary font-medium mb-1">From*:</label>
+                <label className="block text-gray-800 font-semibold mb-1">From*:</label>
                 <input
                   type="date"
                   value={newFrom}
                   onChange={e => setNewFrom(e.target.value)}
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
-                <label className="block text-text-secondary font-medium mb-1">To*:</label>
+                <label className="block text-gray-800 font-semibold mb-1">To*:</label>
                 <input
                   type="date"
                   value={newTo}
                   onChange={e => setNewTo(e.target.value)}
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
               <div>
-                <label className="block text-text-secondary font-medium mb-1">LAB ID:</label>
+                <label className="block text-gray-800 font-semibold mb-1">LAB ID:</label>
                 <input
                   value={newLabId}
                   onChange={e => setNewLabId(e.target.value)}
                   placeholder="Enter LAB ID"
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                  className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
             </div>
@@ -1569,7 +1767,7 @@ export default function CalibrationStatusPage() {
           </div>
           <div className="p-4 space-y-3 text-xs bg-surface-subtle/40">
             <div>
-              <label className="block text-text-secondary font-medium mb-1">Company Name*:</label>
+              <label className="block text-gray-800 font-semibold mb-1">Company Name*:</label>
               <ComboSelect
                 value={viewCompany}
                 onChange={setViewCompany}
@@ -1578,7 +1776,7 @@ export default function CalibrationStatusPage() {
               />
             </div>
             <div>
-              <label className="block text-text-secondary font-medium mb-1">Guage Name*:</label>
+              <label className="block text-gray-800 font-semibold mb-1">Guage Name*:</label>
               <ComboSelect
                 value={viewGauge}
                 onChange={setViewGauge}
@@ -1588,30 +1786,30 @@ export default function CalibrationStatusPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
               <div>
-                <label className="block text-text-secondary font-medium mb-1">From*:</label>
+                <label className="block text-gray-800 font-semibold mb-1">From*:</label>
                 <input
                   type="date"
                   value={viewFrom}
                   onChange={e => setViewFrom(e.target.value)}
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
               </div>
               <div>
-                <label className="block text-text-secondary font-medium mb-1">To*:</label>
+                <label className="block text-gray-800 font-semibold mb-1">To*:</label>
                 <input
                   type="date"
                   value={viewTo}
                   onChange={e => setViewTo(e.target.value)}
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
               </div>
               <div>
-                <label className="block text-text-secondary font-medium mb-1">LAB ID:</label>
+                <label className="block text-gray-800 font-semibold mb-1">LAB ID:</label>
                 <input
                   value={viewLabId}
                   onChange={e => setViewLabId(e.target.value)}
                   placeholder="Enter LAB ID"
-                  className="w-full border border-border rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
               </div>
             </div>
@@ -1644,7 +1842,7 @@ export default function CalibrationStatusPage() {
       <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
           <span>
-            {activeFilter.mode === "new" ? "Inward Guages Data Table (Pending Certificates)" : "Generated Calibration Certificates"}
+            {activeFilter.mode === "new" ? "Pending Calibration Certificates" : "Generated Calibration Certificates"}
           </span>
           <span className="bg-white/20 px-2 py-0.5 rounded text-[10px] font-semibold">
             {displayedRows.length} gauges
@@ -1657,7 +1855,7 @@ export default function CalibrationStatusPage() {
             <select
               value={rowsPerPage}
               onChange={e => { setRowsPerPage(Number(e.target.value)); setPage(1); }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -1680,7 +1878,7 @@ export default function CalibrationStatusPage() {
               <input
                 value={search}
                 onChange={e => { setSearch(e.target.value); setPage(1); }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder="Search gauge, party..."
               />
             </div>
@@ -1689,18 +1887,18 @@ export default function CalibrationStatusPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[1000px]">
-            <thead className="bg-gray-800 text-white font-semibold">
+            <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
               <tr>
-                {visibleCols.includes("sn") && <th className="px-3 py-2.5 border-r border-gray-700 text-center w-10">SN</th>}
-                {visibleCols.includes("sysId") && <th className="px-3 py-2.5 border-r border-gray-700">SYS.ID</th>}
-                {visibleCols.includes("iwn") && <th className="px-3 py-2.5 border-r border-gray-700">IWN</th>}
-                {visibleCols.includes("coName") && <th className="px-3 py-2.5 border-r border-gray-700">CO. NAME</th>}
-                {visibleCols.includes("labId") && <th className="px-3 py-2.5 border-r border-gray-700">LAB ID</th>}
-                {visibleCols.includes("name") && <th className="px-3 py-2.5 border-r border-gray-700">NAME</th>}
-                {visibleCols.includes("specification") && <th className="px-3 py-2.5 border-r border-gray-700">SPECIFICATION</th>}
-                {visibleCols.includes("srNo") && <th className="px-3 py-2.5 border-r border-gray-700">SR NO</th>}
-                {visibleCols.includes("identificationNo") && <th className="px-3 py-2.5 border-r border-gray-700">IDENTIFICATION NO</th>}
-                {visibleCols.includes("process") && <th className="px-3 py-2.5 border-r border-gray-700">PROCESS</th>}
+                {visibleCols.includes("sn") && <th className="px-3 py-2.5 border-r border-border text-center w-10">SN</th>}
+                {visibleCols.includes("sysId") && <th className="px-3 py-2.5 border-r border-border">SYS.ID</th>}
+                {visibleCols.includes("iwn") && <th className="px-3 py-2.5 border-r border-border">IWN</th>}
+                {visibleCols.includes("coName") && <th className="px-3 py-2.5 border-r border-border">CO. NAME</th>}
+                {visibleCols.includes("labId") && <th className="px-3 py-2.5 border-r border-border">LAB ID</th>}
+                {visibleCols.includes("name") && <th className="px-3 py-2.5 border-r border-border">NAME</th>}
+                {visibleCols.includes("specification") && <th className="px-3 py-2.5 border-r border-border">SPECIFICATION</th>}
+                {visibleCols.includes("srNo") && <th className="px-3 py-2.5 border-r border-border">SR NO</th>}
+                {visibleCols.includes("identificationNo") && <th className="px-3 py-2.5 border-r border-border">IDENTIFICATION NO</th>}
+                {visibleCols.includes("process") && <th className="px-3 py-2.5 border-r border-border">PROCESS</th>}
                 <th className="px-3 py-2.5 text-center w-56">
                   {activeFilter.mode === "new" ? "CREATE CERTIFICATE" : "ACTIONS"}
                 </th>
@@ -1872,11 +2070,11 @@ export default function CalibrationStatusPage() {
         <div className="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface-subtle">
           <span>Showing {displayedRows.length === 0 ? 0 : (page - 1) * rowsPerPage + 1} to {Math.min(page * rowsPerPage, displayedRows.length)} of {displayedRows.length} entries</span>
           <div className="flex items-center gap-1">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Previous</button>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(pg => (
               <button key={pg} onClick={() => setPage(pg)} className={`px-3 py-1 border rounded transition-colors ${page === pg ? "bg-[#e85d04] text-white border-[#e85d04]" : "border-border hover:bg-surface-muted"}`}>{pg}</button>
             ))}
-            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages || totalPages === 0} className="px-3 py-1 border border-border rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
+            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages || totalPages === 0} className="px-3 py-1 border border-gray-300 rounded hover:bg-surface-muted disabled:opacity-40 transition-colors">Next</button>
           </div>
         </div>
 

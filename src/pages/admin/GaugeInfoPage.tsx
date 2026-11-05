@@ -296,7 +296,7 @@ export default function GaugeInfoPage() {
   }, [filtered]);
 
   const inputCls = "w-full border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-[#e85d04]";
-  const labelCls = "block text-xs font-semibold text-gray-700 mb-1";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   if (loading) {
     return (
@@ -561,7 +561,7 @@ export default function GaugeInfoPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -587,7 +587,7 @@ export default function GaugeInfoPage() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder=""
               />
             </div>

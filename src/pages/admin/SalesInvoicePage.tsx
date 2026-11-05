@@ -683,8 +683,8 @@ export default function SalesInvoicePage() {
     return parties.find(p => p.id === selectedInvoice.party_id);
   }, [selectedInvoice, parties]);
 
-  const inputCls = "w-full bg-white border border-border rounded-md px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const labelCls = "block text-xs font-semibold text-text-secondary mb-1";
+  const inputCls = "w-full bg-white border border-gray-300 rounded-md px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   if (loading) {
     return (
@@ -1516,7 +1516,7 @@ export default function SalesInvoicePage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -1534,7 +1534,7 @@ export default function SalesInvoicePage() {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+              className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
               placeholder="Search bills, client..."
             />
           </div>

@@ -53,7 +53,7 @@ export default function LedgerPage() {
       <div className="flex items-center justify-between">
         <div><h1 className="text-lg font-semibold text-text-primary">Ledger</h1><p className="text-xs text-text-secondary mt-0.5">Client-wise account statement — invoices and payments</p></div>
         <div className="relative">
-          <select value={party} onChange={e => setParty(e.target.value)} className="border border-border rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange appearance-none pr-8">
+          <select value={party} onChange={e => setParty(e.target.value)} className="border border-gray-300 rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange appearance-none pr-8">
             {parties.map(p => <option key={p}>{p}</option>)}
           </select>
           <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />

@@ -37,16 +37,16 @@ const EXPORT_COLS: ColumnDef[] = [
 
 // Consistent UI tokens matching Inward page
 const inputCls = (isEdit: boolean) =>
-  `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
+  `w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
     isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs`;
 
 const tableInputCls = (isEdit: boolean) =>
-  `w-full bg-white border border-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 ${
+  `w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 ${
     isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
   } transition-colors shadow-2xs font-mono text-center`;
 
-const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
+const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
 export default function ThreadSpecPage() {
   const [records, setRecords] = useState<ThreadSpecRecord[]>([]);
@@ -341,7 +341,7 @@ export default function ThreadSpecPage() {
             </div>
 
             {/* Parameter Matrix Table (Matching CalSoft layout) */}
-            <div className="border border-border rounded-xl overflow-hidden shadow-2xs">
+            <div className="border border-gray-300 rounded-xl overflow-hidden shadow-2xs">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-gray-100 border-b border-border text-text-secondary font-semibold">
                   <tr>
@@ -497,7 +497,7 @@ export default function ThreadSpecPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded-md px-2 py-1.5 bg-white text-text-primary text-xs focus:outline-none focus:ring-1 focus:ring-[#e85d04] cursor-pointer"
+              className="border border-gray-300 rounded-md px-2 py-1.5 bg-white text-text-primary text-xs focus:outline-none focus:ring-1 focus:ring-[#e85d04] cursor-pointer"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -527,7 +527,7 @@ export default function ThreadSpecPage() {
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="border border-border rounded-md px-2.5 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48 shadow-2xs"
+                  className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48 shadow-2xs"
                   placeholder="Search specification..."
                 />
                 {searchQuery && (
@@ -696,7 +696,7 @@ export default function ThreadSpecPage() {
               type="button"
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage(1)}
-              className="px-2.5 py-1 border border-border rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="px-2.5 py-1 border border-gray-300 rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               First
             </button>
@@ -704,7 +704,7 @@ export default function ThreadSpecPage() {
               type="button"
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              className="px-2.5 py-1 border border-border rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="px-2.5 py-1 border border-gray-300 rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               Previous
             </button>
@@ -735,7 +735,7 @@ export default function ThreadSpecPage() {
               type="button"
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 border border-border rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="px-2.5 py-1 border border-gray-300 rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               Next
             </button>
@@ -743,7 +743,7 @@ export default function ThreadSpecPage() {
               type="button"
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage(totalPages)}
-              className="px-2.5 py-1 border border-border rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="px-2.5 py-1 border border-gray-300 rounded bg-white hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               Last
             </button>

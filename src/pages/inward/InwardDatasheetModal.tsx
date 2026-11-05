@@ -111,7 +111,7 @@ export default function InwardDatasheetModal({ bill, item, clientAddress = "", o
           <span>Vikramaditya Metrology Centre Calibration Observation Sheet</span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 border border-border rounded-lg text-text-secondary hover:bg-surface-muted text-xs font-medium"
+            className="px-4 py-1.5 border border-gray-300 rounded-lg text-text-secondary hover:bg-surface-muted text-xs font-medium"
           >
             Close
           </button>

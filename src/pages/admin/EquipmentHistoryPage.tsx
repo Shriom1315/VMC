@@ -375,9 +375,9 @@ export default function EquipmentHistoryPage() {
     }));
   }, [filtered]);
 
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
   const inputCls = (isEdit: boolean) =>
-    `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
+    `w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
       isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
     } transition-colors shadow-2xs`;
 
@@ -648,7 +648,7 @@ export default function EquipmentHistoryPage() {
                       type="text"
                       value={r.range}
                       onChange={e => handleUpdateRange(idx, "range", e.target.value)}
-                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-32 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
+                      className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs w-32 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
                       placeholder=""
                     />
                   </div>
@@ -660,7 +660,7 @@ export default function EquipmentHistoryPage() {
                       type="text"
                       value={r.maxPermissibleError}
                       onChange={e => handleUpdateRange(idx, "maxPermissibleError", e.target.value)}
-                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-32 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
+                      className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs w-32 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
                       placeholder=""
                     />
                   </div>
@@ -670,7 +670,7 @@ export default function EquipmentHistoryPage() {
                       type="text"
                       value={r.uncertainty}
                       onChange={e => handleUpdateRange(idx, "uncertainty", e.target.value)}
-                      className="border border-border rounded-lg px-2.5 py-1.5 text-xs w-32 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
+                      className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs w-32 bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] shadow-2xs"
                       placeholder=""
                     />
                   </div>
@@ -743,7 +743,7 @@ export default function EquipmentHistoryPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded px-2 py-1 bg-white text-text-primary text-xs"
+              className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -769,7 +769,7 @@ export default function EquipmentHistoryPage() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="border border-border rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
+                className="border border-gray-300 rounded px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04] w-48"
                 placeholder=""
               />
             </div>

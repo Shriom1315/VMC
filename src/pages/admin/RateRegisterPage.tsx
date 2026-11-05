@@ -256,11 +256,11 @@ export default function RateRegisterPage() {
   }, [filtered]);
 
   const inputCls = (isEdit: boolean) =>
-    `w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
+    `w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 ${
       isEdit ? "focus:ring-red-600 focus:border-red-600" : "focus:ring-[#e85d04] focus:border-[#e85d04]"
     } transition-colors shadow-2xs`;
 
-  const labelCls = "block text-xs font-medium text-text-secondary mb-1.5";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   return (
     <motion.div
@@ -510,7 +510,7 @@ export default function RateRegisterPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-border rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+              className="border border-gray-300 rounded-lg px-2.5 py-1 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -544,7 +544,7 @@ export default function RateRegisterPage() {
                   setCurrentPage(1);
                 }}
                 placeholder="Search rate records..."
-                className="w-full bg-white border border-border rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                className="w-full bg-white border border-gray-300 rounded-lg pl-3 pr-8 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
               />
               <Search
                 size={14}
@@ -720,7 +720,7 @@ export default function RateRegisterPage() {
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="px-3 py-1 border border-border rounded-lg bg-white hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-3 py-1 border border-gray-300 rounded-lg bg-white hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
             >
               Previous
             </button>
@@ -740,7 +740,7 @@ export default function RateRegisterPage() {
             <button
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages || totalPages === 0}
-              className="px-3 py-1 border border-border rounded-lg bg-white hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-3 py-1 border border-gray-300 rounded-lg bg-white hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
             >
               Next
             </button>

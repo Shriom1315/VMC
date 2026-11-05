@@ -21,8 +21,8 @@ interface Props {
   onCancel:         () => void;
 }
 
-const f = "w-full bg-white border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-const l = "block text-xs font-medium text-text-secondary mb-1";
+const f = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+const l = "block text-xs font-semibold text-gray-800 mb-1";
 
 export default function InwardBillForm({
   initial, editingId, partyNames, partyDetailsMap, onSave, onUpdate, onDelete, onCancel,

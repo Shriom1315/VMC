@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Menu } from "lucide-react";
 import { Link, Routes, Route, useLocation, Navigate } from "react-router-dom";
@@ -56,7 +56,22 @@ function Breadcrumb() {
 }
 
 export default function AdminLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const location = useLocation();
+  // Desktop (>=768px): open by default. Mobile (<768px): closed by default.
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window !== "undefined") {
+      return window.innerWidth >= 768;
+    }
+    return true;
+  });
+
+  // Automatically close sidebar when navigating to a new page on mobile
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, [location.pathname]);
+
   const { user, logout } = useAuth();
 
   const roleBadgeColor = {

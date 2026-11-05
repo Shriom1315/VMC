@@ -538,7 +538,7 @@ export default function QuotationPage() {
   };
 
   const inputCls = "w-full outline-none border-none bg-transparent text-gray-900 text-sm placeholder-gray-400";
-  const labelCls = "block text-xs font-medium text-gray-500 mb-0.5";
+  const labelCls = "block text-xs font-semibold text-gray-800 mb-1";
 
   return (
     <motion.div

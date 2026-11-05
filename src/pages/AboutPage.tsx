@@ -55,7 +55,7 @@ export default function AboutPage() {
             { title: "Torque Calibration", desc: "Torque wrenches, screwdrivers, and testers" },
             { title: "On-Site Calibration", desc: "Calibration services at your facility across Kolhapur district" },
           ].map(s => (
-            <div key={s.title} className="border border-border rounded-lg p-4">
+            <div key={s.title} className="border border-gray-300 rounded-lg p-4">
               <div className="text-sm font-medium text-text-primary mb-1">{s.title}</div>
               <div className="text-xs text-text-secondary leading-relaxed">{s.desc}</div>
             </div>

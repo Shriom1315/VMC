@@ -123,7 +123,7 @@ export default function SendEmailModal({ defaultEmail, subject, previewName, onS
                     onChange={e => setCustomEmail(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && handleSend()}
                     placeholder="Enter recipient email (e.g. client@example.com)"
-                    className="w-full border border-border rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors"
                     autoFocus
                   />
                 </div>
@@ -131,11 +131,11 @@ export default function SendEmailModal({ defaultEmail, subject, previewName, onS
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-text-secondary mb-1">Subject</label>
+              <label className="block text-xs font-semibold text-gray-800 mb-1">Subject</label>
               <input
                 value={subject}
                 readOnly
-                className="w-full border border-border rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed"
+                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-surface-muted text-text-secondary cursor-not-allowed"
               />
             </div>
 
