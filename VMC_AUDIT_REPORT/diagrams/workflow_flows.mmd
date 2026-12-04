@@ -1,0 +1,8 @@
+flowchart LR
+    A["Party Master"] --> B["Inward Challan & Items (IS 3455 Limits)"]
+    B --> C["OA / Proforma Invoice"]
+    B --> D["NABL Scope Check -> Calibration Form"]
+    D --> E["Readings + Type A + Guard-Banded Conformity"]
+    E --> F["Outward Challan (dispatch_items)"]
+    F --> G["Billing / Tax Invoice (rates + custom_po_rates + GST)"]
+    G --> H["Receipt & Party Ledger"]
