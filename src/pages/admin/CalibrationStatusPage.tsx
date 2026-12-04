@@ -7,6 +7,7 @@ import autoTable from "jspdf-autotable";
 import { useAuth, can } from "../../context/AuthContext";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import { supabase } from "../../lib/supabase";
+import { dedupeGaugeNames, normalizeGaugeKey } from "../../lib/gaugeUtils";
 import SendEmailModal from "../../components/SendEmailModal";
 import { sendEmail, certificateEmailHtml, fetchPartyEmail } from "../../lib/emailService";
 import { robotoFont } from "../../lib/RobotoFont";
@@ -381,7 +382,8 @@ export default function CalibrationStatusPage() {
       });
       setPartyMap(pM);
 
-      setGaugeNames((gaugesRes.data ?? []).map((g: any) => g.gauge_name));
+      const { list: dedupedGauges } = dedupeGaugeNames((gaugesRes.data ?? []).map((g: any) => g.gauge_name));
+      setGaugeNames(dedupedGauges);
       setEquipmentsList((equipRes.data ?? []).map((e: any) => ({
         id: e.id,
         name: `${e.equipment_name}${e.code_no ? ` | ${e.code_no}` : ""}`,
@@ -564,15 +566,6 @@ export default function CalibrationStatusPage() {
     return isNaN(n) ? 0 : n;
   };
 
-  // ── Helper: Normalize gauge names for robust matching ──
-  const normalizeGaugeName = (s: string) => {
-    return (s || "")
-      .toLowerCase()
-      .replace(/guage/g, "gauge")
-      .replace(/[^a-z0-9]/g, "")
-      .trim();
-  };
-
   // ── Helper: Fetch master readings for gauge from reading_masters ──
   const fetchMasterReadingsForGauge = async (gaugeName: string, altName?: string): Promise<string[]> => {
     try {
@@ -582,19 +575,19 @@ export default function CalibrationStatusPage() {
 
       if (error || !data || data.length === 0) return [];
 
-      const t1 = normalizeGaugeName(gaugeName);
-      const t2 = normalizeGaugeName(altName || "");
+      const t1 = normalizeGaugeKey(gaugeName);
+      const t2 = normalizeGaugeKey(altName || "");
 
       // 1. Exact normalized match
       let matched = data.filter((item: any) => {
-        const mg = normalizeGaugeName(item.gauge_type);
+        const mg = normalizeGaugeKey(item.gauge_type);
         return mg && (mg === t1 || (t2 && mg === t2));
       });
 
       // 2. Substring match if no exact match found
       if (matched.length === 0) {
         matched = data.filter((item: any) => {
-          const mg = normalizeGaugeName(item.gauge_type);
+          const mg = normalizeGaugeKey(item.gauge_type);
           if (!mg) return false;
           return (t1 && (t1.includes(mg) || mg.includes(t1))) || (t2 && (t2.includes(mg) || mg.includes(t2)));
         });

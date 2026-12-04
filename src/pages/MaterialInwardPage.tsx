@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useState, useEffect } from "react";
 import { Plus, Search, ChevronRight, Printer, Tag, FileText, ArrowRight, Trash2, Edit2, ExternalLink, Table as TableIcon } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { dedupeGaugeNames, normalizeGaugeKey } from "../lib/gaugeUtils";
 import ExportToolbar, { ColumnDef } from "../components/ExportToolbar";
 import InwardBillForm from "./inward/InwardBillForm";
 import InwardItemForm from "./inward/InwardItemForm";
@@ -157,12 +158,13 @@ export default function MaterialInwardPage() {
       setEmployeeList((data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
     });
     supabase.from("gauges").select("gauge_name").order("gauge_name").then(({ data }) => {
-      setGaugeNames((data ?? []).map((r: any) => r.gauge_name));
+      const { list } = dedupeGaugeNames((data ?? []).map((r: any) => r.gauge_name));
+      setGaugeNames(list);
     });
     supabase.from("reading_masters").select("gauge_type").then(({ data }) => {
       const counts: Record<string, number> = {};
       (data || []).forEach((r: any) => {
-        const k = (r.gauge_type || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
+        const k = normalizeGaugeKey(r.gauge_type || "");
         if (k) counts[k] = (counts[k] || 0) + 1;
       });
       setReadingMastersMap(counts);

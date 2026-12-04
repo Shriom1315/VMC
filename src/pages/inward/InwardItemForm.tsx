@@ -51,20 +51,20 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
     return { type: "ok", message: `${num} checkpoints` };
   };
 
-  const f   = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const s   = `${f} appearance-none cursor-pointer`;
-  const l   = "block text-xs font-semibold text-gray-800 mb-1";
+  const f = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
+  const s = `${f} appearance-none cursor-pointer`;
+  const l = "block text-xs font-semibold text-gray-800 mb-1";
   const inp = "w-full border border-gray-300 rounded px-2 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white";
 
   // ── Auto-calculate: Tolerance Method ──────────────────────────────────────
   useEffect(() => {
     if (form.method !== "Tolerance Method") return;
-    const D  = parseFloat(form.size);
+    const D = parseFloat(form.size);
     const UT = parseFloat(form.upperTolerance);
     const LT = parseFloat(form.lowerTolerance);
     if (isNaN(D) || isNaN(UT) || isNaN(LT)) return;
 
-    const snap   = isSnapType(form.gaugeType);
+    const snap = isSnapType(form.gaugeType);
     const result = snap ? calcSnapGauge(D, UT, LT) : calcPlugGauge(D, UT, LT);
     setCalcInfo(result);
     applyResult(result);
@@ -77,10 +77,10 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
     const G = parseFloat(gValue);
     if (isNaN(K) || isNaN(G)) return;
     // Derive D as midpoint, UT = G - D, LT = K - D
-    const D  = (K + G) / 2;
+    const D = (K + G) / 2;
     const UT = G - D;
     const LT = K - D;
-    const snap   = isSnapType(form.gaugeType);
+    const snap = isSnapType(form.gaugeType);
     const result = snap ? calcSnapGauge(D, UT, LT) : calcPlugGauge(D, UT, LT);
     setCalcInfo(result);
     applyResult(result);
@@ -89,18 +89,18 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
   function applyResult(result: CalcResult) {
     const updated: InwardParameter[] = [
       {
-        parameter:    "Go",
-        basicSize:    fmt4(result.go.basicSize),
+        parameter: "Go",
+        basicSize: fmt4(result.go.basicSize),
         specLimitMax: fmt4(result.go.specLimitMax),
         specLimitMin: fmt4(result.go.specLimitMin),
-        wearLimit:    fmt4(result.go.wearLimit),
+        wearLimit: fmt4(result.go.wearLimit),
       },
       {
-        parameter:    "No Go",
-        basicSize:    fmt4(result.noGo.basicSize),
+        parameter: "No Go",
+        basicSize: fmt4(result.noGo.basicSize),
         specLimitMax: fmt4(result.noGo.specLimitMax),
         specLimitMin: fmt4(result.noGo.specLimitMin),
-        wearLimit:    "",
+        wearLimit: "",
       },
     ];
     onChange("parameters", updated);
@@ -221,7 +221,7 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
             {form.parameters.map((p, idx) => (
               <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}>
                 <td className="px-3 py-2.5 font-medium text-text-primary">{p.parameter}</td>
-                {(["basicSize","specLimitMax","specLimitMin","wearLimit"] as (keyof InwardParameter)[]).map(key => (
+                {(["basicSize", "specLimitMax", "specLimitMin", "wearLimit"] as (keyof InwardParameter)[]).map(key => (
                   <td key={key} className="p-1.5">
                     <input
                       value={p[key]}
@@ -262,17 +262,17 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
         </div>
         <div>
           <label className={l}>Class:</label>
-          <ComboSelect value={form.class} onChange={v => onChange("class", v)} options={["No Type","Class A","Class B","Class C","Class X"]} />
+          <ComboSelect value={form.class} onChange={v => onChange("class", v)} options={["No Type", "Class A", "Class B", "Class C", "Class X"]} />
         </div>
         <div>
           <label className={l}>Gauge Type:</label>
           <ComboSelect value={form.gaugeType} onChange={v => onChange("gaugeType", v)} options={[
-            "OD Limit Gauge","ID Limit Gauge","Plain Plug Gauge","Plain Ring Gauge",
-            "Thread Plug Gauge","Thread Ring Gauge","Taper Plug Gauge","Taper Ring Gauge",
-            "Fixed Snap Gauge","Go,No-go Ring gauge",
-            "Dial Indicator","Vernier Caliper","Micrometer","Height Gauge",
-            "Depth Micrometer","Bore Gauge","Comparator Stand","Angle Plate","V Block",
-            "Master Ring","Digital Dial Gauge","External Micrometer","Fixe Range Gauge",
+            "OD Limit Gauge", "ID Limit Gauge", "Plain Plug Gauge", "Plain Ring Gauge",
+            "Thread Plug Gauge", "Thread Ring Gauge", "Taper Plug Gauge", "Taper Ring Gauge",
+            "Fixed Snap Gauge", "Go,No-go Ring gauge",
+            "Dial Indicator", "Vernier Caliper", "Micrometer", "Height Gauge",
+            "Depth Micrometer", "Bore Gauge", "Comparator Stand", "Angle Plate", "V Block",
+            "Master Ring", "Digital Dial Gauge", "External Micrometer", "Fixe Range Gauge",
           ]} />
         </div>
 
@@ -294,19 +294,17 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
           <input
             value={form.calibFrequency}
             onChange={e => onChange("calibFrequency", e.target.value)}
-            className={`${f} ${
-              getFreqWarning().type === "warn"
+            className={`${f} ${getFreqWarning().type === "warn"
                 ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500"
                 : getFreqWarning().type === "error"
-                ? "border-red-500 focus:border-red-600 focus:ring-red-500"
-                : ""
-            }`}
+                  ? "border-red-500 focus:border-red-600 focus:ring-red-500"
+                  : ""
+              }`}
             placeholder="e.g. 5"
           />
           {getFreqWarning().type !== "ok" && (
-            <p className={`text-[11px] mt-1 font-medium ${
-              getFreqWarning().type === "warn" ? "text-amber-700" : "text-red-600"
-            }`}>
+            <p className={`text-[11px] mt-1 font-medium ${getFreqWarning().type === "warn" ? "text-amber-700" : "text-red-600"
+              }`}>
               {getFreqWarning().message}
             </p>
           )}
@@ -316,20 +314,20 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
         <div><label className={l}>Manf. SR. No:</label><input value={form.manuSrNo} onChange={e => onChange("manuSrNo", e.target.value)} className={f} /></div>
         <div>
           <label className={l}>Process:</label>
-          <ComboSelect value={form.process} onChange={v => onChange("process", v)} options={["Calibration","Repair","Repair & Calibration"]} />
+          <ComboSelect value={form.process} onChange={v => onChange("process", v)} options={["Calibration", "Repair", "Repair & Calibration"]} />
         </div>
         <div>
           <label className={l}>Unit:</label>
-          <ComboSelect value={form.unit} onChange={v => onChange("unit", v)} options={["mm","inch","degree","bar","N.m","kg","N","μm"]} />
+          <ComboSelect value={form.unit} onChange={v => onChange("unit", v)} options={["mm", "inch", "degree", "bar", "N.m", "kg", "N", "μm"]} />
         </div>
 
         <div>
           <label className={l}>Calibration Location:</label>
-          <ComboSelect value={form.calibLocation} onChange={v => onChange("calibLocation", v)} options={["Permanent Facility","On-Site","Customer Premises"]} />
+          <ComboSelect value={form.calibLocation} onChange={v => onChange("calibLocation", v)} options={["Permanent Facility", "On-Site", "Customer Premises"]} />
         </div>
         <div className="lg:col-span-2">
           <label className={l}>Calibration to be done under:</label>
-          <ComboSelect value={form.calibUnder} onChange={v => onChange("calibUnder", v)} options={["NABL","Non-NABL","ILC"]} />
+          <ComboSelect value={form.calibUnder} onChange={v => onChange("calibUnder", v)} options={["NABL", "Non-NABL", "ILC"]} />
         </div>
 
         <div className="md:col-span-2 lg:col-span-3">
@@ -348,11 +346,11 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
                 onChange("size", ""); onChange("upperTolerance", ""); onChange("lowerTolerance", "");
                 setKValue(""); setGValue(""); setCalcInfo(null);
                 onChange("parameters", [
-                  { parameter: "Go",    basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+                  { parameter: "Go", basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
                   { parameter: "No Go", basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
                 ]);
               }}
-              options={["Tolerance Method","Grade Method","Direct Go/No Method","Comparison Method"]}
+              options={["Tolerance Method", "Grade Method", "Direct Go/No Method", "Comparison Method"]}
             />
           </div>
         </div>

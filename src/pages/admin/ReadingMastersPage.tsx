@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { dedupeGaugeNames } from "../../lib/gaugeUtils";
 import CustomSelect from "../../components/CustomSelect";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
@@ -56,6 +57,7 @@ const FALLBACK_GAUGE_TYPES = [
 
 export default function ReadingMastersPage() {
   const [gaugeTypes, setGaugeTypes] = useState<string[]>(FALLBACK_GAUGE_TYPES);
+  const [gaugeAliases, setGaugeAliases] = useState<Record<string, string[]>>({});
   const [selectedType, setSelectedType] = useState<string>("");
   const [newRange, setNewRange] = useState<string>("");
   const [readings, setReadings] = useState<ReadingRecord[]>([]);
@@ -96,11 +98,19 @@ export default function ReadingMastersPage() {
           .map((r: any) => r.gauge_type?.trim())
           .filter(Boolean);
 
-        const combined = Array.from(
-          new Set([...fromGauges, ...fromReadings, ...FALLBACK_GAUGE_TYPES])
-        ).sort((a, b) => a.localeCompare(b));
+        const combinedSource =
+          fromGauges.length > 0 || fromReadings.length > 0
+            ? [...fromReadings, ...fromGauges]
+            : FALLBACK_GAUGE_TYPES;
 
-        setGaugeTypes(combined);
+        const readingSet = new Set<string>(fromReadings);
+        const { list: dedupedList, aliases: aliasesMap } = dedupeGaugeNames(
+          combinedSource,
+          readingSet
+        );
+
+        setGaugeAliases(aliasesMap);
+        setGaugeTypes(dedupedList);
       } catch (err) {
         console.error("Error loading gauge types:", err);
       }
@@ -118,10 +128,14 @@ export default function ReadingMastersPage() {
 
     setLoading(true);
     try {
+      const variants = gaugeAliases[type] && gaugeAliases[type].length > 0
+        ? gaugeAliases[type]
+        : [type];
+
       const { data, error } = await supabase
         .from("reading_masters")
         .select("*")
-        .eq("gauge_type", type)
+        .in("gauge_type", variants)
         .order("created_at", { ascending: true });
 
       if (error) throw error;
@@ -357,7 +371,7 @@ export default function ReadingMastersPage() {
                 type="button"
                 onClick={handleAddRange}
                 disabled={!selectedType || !newRange.trim() || adding}
-                className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 bg-[#e85d04] hover:bg-[#005a91] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
                 {adding ? (
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
