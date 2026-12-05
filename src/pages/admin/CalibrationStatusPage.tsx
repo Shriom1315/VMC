@@ -425,27 +425,31 @@ export default function CalibrationStatusPage() {
     try {
       const [
         partiesRes, gaugesRes, equipRes, empRes, itemsRes, jobsRes,
-        scopesRes, scopeEqRes, jobParamsRes, jobReadingsRes, jobEquipRes, jobTypeARes,
+        scopesRes, scopeEqRes, jobParamsRes, jobReadingsRes, jobEquipRes, jobTypeARes, itemParamsRes,
       ] = await Promise.all([
         supabase.from("parties").select("id, name, address, email").order("name"),
         supabase.from("gauges").select("*").order("gauge_name"),
-        supabase.from("equipments").select("id, equipment_name, code_no, calib_due_date").order("equipment_name"),
+        supabase.from("equipments").select("id, equipment_name, code_no").order("equipment_name"),
         supabase.from("employees").select("id, name").order("name"),
         supabase.from("inward_items").select(`
           id, gauge_name, class, gauge_type, identification_no, calib_frequency,
           make, manu_sr_no, process, unit, calib_location, calib_under,
           gauge_condition, method, size, upper_tolerance, lower_tolerance,
-          specification, lab_id, parameters, created_at,
+          specification, lab_id, created_at,
           inward_bills(id, inward_no, party_id, inward_date, client_dc_no, client_dc_date)
         `).order("created_at", { ascending: false }),
         supabase.from("calib_jobs").select("*").eq("status", "generated"),
-        supabase.from("scopes").select("*").order("sr_no"),
+        supabase.from("scopes").select("*").order("created_at", { ascending: true }),
         supabase.from("scope_equipments").select("*"),
         supabase.from("calib_job_parameters").select("*"),
         supabase.from("calib_job_readings").select("*"),
         supabase.from("calib_job_equipments").select("*"),
         supabase.from("calib_type_a_readings").select("*"),
+        supabase.from("inward_item_parameters").select("*").order("sort_order", { ascending: true }),
       ]);
+
+      if (itemsRes.error) throw itemsRes.error;
+      if (partiesRes.error) throw partiesRes.error;
 
       const pData = partiesRes.data ?? [];
       setParties(pData);
@@ -469,13 +473,16 @@ export default function CalibrationStatusPage() {
 
       const eqRows = (equipRes.data ?? []).map((e: any) => ({
         id: e.id,
-        name: `${e.equipment_name}${e.code_no ? ` | ${e.code_no}` : ""}${e.calib_due_date ? ` | Due ${e.calib_due_date}` : ""}`,
+        name: `${e.equipment_name}${e.code_no ? ` | ${e.code_no}` : ""}`,
       }));
       setEquipmentsList(eqRows);
       const eqById: Record<string, string> = {};
       eqRows.forEach(e => { eqById[e.id] = e.name; });
 
-      setEmployeesList((empRes.data ?? []).map((e: any) => ({ id: e.id, name: e.name })));
+      const empRows = (empRes.data ?? []).map((e: any) => ({ id: e.id, name: e.name }));
+      setEmployeesList(empRows);
+      const empNameById: Record<string, string> = {};
+      empRows.forEach(e => { empNameById[e.id] = e.name; });
 
       const sData = (scopesRes.data ?? []) as DbScope[];
       setScopesList(sData);
@@ -489,14 +496,39 @@ export default function CalibrationStatusPage() {
       });
       setScopeEquipmentsMap(sEqMap);
 
-      // Index child tables by calib_job_id
+      // Inward item derived Go/No-Go parameters (when inward_item_parameters table exists)
+      const inwardParamsByItem: Record<string, CalibParameter[]> = {};
+      if (!itemParamsRes.error && itemParamsRes.data) {
+        (itemParamsRes.data as any[]).forEach(ip => {
+          if (!ip.inward_item_id) return;
+          if (!inwardParamsByItem[ip.inward_item_id]) inwardParamsByItem[ip.inward_item_id] = [];
+          inwardParamsByItem[ip.inward_item_id].push({
+            parameter: ip.parameter || "",
+            basicSize: Number(ip.basic_size) || 0,
+            specLimitMax: Number(ip.spec_limit_max) || 0,
+            specLimitMin: Number(ip.spec_limit_min) || 0,
+            wearLimit: ip.wear_limit != null && ip.wear_limit !== "" ? Number(ip.wear_limit) : null,
+          });
+        });
+      }
+
+      // Index child tables by live schema columns (job_id, parameter_id) AND fallback columns
       const paramsByJob: Record<string, CalibParameter[]> = {};
+      const paramIdToJobId: Record<string, string> = {};
+      const paramMetaById: Record<string, any> = {};
       (jobParamsRes.data ?? []).forEach((pr: any) => {
-        if (!pr.calib_job_id) return;
-        if (!paramsByJob[pr.calib_job_id]) paramsByJob[pr.calib_job_id] = [];
-        paramsByJob[pr.calib_job_id].push({
-          parameter: pr.parameter || "",
-          basicSize: Number(pr.basic_size) || 0,
+        const jId = pr.job_id || pr.calib_job_id;
+        if (!jId) return;
+        if (pr.id) {
+          paramIdToJobId[pr.id] = jId;
+          paramMetaById[pr.id] = pr;
+        }
+        const pName = pr.parameter_name || pr.parameter || "";
+        if (pName === "Observations") return; // synthetic container for variable checkpoints
+        if (!paramsByJob[jId]) paramsByJob[jId] = [];
+        paramsByJob[jId].push({
+          parameter: pName,
+          basicSize: Number(pr.nominal_value ?? pr.basic_size) || 0,
           specLimitMax: Number(pr.spec_limit_max) || 0,
           specLimitMin: Number(pr.spec_limit_min) || 0,
           wearLimit: pr.wear_limit != null && pr.wear_limit !== "" ? Number(pr.wear_limit) : null,
@@ -505,25 +537,28 @@ export default function CalibrationStatusPage() {
 
       const obsByJob: Record<string, ObsRow[]> = {};
       (jobReadingsRes.data ?? []).forEach((rd: any) => {
-        if (!rd.calib_job_id) return;
-        if (!obsByJob[rd.calib_job_id]) obsByJob[rd.calib_job_id] = [];
-        obsByJob[rd.calib_job_id].push({
-          dim: String(rd.parameter || rd.row_label || ""),
-          r1: rd.x1 != null ? String(rd.x1) : "",
-          r2: rd.x2 != null ? String(rd.x2) : "",
-          r3: rd.x3 != null ? String(rd.x3) : "",
-          actual: rd.avg != null ? String(rd.avg) : "",
-          error: rd.observed_error != null ? String(rd.observed_error) : "",
+        const jId = rd.calib_job_id || paramIdToJobId[rd.parameter_id];
+        if (!jId) return;
+        const pMeta = paramMetaById[rd.parameter_id];
+        if (!obsByJob[jId]) obsByJob[jId] = [];
+        obsByJob[jId].push({
+          dim: String(rd.parameter || rd.location_name || pMeta?.nominal_value || pMeta?.parameter_name || rd.row_label || ""),
+          r1: (rd.observed_x1 ?? rd.x1) != null ? String(rd.observed_x1 ?? rd.x1) : "",
+          r2: (rd.observed_x2 ?? rd.x2) != null ? String(rd.observed_x2 ?? rd.x2) : "",
+          r3: (rd.observed_x3 ?? rd.x3) != null ? String(rd.observed_x3 ?? rd.x3) : "",
+          actual: (rd.average_val ?? rd.avg) != null ? String(rd.average_val ?? rd.avg) : "",
+          error: (rd.error_val ?? rd.observed_error) != null ? String(rd.error_val ?? rd.observed_error) : "",
         });
       });
 
       const equipByJob: Record<string, string[]> = {};
       (jobEquipRes.data ?? []).forEach((je: any) => {
-        if (!je.calib_job_id) return;
+        const jId = je.job_id || je.calib_job_id;
+        if (!jId) return;
         const label = je.equipment_name || eqById[je.equipment_id] || "";
         if (!label) return;
-        if (!equipByJob[je.calib_job_id]) equipByJob[je.calib_job_id] = [];
-        equipByJob[je.calib_job_id].push(label);
+        if (!equipByJob[jId]) equipByJob[jId] = [];
+        equipByJob[jId].push(label);
       });
 
       const typeAByJob: Record<string, number[]> = {};
@@ -594,9 +629,9 @@ export default function CalibrationStatusPage() {
           observation: existingJob.observation || "Visually Ok",
           conformityStatement: existingJob.conformity_statement || "-",
           remark: existingJob.remark || "",
-          calibratedBy: existingJob.calibrated_by || "",
-          approvedBy: existingJob.approved_by || "Authorized Signatory",
-          parameters: paramsByJob[existingJob.id] ?? (Array.isArray(r.parameters) ? r.parameters : []),
+          calibratedBy: existingJob.calibrated_by || empNameById[existingJob.calibrated_by_id] || "",
+          approvedBy: existingJob.approved_by || empNameById[existingJob.approved_by_id] || "Authorized Signatory",
+          parameters: paramsByJob[existingJob.id] ?? inwardParamsByItem[r.id] ?? [],
           results: [],
           obsRows: obsByJob[existingJob.id] ?? [],
           typeAReadings: {
@@ -643,7 +678,7 @@ export default function CalibrationStatusPage() {
           size: r.size || "",
           upperTolerance: r.upper_tolerance || "",
           lowerTolerance: r.lower_tolerance || "",
-          parameters: Array.isArray(r.parameters) ? r.parameters : [],
+          parameters: inwardParamsByItem[r.id] ?? [],
           status: existingJob ? "generated" : "pending",
           certNo: existingJob?.cert_no,
           createdAt: r.created_at ?? "",
@@ -1235,9 +1270,8 @@ export default function CalibrationStatusPage() {
         cert_no: generatedCertNo,
         ulr_no: formType === "nabl" ? fUlrNo : null,
         make: (selectedRow as any).make || "",
-        ref_is_std: gMeta?.is_std || fEquipmentUsed.join(", "),
-        calib_method_use: gMeta?.method || selectedRow.method || "Tolerance Method",
-        traceability: gMeta?.traceability || "National / International Standards",
+        ref_is_std: gMeta?.is_no || gMeta?.is_std || fEquipmentUsed.join(", "),
+        calib_method_use: gMeta?.calibration_method || gMeta?.method || selectedRow.method || "Tolerance Method",
         party_id: selectedRow.partyId || null,
         condition_of_gauge: fCondition,
         date_received: selectedRow.inwardDate || today,
@@ -1247,13 +1281,16 @@ export default function CalibrationStatusPage() {
         observation: fRemark || "Visually Ok",
         remark: fRemark || (fCalibratedBy ? `Calibrated by ${fCalibratedBy}` : ""),
         conformity_statement: fConformity || "-",
-        approved_by: fApprovedBy || "Authorized Signatory",
         status: "generated",
       };
 
       const matchedEmp = employeesList.find(e => e.name === fCalibratedBy);
       if (matchedEmp?.id) {
         calibJobPayload.calibrated_by_id = matchedEmp.id;
+      }
+      const matchedApprover = employeesList.find(e => e.name === fApprovedBy);
+      if (matchedApprover?.id) {
+        calibJobPayload.approved_by_id = matchedApprover.id;
       }
 
       const { data: existingJob } = await supabase
@@ -1279,54 +1316,89 @@ export default function CalibrationStatusPage() {
         savedJobId = insJob?.id ?? null;
       }
 
-      // Persist child metrology tables (live DB already has calib_job_parameters, calib_job_readings, calib_job_equipments)
+      // Persist child metrology tables matching live Supabase schema (job_id / parameter_id / equipment_id)
       if (savedJobId) {
+        const { data: oldParams } = await supabase
+          .from("calib_job_parameters")
+          .select("id")
+          .eq("job_id", savedJobId);
+        const oldParamIds = (oldParams ?? []).map((p: any) => p.id).filter(Boolean);
+        if (oldParamIds.length > 0) {
+          await supabase.from("calib_job_readings").delete().in("parameter_id", oldParamIds);
+        }
         await Promise.all([
-          supabase.from("calib_job_parameters").delete().eq("calib_job_id", savedJobId),
-          supabase.from("calib_job_readings").delete().eq("calib_job_id", savedJobId),
-          supabase.from("calib_job_equipments").delete().eq("calib_job_id", savedJobId),
+          supabase.from("calib_job_parameters").delete().eq("job_id", savedJobId),
+          supabase.from("calib_job_equipments").delete().eq("job_id", savedJobId),
         ]);
 
+        let insertedParamIds: string[] = [];
         if (Array.isArray(selectedRow.parameters) && selectedRow.parameters.length > 0) {
-          await supabase.from("calib_job_parameters").insert(
-            selectedRow.parameters.map((p: any) => ({
-              calib_job_id: savedJobId,
-              parameter: p.parameter || "Go",
-              basic_size: p.basicSize ?? "",
-              spec_limit_max: p.specLimitMax ?? "",
-              spec_limit_min: p.specLimitMin ?? "",
-              wear_limit: p.wearLimit ?? null,
-            }))
-          );
+          const { data: pIns, error: pErr } = await supabase
+            .from("calib_job_parameters")
+            .insert(
+              selectedRow.parameters.map((p: any, idx: number) => ({
+                job_id: savedJobId,
+                parameter_name: p.parameter || "Go",
+                nominal_value: String(p.basicSize ?? ""),
+                spec_limit_max: String(p.specLimitMax ?? ""),
+                spec_limit_min: String(p.specLimitMin ?? ""),
+                wear_limit: p.wearLimit != null ? String(p.wearLimit) : null,
+                unit: selectedRow.unit || "mm",
+                display_order: idx + 1,
+              }))
+            )
+            .select("id");
+          if (pErr) console.warn("calib_job_parameters insert:", pErr.message);
+          insertedParamIds = (pIns ?? []).map((x: any) => x.id);
         }
 
         const nonEmptyObs = obsRows.filter(r => r.dim || r.actual || r.r1 || r.r2 || r.r3);
         if (nonEmptyObs.length > 0) {
-          await supabase.from("calib_job_readings").insert(
-            nonEmptyObs.map((r, idx) => ({
-              calib_job_id: savedJobId,
-              parameter: r.dim || `Row ${idx + 1}`,
-              row_label: String(idx + 1),
-              x1: r.r1 !== "" ? parseFloat(r.r1) : null,
-              x2: r.r2 !== "" ? parseFloat(r.r2) : null,
-              x3: r.r3 !== "" ? parseFloat(r.r3) : null,
-              avg: r.actual !== "" ? parseFloat(r.actual) : null,
-              observed_error: r.error !== "" ? parseFloat(r.error) : null,
-            }))
-          );
+          let fallbackParamId = insertedParamIds[0] || null;
+          if (!fallbackParamId) {
+            const { data: containerParam } = await supabase
+              .from("calib_job_parameters")
+              .insert({
+                job_id: savedJobId,
+                parameter_name: "Observations",
+                nominal_value: selectedRow.size || "",
+                unit: selectedRow.unit || "mm",
+                display_order: 1,
+              })
+              .select("id")
+              .single();
+            fallbackParamId = containerParam?.id ?? null;
+          }
+          if (fallbackParamId) {
+            const { error: rErr } = await supabase.from("calib_job_readings").insert(
+              nonEmptyObs.map((r, idx) => ({
+                parameter_id: (r.dim.toLowerCase().includes("no go") && insertedParamIds[1])
+                  ? insertedParamIds[1]
+                  : fallbackParamId,
+                location_name: r.dim || `Row ${idx + 1}`,
+                observed_x1: r.r1 || "",
+                observed_x2: r.r2 || "",
+                observed_x3: r.r3 || "",
+                average_val: r.actual || "",
+                error_val: r.error || "",
+                status: fOverallResult === "fail" ? "OUT OF SPEC" : "OK",
+              }))
+            );
+            if (rErr) console.warn("calib_job_readings insert:", rErr.message);
+          }
         }
 
         if (fEquipmentUsed.length > 0) {
-          await supabase.from("calib_job_equipments").insert(
-            fEquipmentUsed.map(eqLabel => {
+          const eqPairs = fEquipmentUsed
+            .map(eqLabel => {
               const matchedEq = equipmentsList.find(e => e.name === eqLabel);
-              return {
-                calib_job_id: savedJobId,
-                equipment_id: matchedEq?.id ?? null,
-                equipment_name: eqLabel,
-              };
+              return matchedEq?.id ? { job_id: savedJobId, equipment_id: matchedEq.id } : null;
             })
-          );
+            .filter(Boolean);
+          if (eqPairs.length > 0) {
+            const { error: jeErr } = await supabase.from("calib_job_equipments").insert(eqPairs);
+            if (jeErr) console.warn("calib_job_equipments insert:", jeErr.message);
+          }
         }
 
         if (typeANums.length > 0) {

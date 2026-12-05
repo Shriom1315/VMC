@@ -198,8 +198,8 @@ export default function SalesInvoicePage() {
       const [partyRes, firmRes, ratesRes, customRes, invRes, invItemsRes] = await Promise.all([
         supabase.from("parties").select("*").order("name"),
         supabase.from("firms").select("*").order("firm_name"),
-        supabase.from("rates").select("gauge_name, rate_amt"),
-        supabase.from("custom_po_rates").select("party_id, gauge_name, custom_rate, rate_amt"),
+        supabase.from("rates").select("gauge_type, calib_rate, repair_rate"),
+        supabase.from("custom_po_rates").select("party_id, gauge_type, calib_rate, repair_rate"),
         supabase.from("invoices").select("*").order("created_at", { ascending: false }),
         supabase.from("invoice_items").select("*").order("sn"),
       ]);
@@ -210,15 +210,17 @@ export default function SalesInvoicePage() {
 
       const rMap: Record<string, number> = {};
       (ratesRes.data || []).forEach((r: any) => {
-        if (r.gauge_name) rMap[String(r.gauge_name).trim().toLowerCase()] = Number(r.rate_amt || 0);
+        if (r.gauge_type) {
+          rMap[String(r.gauge_type).trim().toLowerCase()] = Number(r.calib_rate || 0);
+        }
       });
       setRatesByGauge(rMap);
 
       const cMap: Record<string, Record<string, number>> = {};
       (customRes.data || []).forEach((c: any) => {
-        if (!c.party_id || !c.gauge_name) return;
+        if (!c.party_id || !c.gauge_type) return;
         if (!cMap[c.party_id]) cMap[c.party_id] = {};
-        cMap[c.party_id][String(c.gauge_name).trim().toLowerCase()] = Number(c.custom_rate ?? c.rate_amt ?? 0);
+        cMap[c.party_id][String(c.gauge_type).trim().toLowerCase()] = Number(c.calib_rate ?? 0);
       });
       setCustomRatesMap(cMap);
 

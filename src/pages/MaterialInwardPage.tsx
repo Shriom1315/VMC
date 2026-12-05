@@ -203,10 +203,14 @@ export default function MaterialInwardPage() {
     supabase.from("thread_specs").select("*").then(({ data }) => setThreadSpecs((data ?? []) as DbThreadSpec[]));
     supabase.from("taper_readings").select("*").then(({ data }) => setTaperReadings((data ?? []) as DbTaperReading[]));
     supabase.from("dial_table").select("*").then(({ data }) => setDialTables((data ?? []) as DbDialTable[]));
-    supabase.from("rates").select("gauge_name, rate_amt").then(({ data }) => {
+    supabase.from("rates").select("gauge_type, calib_rate, repair_rate").then(({ data }) => {
       const rMap: Record<string, number> = {};
       (data ?? []).forEach((r: any) => {
-        if (r.gauge_name) rMap[r.gauge_name] = Number(r.rate_amt || 0);
+        if (r.gauge_type) {
+          const amt = Number(r.calib_rate || 0) + Number(r.repair_rate || 0);
+          rMap[r.gauge_type] = amt;
+          rMap[String(r.gauge_type).toLowerCase()] = amt;
+        }
       });
       setRatesByGauge(rMap);
     });
