@@ -34,7 +34,8 @@
 | TC-23 | Reports | `Master Equi. History Card` (`/admin/reports/cert-history`) | Renders Equipment History Card per master equipment | Renders `CertificateHistoryPage` (customer calibration certs) | **FAIL (P1)** |
 | TC-24 | Reports | `Sales GST Report` month filter | Filters invoices by selected month | Month dropdown (`L41`) is unwired; shows all months | **FAIL (P1)** |
 | TC-25 | Build | TypeScript compilation (`npm run lint`) | Zero TypeScript errors | Exited `0` with no errors | PASS |
-| TC-26 | CRUD | Write/Update/Delete `VMC_REENGINEERING_AUDIT_001` on live DB | Persist & clean up demo record in isolated DB | Withheld to protect live operational records | NOT TESTED (Blocked on isolated test DB) |
+| TC-26 | Original Demo CRUD | Create/Read/Edit/Delete `VMC_REENGINEERING_AUDIT_001` across Original Party (`1217`), Inward (`19804`/`197499`), Calib (`VMC-PG-26/12/145`), Outward (`16148`), Readings (`r2475`), Reports & Safe Cleanup | All demo lifecycle transitions & edits succeed without touching existing data | Executed end-to-end on `vmc.godlink.in` (exposed `Party` `erate_type` JS bug, `Inward` `id`/`name` shift & stale edit args, `Pending Items` SQL `500` on blank `type`, `Thread` SQL `500` on `'`); all demo items/party cleaned up | PASS (Original Verified) |
+| TC-27 | New App DB Writes | Write/Update/Delete `VMC_REENGINEERING_AUDIT_001` on New App Supabase DB | Persist & clean up demo record in isolated DB | Withheld to protect live operational Supabase records | NOT TESTED (Blocked on isolated test DB) |
 
 ---
 

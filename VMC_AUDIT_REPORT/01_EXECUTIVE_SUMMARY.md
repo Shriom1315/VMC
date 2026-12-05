@@ -67,3 +67,4 @@ The new VMC application successfully modernizes the UI/UX, introduces React + Ty
 - [14_SECURITY_AND_PERFORMANCE_AUDIT.md](./14_SECURITY_AND_PERFORMANCE_AUDIT.md) — RLS, auth, RBAC, XSS/print, and N+1/client-pagination findings
 - [15_REENGINEERING_ACTION_PLAN.md](./15_REENGINEERING_ACTION_PLAN.md) — Phased remediation roadmap (waiting for approval)
 - [16_FINAL_IMPLEMENTATION_CHECKLIST.md](./16_FINAL_IMPLEMENTATION_CHECKLIST.md) — Pre-production verification checklist
+- [17_COMPLETE_DROPDOWN_AND_DYNAMIC_FLOW_MATRIX.md](./17_COMPLETE_DROPDOWN_AND_DYNAMIC_FLOW_MATRIX.md) — Exhaustive dropdown options, 75-gauge `#gy*` & 30 `cert_type` table structures, and live `VMC_REENGINEERING_AUDIT_001` end-to-end demo CRUD/edit results
