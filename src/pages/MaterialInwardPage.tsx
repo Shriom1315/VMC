@@ -26,7 +26,20 @@ const SNAP_GAUGE_SET = new Set([
   "FLUSH PIN GAUGE (SNAP TYPE)",
 ]);
 
-function deriveParameters(gaugeType: string, sizeStr: string, utStr: string, ltStr: string, unit: string = "mm") {
+function deriveParameters(gaugeType: string, sizeStr: string, utStr: string, ltStr: string, unit: string = "mm", specification: string = "") {
+  if (specification && specification.includes("Sizes:")) {
+    const after = specification.split("Sizes:")[1] || "";
+    const list = after.split(",").map(s => s.trim()).filter(Boolean);
+    if (list.length > 0) {
+      return list.map((sz, i) => ({
+        parameter: `Nominal ${i + 1}`,
+        basicSize: sz,
+        specLimitMax: "",
+        specLimitMin: "",
+        wearLimit: "",
+      }));
+    }
+  }
   const D = parseFloat(sizeStr);
   const UT = parseFloat(utStr);
   const LT = parseFloat(ltStr);
@@ -351,7 +364,7 @@ export default function MaterialInwardPage() {
           ? paramsByItem[r.id]
           : Array.isArray(r.parameters) && r.parameters.length > 0
             ? r.parameters
-            : deriveParameters(r.gauge_type, r.size, r.upper_tolerance, r.lower_tolerance, r.unit || "mm"),
+            : deriveParameters(r.gauge_type, r.size, r.upper_tolerance, r.lower_tolerance, r.unit || "mm", r.specification || ""),
         labId: r.lab_id ?? "",
       }));
       setItems(mappedItems);
@@ -671,7 +684,7 @@ export default function MaterialInwardPage() {
       specification: r.specification,
       parameters: Array.isArray(r.parameters) && r.parameters.length > 0
         ? r.parameters
-        : deriveParameters(r.gauge_type, r.size, r.upper_tolerance, r.lower_tolerance),
+        : deriveParameters(r.gauge_type, r.size, r.upper_tolerance, r.lower_tolerance, r.unit || "mm", r.specification || ""),
       labId: r.lab_id ?? "",
     }));
     setOaModalBill(bill);

@@ -1,8 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import ComboSelect from "../../components/ComboSelect";
 import { InwardItem, InwardParameter } from "./types";
 import { calcPlugGauge, calcSnapGauge, fmt4, CalcResult, GaugeUnit } from "./toleranceCalc";
 import { DbThreadSpec, DbTaperReading, DbDialTable } from "../../lib/supabase";
+import {
+  ALL_GAUGE_TYPE_OPTIONS,
+  BENCH_CENTRE_DEFAULT_PARAMS,
+  resolveGaugeTemplateCode,
+  SPLINE_DEFAULT_PARAMS,
+  TEMPLATE_META,
+  VBLOCK_DEFAULT_PARAMS,
+} from "../../lib/gaugeTypeConfig";
 
 interface Props {
   form: Omit<InwardItem, "id" | "inwardBillId">;
@@ -19,47 +28,94 @@ interface Props {
   onBack: () => void;
 }
 
-// Gauge types representing external shaft / OD checking (ID Limit / Snap / Ring Go-NoGo — original #gy2 idlimit.js)
-const SNAP_GAUGE_TYPES = new Set([
-  "ID Limit Gauge",
-  "Fixed Snap Gauge",
-  "Snap Gauge",
-  "Go,No-go Ring gauge",
-  "Plain Ring Gauge",
-  "RING GAUGE (GO/NOGO)",
-  "Width Gauge (Snap Type)",
-  "FLUSH PIN GAUGE (SNAP TYPE)",
-]);
-
-const THREAD_TYPES = new Set(["Thread Plug Gauge", "Thread Ring Gauge", "Plain Thread Plug Gauge", "Plain Thread Ring Gauge"]);
-const TAPER_THREAD_TYPES = new Set(["Taper Thread Plug Gauge", "Taper Thread Ring Gauge", "Taper Plug Gauge", "Taper Ring Gauge"]);
-const DIAL_TYPES = new Set(["Dial Indicator", "Plunger Dial", "Lever Dial", "Digital Dial Gauge"]);
-const RANGE_TYPES = new Set([
-  "Vernier Caliper", "Caliper", "Depth Caliper", "Micrometer", "External Micrometer",
-  "Internal Micrometer", "Depth Micrometer", "Height Gauge", "2 D Height Gauge",
-  "Bore Gauge", "Dial Snap Gauge", "Pressure Gauge", "Fixe Range Gauge", "Surface Plate",
-  "Comparator Stand", "Angle Plate", "V Block",
-]);
-
-function isSnapType(gaugeType: string): boolean {
-  return SNAP_GAUGE_TYPES.has(gaugeType);
-}
-
 export default function InwardItemForm({
   form, editingItemId, gaugeNames, readingMastersMap,
   threadSpecs = [], taperReadings = [], dialTables = [], gaugeTypeByName = {},
   onChange, onSave, onUpdate, onBack,
 }: Props) {
   const [calcInfo, setCalcInfo] = useState<CalcResult | null>(null);
-  // Grade Method: K and G entered directly
   const [kValue, setKValue] = useState("");
   const [gValue, setGValue] = useState("");
-  // Range & Master spec helpers
   const [rangeFrom, setRangeFrom] = useState("");
   const [rangeTo, setRangeTo] = useState("");
   const [leastCount, setLeastCount] = useState("");
+  const [lcUnit, setLcUnit] = useState("min");
   const [selectedStdSpec, setSelectedStdSpec] = useState("");
   const [selectedDialTbl, setSelectedDialTbl] = useState("");
+
+  // Surface Plate (#gy11) state
+  const [spMaterial, setSpMaterial] = useState<"Granite" | "Cast Iron">("Granite");
+  const [spLength, setSpLength] = useState("1000");
+  const [spWidth, setSpWidth] = useState("630");
+  const [spBlock, setSpBlock] = useState("100");
+  const [spMethod, setSpMethod] = useState<"0" | "1" | "2">("2");
+
+  // Multi-size OD (#gy5) & Slip Box (#gy15) state
+  const [multiSizes, setMultiSizes] = useState<string[]>(["1.005"]);
+  const [boxSpecPrefix, setBoxSpecPrefix] = useState("");
+
+  // Plain Taper Plug (#gy54) state
+  const [taperAngleDms, setTaperAngleDms] = useState("");
+  const [taperLen1, setTaperLen1] = useState("");
+  const [taperLen2, setTaperLen2] = useState("");
+
+  const templateCode = useMemo(
+    () => resolveGaugeTemplateCode(form.gaugeType, form.gaugeName),
+    [form.gaugeType, form.gaugeName]
+  );
+  const tplMeta = TEMPLATE_META[templateCode];
+  const inwardMode = tplMeta.inwardMode;
+
+  const isSnap = inwardMode === "id_limit" || inwardMode === "thread_ring";
+  const isGoNoGo =
+    inwardMode === "od_limit" ||
+    inwardMode === "id_limit" ||
+    inwardMode === "thread_plug" ||
+    inwardMode === "thread_ring" ||
+    inwardMode === "taper_plug_plain";
+
+  // Sync preset parameter rows when switching to fixed geometric / specialized modes during new entry
+  useEffect(() => {
+    if (editingItemId !== null) return;
+    if (inwardMode === "involute_spline") {
+      onChange(
+        "parameters",
+        SPLINE_DEFAULT_PARAMS.map(p => ({
+          parameter: p.parameter,
+          basicSize: p.basicSize,
+          specLimitMax: "",
+          specLimitMin: "",
+          wearLimit: "",
+        }))
+      );
+    } else if (templateCode === 8) {
+      onChange(
+        "parameters",
+        VBLOCK_DEFAULT_PARAMS.map(name => ({
+          parameter: name,
+          basicSize: form.size || "",
+          specLimitMax: "",
+          specLimitMin: "",
+          wearLimit: "",
+        }))
+      );
+    } else if (templateCode === 9) {
+      onChange(
+        "parameters",
+        BENCH_CENTRE_DEFAULT_PARAMS.map(name => ({
+          parameter: name,
+          basicSize: form.size || "",
+          specLimitMax: "",
+          specLimitMin: "",
+          wearLimit: "",
+        }))
+      );
+    } else if (templateCode === 16) {
+      onChange("parameters", [
+        { parameter: "Working Flatness of Base", basicSize: form.size || "0", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      ]);
+    }
+  }, [templateCode, inwardMode, editingItemId]);
 
   const getFreqWarning = () => {
     const raw = (form.calibFrequency || "").trim();
@@ -79,45 +135,74 @@ export default function InwardItemForm({
   };
 
   const f = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange focus:border-brand-orange transition-colors";
-  const s = `${f} appearance-none cursor-pointer`;
   const l = "block text-xs font-semibold text-gray-800 mb-1";
   const inp = "w-full border border-gray-300 rounded px-2 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-orange bg-white";
 
-  // ── Auto-calculate: Tolerance Method ──────────────────────────────────────
+  // ── Auto-calculate: Tolerance Method (Plug / Snap / Plain Taper Plug) ───
   useEffect(() => {
+    if (!isGoNoGo) return;
     if (form.method !== "Tolerance Method") return;
-    if (THREAD_TYPES.has(form.gaugeType) || TAPER_THREAD_TYPES.has(form.gaugeType) || RANGE_TYPES.has(form.gaugeType)) return;
+    if (inwardMode === "thread_plug" || inwardMode === "thread_ring") return;
     const D = parseFloat(form.size);
     const UT = parseFloat(form.upperTolerance);
     const LT = parseFloat(form.lowerTolerance);
     if (isNaN(D) || isNaN(UT) || isNaN(LT)) return;
 
     const unit: GaugeUnit = form.unit === "inch" ? "inch" : "mm";
-    const snap = isSnapType(form.gaugeType);
-    const result = snap ? calcSnapGauge(D, UT, LT, unit) : calcPlugGauge(D, UT, LT, unit);
+    const result = isSnap ? calcSnapGauge(D, UT, LT, unit) : calcPlugGauge(D, UT, LT, unit);
     setCalcInfo(result);
-    applyResult(result);
+    applyResult(result, taperAngleDms, taperLen1, taperLen2);
     const utFmt = (UT >= 0 ? "+" : "") + UT.toFixed(4);
     const ltFmt = LT.toFixed(4);
-    onChange("specification", `${D.toFixed(4)} (${utFmt}/${ltFmt}) ${unit}.`);
-  }, [form.method, form.gaugeType, form.size, form.upperTolerance, form.lowerTolerance, form.unit]);
+    if (inwardMode === "taper_plug_plain") {
+      onChange("specification", `${D.toFixed(4)} (${utFmt}/${ltFmt}) ${unit}${taperAngleDms ? ` | Taper: ${taperAngleDms}` : ""}`);
+    } else {
+      onChange("specification", `${D.toFixed(4)} (${utFmt}/${ltFmt}) ${unit}.`);
+    }
+  }, [form.method, isGoNoGo, isSnap, inwardMode, form.size, form.upperTolerance, form.lowerTolerance, form.unit, taperAngleDms, taperLen1, taperLen2]);
 
   // ── Auto-calculate: Grade Method (K and G entered directly) ───────────────
   useEffect(() => {
+    if (!isGoNoGo) return;
     if (form.method !== "Grade Method") return;
     const K = parseFloat(kValue);
     const G = parseFloat(gValue);
     if (isNaN(K) || isNaN(G)) return;
-    // Derive D as midpoint, UT = G - D, LT = K - D
     const D = (K + G) / 2;
     const UT = G - D;
     const LT = K - D;
     const unit: GaugeUnit = form.unit === "inch" ? "inch" : "mm";
-    const snap = isSnapType(form.gaugeType);
-    const result = snap ? calcSnapGauge(D, UT, LT, unit) : calcPlugGauge(D, UT, LT, unit);
+    const result = isSnap ? calcSnapGauge(D, UT, LT, unit) : calcPlugGauge(D, UT, LT, unit);
     setCalcInfo(result);
-    applyResult(result);
-  }, [form.method, form.gaugeType, kValue, gValue, form.unit]);
+    applyResult(result, taperAngleDms, taperLen1, taperLen2);
+  }, [form.method, isGoNoGo, isSnap, kValue, gValue, form.unit]);
+
+  function applyResult(result: CalcResult, angle = "", len1 = "", len2 = "") {
+    const base: InwardParameter[] = [
+      {
+        parameter: "Go",
+        basicSize: fmt4(result.go.basicSize),
+        specLimitMax: fmt4(result.go.specLimitMax),
+        specLimitMin: fmt4(result.go.specLimitMin),
+        wearLimit: fmt4(result.go.wearLimit),
+      },
+      {
+        parameter: "No Go",
+        basicSize: fmt4(result.noGo.basicSize),
+        specLimitMax: fmt4(result.noGo.specLimitMax),
+        specLimitMin: fmt4(result.noGo.specLimitMin),
+        wearLimit: "",
+      },
+    ];
+    if (inwardMode === "taper_plug_plain") {
+      base.push(
+        { parameter: "Taper Angle", basicSize: angle, specLimitMax: "", specLimitMin: "", wearLimit: "" },
+        { parameter: "Gauge Length 1", basicSize: len1, specLimitMax: "", specLimitMin: "", wearLimit: "" },
+        { parameter: "Gauge Length 2", basicSize: len2, specLimitMax: "", specLimitMin: "", wearLimit: "" }
+      );
+    }
+    onChange("parameters", base);
+  }
 
   const handleThreadSpecSelect = (designation: string) => {
     setSelectedStdSpec(designation);
@@ -150,53 +235,79 @@ export default function InwardItemForm({
     ]);
   };
 
-  const updateRangeSpec = (rf: string, rt: string, lc: string) => {
+  const updateRangeSpec = (rf: string, rt: string, lc: string, unitOverride?: string) => {
     setRangeFrom(rf);
     setRangeTo(rt);
     setLeastCount(lc);
-    const parts = [];
-    if (rf || rt) parts.push(`${rf || "0"} - ${rt || "0"} ${form.unit || "mm"}`);
-    if (lc) parts.push(`LC ${lc}`);
-    if (parts.length > 0) onChange("specification", parts.join(", "));
+    const u = unitOverride || form.unit || "mm";
+    const parts: string[] = [];
+    if (rf || rt) parts.push(`${rf || "0"} - ${rt || "0"} ${u}`);
+    if (lc) parts.push(`LC ${lc}${unitOverride ? ` ${unitOverride}` : ""}`);
+    if (selectedDialTbl) parts.push(`Table: ${selectedDialTbl}`);
+    if (parts.length > 0) onChange("specification", parts.join(" | "));
   };
 
-  function applyResult(result: CalcResult) {
-    const updated: InwardParameter[] = [
-      {
-        parameter: "Go",
-        basicSize: fmt4(result.go.basicSize),
-        specLimitMax: fmt4(result.go.specLimitMax),
-        specLimitMin: fmt4(result.go.specLimitMin),
-        wearLimit: fmt4(result.go.wearLimit),
-      },
-      {
-        parameter: "No Go",
-        basicSize: fmt4(result.noGo.basicSize),
-        specLimitMax: fmt4(result.noGo.specLimitMax),
-        specLimitMin: fmt4(result.noGo.specLimitMin),
+  const syncSurfacePlateSpec = (
+    mat: "Granite" | "Cast Iron",
+    L: string,
+    W: string,
+    B: string,
+    m: "0" | "1" | "2",
+    lc: string
+  ) => {
+    setSpMaterial(mat);
+    setSpLength(L);
+    setSpWidth(W);
+    setSpBlock(B);
+    setSpMethod(m);
+    setLeastCount(lc);
+    const methodLbl = m === "0" ? "Division" : m === "1" ? "µm/block size" : "µm/mtr";
+    onChange("specification", `${mat} | ${L || 1000} x ${W || 630} mm | Block: ${B || 100} mm | Method: ${methodLbl} | LC: ${lc || "0.001"}`);
+    onChange("parameters", [
+      { parameter: "Material", basicSize: mat, specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Length (mm)", basicSize: L || "1000", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Width (mm)", basicSize: W || "630", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Block Size (mm)", basicSize: B || "100", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Surface Method", basicSize: m, specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Least Count", basicSize: lc || "0.001", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+    ]);
+  };
+
+  const syncMultiSizes = (list: string[], prefix = boxSpecPrefix) => {
+    setMultiSizes(list);
+    setBoxSpecPrefix(prefix);
+    const clean = list.map(s => s.trim()).filter(Boolean);
+    const specTxt = prefix ? `${prefix} | Sizes: ${clean.join(", ")}` : `Sizes: ${clean.join(", ")}`;
+    onChange("specification", specTxt);
+    onChange(
+      "parameters",
+      clean.map((val, idx) => ({
+        parameter: inwardMode === "slip_box" ? `Slip ${idx + 1}` : `Nominal ${idx + 1}`,
+        basicSize: val,
+        specLimitMax: "",
+        specLimitMin: "",
         wearLimit: "",
-      },
-    ];
-    onChange("parameters", updated);
-  }
+      }))
+    );
+  };
 
   const updateParam = (idx: number, key: keyof InwardParameter, val: string) => {
     const updated = form.parameters.map((p, i) => i === idx ? { ...p, [key]: val } : p);
     onChange("parameters", updated);
   };
 
-  const isAutoCalc = form.method === "Tolerance Method" || form.method === "Grade Method";
+  const isAutoCalc = (form.method === "Tolerance Method" || form.method === "Grade Method") && isGoNoGo;
 
   const renderCalcInfoBar = () => {
     if (!calcInfo) return null;
-    const isSnap = calcInfo.kind === "snap";
+    const isSnapKind = calcInfo.kind === "snap";
     return (
       <div className="flex flex-wrap gap-4 text-xs text-text-secondary bg-orange-50 border border-orange-200 rounded-lg px-4 py-2.5">
         <span>K = <strong className="text-text-primary">{fmt4(calcInfo.K)}</strong></span>
         <span>G = <strong className="text-text-primary">{fmt4(calcInfo.G)}</strong></span>
         <span>T = <strong className="text-text-primary">{calcInfo.T_um} μm</strong></span>
         <span>Grade = <strong className="text-brand-orange">{calcInfo.grade}</strong></span>
-        {isSnap ? (
+        {isSnapKind ? (
           <>
             <span>Z1 = {calcInfo.Z1_um} μm</span>
             <span>H1/2 = {calcInfo.halfH1_um} μm</span>
@@ -211,30 +322,30 @@ export default function InwardItemForm({
             <span>Y = {calcInfo.Y_um} μm</span>
           </>
         )}
-        {(calcInfo.at_um ?? 0) > 0 && (
-          <span>@ = {calcInfo.at_um} μm</span>
-        )}
+        {(calcInfo.at_um ?? 0) > 0 && <span>@ = {calcInfo.at_um} μm</span>}
         <span className="ml-auto text-[10px] text-text-muted font-medium uppercase tracking-wide">
-          {isSnap ? "Outside / Shaft (Table 3)" : "Inside / Hole (Table 2)"}
+          {isSnapKind ? "Outside / Shaft (Table 3)" : "Inside / Hole (Table 2)"}
         </span>
       </div>
     );
   };
 
-  const renderMethodInputs = () => {
-    if (THREAD_TYPES.has(form.gaugeType) && threadSpecs.length > 0) {
+  const renderSubformInputs = () => {
+    if (inwardMode === "thread_plug" || inwardMode === "thread_ring") {
       return (
         <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className={l}>Thread Standard Specification (Auto-fill Go/No-Go Limits)</label>
-              <ComboSelect
-                value={selectedStdSpec}
-                onChange={handleThreadSpecSelect}
-                options={["", ...threadSpecs.map(t => t.designation)]}
-                placeholder="Select thread designation..."
-              />
-            </div>
+            {threadSpecs.length > 0 && (
+              <div>
+                <label className={l}>Thread Standard Specification (Auto-fill Go/No-Go Pitch Limits)</label>
+                <ComboSelect
+                  value={selectedStdSpec}
+                  onChange={handleThreadSpecSelect}
+                  options={["", ...threadSpecs.map(t => t.designation)]}
+                  placeholder="Select thread designation..."
+                />
+              </div>
+            )}
             <div>
               <label className={l}>Specification Text</label>
               <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. M12 x 1.75 6H" />
@@ -244,38 +355,193 @@ export default function InwardItemForm({
       );
     }
 
-    if (TAPER_THREAD_TYPES.has(form.gaugeType) && taperReadings.length > 0) {
+    if (inwardMode === "taper_thread") {
       return (
         <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className={l}>Taper Thread Standard Specification</label>
-              <ComboSelect
-                value={selectedStdSpec}
-                onChange={handleTaperSpecSelect}
-                options={["", ...taperReadings.map(t => t.designation)]}
-                placeholder="Select taper designation..."
-              />
-            </div>
+            {taperReadings.length > 0 && (
+              <div>
+                <label className={l}>Taper Thread Standard Specification (#gy51)</label>
+                <ComboSelect
+                  value={selectedStdSpec}
+                  onChange={handleTaperSpecSelect}
+                  options={["", ...taperReadings.map(t => t.designation)]}
+                  placeholder="Select taper designation..."
+                />
+              </div>
+            )}
             <div>
               <label className={l}>Specification Text</label>
-              <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. 1/2 NPT" />
+              <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. 1/2 NPT (Small End / Gauge Plane)" />
             </div>
           </div>
         </div>
       );
     }
 
-    if (RANGE_TYPES.has(form.gaugeType) || DIAL_TYPES.has(form.gaugeType)) {
-      const dialNames = dialTables.map(d => {
-        try {
-          if (d.remark?.startsWith("{")) {
-            const p = JSON.parse(d.remark);
-            if (p.tableName) return p.tableName;
-          }
-        } catch { /* ignore */ }
-        return `${d.gauge_type} (${d.range_from}-${d.range_to})`;
-      });
+    if (inwardMode === "surface_plate") {
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-orange-50/60 border border-orange-200 rounded-lg px-4 py-3">
+          <div className="text-xs font-bold text-orange-800 uppercase tracking-wide">
+            Surface Plate Configuration (#gy11)
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+            <div>
+              <label className={l}>Material</label>
+              <select value={spMaterial} onChange={e => syncSurfacePlateSpec(e.target.value as any, spLength, spWidth, spBlock, spMethod, leastCount)} className={f}>
+                <option value="Granite">Granite</option>
+                <option value="Cast Iron">Cast Iron</option>
+              </select>
+            </div>
+            <div>
+              <label className={l}>Length (mm)</label>
+              <input value={spLength} onChange={e => syncSurfacePlateSpec(spMaterial, e.target.value, spWidth, spBlock, spMethod, leastCount)} className={f} placeholder="1000" />
+            </div>
+            <div>
+              <label className={l}>Width (mm)</label>
+              <input value={spWidth} onChange={e => syncSurfacePlateSpec(spMaterial, spLength, e.target.value, spBlock, spMethod, leastCount)} className={f} placeholder="630" />
+            </div>
+            <div>
+              <label className={l}>Block Size (mm)</label>
+              <input value={spBlock} onChange={e => syncSurfacePlateSpec(spMaterial, spLength, spWidth, e.target.value, spMethod, leastCount)} className={f} placeholder="100" />
+            </div>
+            <div>
+              <label className={l}>Method</label>
+              <select value={spMethod} onChange={e => syncSurfacePlateSpec(spMaterial, spLength, spWidth, spBlock, e.target.value as any, leastCount)} className={f}>
+                <option value="0">0: Division</option>
+                <option value="1">1: µm/block</option>
+                <option value="2">2: µm/mtr</option>
+              </select>
+            </div>
+            <div>
+              <label className={l}>Least Count</label>
+              <input value={leastCount} onChange={e => syncSurfacePlateSpec(spMaterial, spLength, spWidth, spBlock, spMethod, e.target.value)} className={f} placeholder="0.001" />
+            </div>
+          </div>
+          <div>
+            <label className={l}>Specification Summary</label>
+            <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} />
+          </div>
+        </div>
+      );
+    }
+
+    if (inwardMode === "involute_spline") {
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
+          <div className="text-xs font-bold text-gray-800 uppercase tracking-wide">
+            Involute Spline Specification (#gy13)
+          </div>
+          <div>
+            <label className={l}>Spline Designation (spfn13)</label>
+            <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. 24 Teeth x 2.0 Mod Involute Spline" />
+          </div>
+        </div>
+      );
+    }
+
+    if (inwardMode === "multi_size_od" || inwardMode === "slip_box") {
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-gray-800 uppercase tracking-wide">
+              {inwardMode === "slip_box" ? "Slip / Pin / Wire Box Set Sizes (#gy15)" : "Multi-Dimension Basic Sizes (#gy5)"}
+            </span>
+            <button
+              type="button"
+              onClick={() => syncMultiSizes([...multiSizes, ""])}
+              className="text-xs bg-brand-orange text-white px-2.5 py-1 rounded font-semibold flex items-center gap-1"
+            >
+              <Plus className="w-3 h-3" /> Add Size
+            </button>
+          </div>
+          {inwardMode === "slip_box" && (
+            <div>
+              <label className={l}>Box Specification / Grade</label>
+              <input value={boxSpecPrefix} onChange={e => syncMultiSizes(multiSizes, e.target.value)} className={f} placeholder="e.g. M83 Slip Gauge Box Grade 0" />
+            </div>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+            {multiSizes.map((sz, i) => (
+              <div key={i} className="flex items-center gap-1">
+                <input
+                  value={sz}
+                  onChange={e => {
+                    const next = [...multiSizes];
+                    next[i] = e.target.value;
+                    syncMultiSizes(next);
+                  }}
+                  className={inp}
+                  placeholder={`Size ${i + 1}`}
+                />
+                {multiSizes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => syncMultiSizes(multiSizes.filter((_, idx) => idx !== i))}
+                    className="p-1 text-red-600 hover:bg-red-50 rounded"
+                    title="Remove size"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <div>
+            <label className={l}>Specification Summary</label>
+            <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} />
+          </div>
+        </div>
+      );
+    }
+
+    if (inwardMode === "single_spec") {
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={l}>Basic Size / Range ({form.unit || "mm"})</label>
+              <input
+                value={form.size}
+                onChange={e => {
+                  onChange("size", e.target.value);
+                  onChange("specification", e.target.value ? `${e.target.value} ${form.unit || "mm"}` : "");
+                }}
+                className={f}
+                placeholder="e.g. 50.000 or 100x100x100"
+              />
+            </div>
+            <div>
+              <label className={l}>Specification</label>
+              <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="Full gauge specification..." />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (
+      inwardMode === "range_lc" ||
+      inwardMode === "dial_plunger" ||
+      inwardMode === "dial_lever" ||
+      inwardMode === "angle_range"
+    ) {
+      const dialNames = dialTables
+        .filter(d => {
+          const dt = (d.gauge_type || "").toLowerCase();
+          if (inwardMode === "dial_lever") return !dt || dt.includes("lever");
+          if (inwardMode === "dial_plunger") return !dt || dt.includes("plunger");
+          return true;
+        })
+        .map(d => {
+          try {
+            if (d.remark?.startsWith("{")) {
+              const p = JSON.parse(d.remark);
+              if (p.tableName) return p.tableName;
+            }
+          } catch { /* ignore */ }
+          return `${d.gauge_type} (${d.range_from}-${d.range_to})`;
+        });
       return (
         <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -285,30 +551,67 @@ export default function InwardItemForm({
             </div>
             <div>
               <label className={l}>Range To</label>
-              <input value={rangeTo} onChange={e => updateRangeSpec(rangeFrom, e.target.value, leastCount)} className={f} placeholder="e.g. 150" />
+              <input value={rangeTo} onChange={e => updateRangeSpec(rangeFrom, e.target.value, leastCount)} className={f} placeholder={inwardMode === "angle_range" ? "e.g. 360" : "e.g. 150"} />
             </div>
             <div>
-              <label className={l}>Least Count</label>
-              <input value={leastCount} onChange={e => updateRangeSpec(rangeFrom, rangeTo, e.target.value)} className={f} placeholder="e.g. 0.01" />
+              <label className={l}>Least Count {inwardMode === "angle_range" ? `(${lcUnit})` : ""}</label>
+              <div className="flex gap-1.5">
+                <input value={leastCount} onChange={e => updateRangeSpec(rangeFrom, rangeTo, e.target.value, inwardMode === "angle_range" ? lcUnit : undefined)} className={f} placeholder="e.g. 0.01" />
+                {inwardMode === "angle_range" && (
+                  <select value={lcUnit} onChange={e => { setLcUnit(e.target.value); updateRangeSpec(rangeFrom, rangeTo, leastCount, e.target.value); }} className="border border-gray-300 rounded px-2 text-xs bg-white">
+                    <option value="min">min</option>
+                    <option value="Deg">Deg</option>
+                  </select>
+                )}
+              </div>
             </div>
             <div>
               <label className={l}>Specification Summary</label>
               <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. 0 - 150 mm, LC 0.01" />
             </div>
           </div>
-          {DIAL_TYPES.has(form.gaugeType) && dialNames.length > 0 && (
-            <div className="w-72">
-              <label className={l}>Dial Table Preset</label>
-              <ComboSelect value={selectedDialTbl} onChange={v => { setSelectedDialTbl(v); if (v) onChange("specification", `${form.specification ? form.specification + " | " : ""}${v}`); }} options={["", ...dialNames]} placeholder="Select dial table..." />
+          {(inwardMode === "dial_plunger" || inwardMode === "dial_lever") && dialNames.length > 0 && (
+            <div className="w-80">
+              <label className={l}>Dial Table Preset (tbl{templateCode})</label>
+              <ComboSelect
+                value={selectedDialTbl}
+                onChange={v => {
+                  setSelectedDialTbl(v);
+                  if (v) {
+                    const base = form.specification.split("| Table:")[0].trim();
+                    onChange("specification", base ? `${base} | Table: ${v}` : `Table: ${v}`);
+                  }
+                }}
+                options={["", ...dialNames]}
+                placeholder="Select dial table preset..."
+              />
             </div>
           )}
         </div>
       );
     }
 
+    const extraTaperBlock = inwardMode === "taper_plug_plain" ? (
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-orange-50/70 border border-orange-200 rounded-lg px-4 py-2.5 mb-1">
+        <div>
+          <label className={l}>Taper (Deg. Min. Sec.)</label>
+          <input value={taperAngleDms} onChange={e => setTaperAngleDms(e.target.value)} className={f} placeholder="e.g. 1:10 / 2° 51' 51&quot;" />
+        </div>
+        <div>
+          <label className={l}>Total Gauge Length 1 (mm)</label>
+          <input value={taperLen1} onChange={e => setTaperLen1(e.target.value)} className={f} placeholder="e.g. 38.00" />
+        </div>
+        <div>
+          <label className={l}>Total Gauge Length 2 (mm)</label>
+          <input value={taperLen2} onChange={e => setTaperLen2(e.target.value)} className={f} placeholder="e.g. 42.00" />
+        </div>
+      </div>
+    ) : null;
+
     if (form.method === "Tolerance Method") {
       return (
-        <div className="md:col-span-2 flex flex-col gap-3">
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3">
+          {extraTaperBlock}
           <div className="flex items-center gap-4 flex-wrap bg-surface-muted rounded-lg px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-text-secondary whitespace-nowrap">Size (D)</span>
@@ -332,9 +635,9 @@ export default function InwardItemForm({
           {renderCalcInfoBar()}
           <p className="text-[11px] text-text-muted">
             IT Grade auto-detected from T_μm per IS 3455:1971 —{" "}
-            {isSnapType(form.gaugeType)
-              ? "Table 3 (Outside/Shaft): Go = (G−Z1) ± H1/2  ·  No-Go = K ± H1/2  ·  Wear = G+Y1"
-              : "Table 2 (Inside/Hole): Go = (K+Z) ± H/2  ·  No-Go = G ± H/2  ·  Wear = K−Y"}
+            {isSnap
+              ? "Table 3 (Outside/Shaft): Go = (G−Z1) ± H1/2 · No-Go = K ± H1/2 · Wear = G+Y1"
+              : "Table 2 (Inside/Hole): Go = (K+Z) ± H/2 · No-Go = G ± H/2 · Wear = K−Y"}
           </p>
         </div>
       );
@@ -342,7 +645,8 @@ export default function InwardItemForm({
 
     if (form.method === "Grade Method") {
       return (
-        <div className="md:col-span-2 flex flex-col gap-3">
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3">
+          {extraTaperBlock}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-surface-muted rounded-lg px-4 py-3">
             <div>
               <label className={l}>K — Lower limit of work piece</label>
@@ -354,58 +658,75 @@ export default function InwardItemForm({
             </div>
           </div>
           {renderCalcInfoBar()}
-          <p className="text-[11px] text-text-muted">
-            Enter K and G directly. IT Grade auto-detected per IS 3455:1971.
-          </p>
         </div>
       );
+    }
+
+    if (extraTaperBlock) {
+      return <div className="md:col-span-2 lg:col-span-3">{extraTaperBlock}</div>;
     }
 
     return null;
   };
 
-  const renderParamsTable = () => (
-    <div className="md:col-span-2">
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-xs">
-          <thead className="bg-gray-800 text-white">
-            <tr>
-              {["Parameter (mm)", "Basic Size", "Spec. Limit Max", "Spec. Limit Min", "Wear Limit"].map(h => (
-                <th key={h} className="px-3 py-2.5 text-left font-medium">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {form.parameters.map((p, idx) => (
-              <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}>
-                <td className="px-3 py-2.5 font-medium text-text-primary">{p.parameter}</td>
-                {(["basicSize", "specLimitMax", "specLimitMin", "wearLimit"] as (keyof InwardParameter)[]).map(key => (
-                  <td key={key} className="p-1.5">
-                    <input
-                      value={p[key]}
-                      onChange={e => updateParam(idx, key, e.target.value)}
-                      readOnly={isAutoCalc}
-                      className={`${inp} ${isAutoCalc ? "bg-surface-muted text-text-secondary cursor-default" : ""}`}
-                    />
-                  </td>
+  const showParamsTable =
+    isGoNoGo ||
+    inwardMode === "taper_thread" ||
+    inwardMode === "involute_spline" ||
+    inwardMode === "multi_size_od" ||
+    inwardMode === "slip_box" ||
+    inwardMode === "single_spec";
+
+  const renderParamsTable = () => {
+    if (!showParamsTable) return null;
+    return (
+      <div className="md:col-span-2 lg:col-span-3">
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-xs">
+            <thead className="bg-gray-800 text-white">
+              <tr>
+                {["Parameter (" + (form.unit || "mm") + ")", "Basic Size", "Spec. Limit Max", "Spec. Limit Min", "Wear Limit"].map(h => (
+                  <th key={h} className="px-3 py-2.5 text-left font-medium">{h}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {form.parameters.map((p, idx) => (
+                <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-surface-subtle/40"}>
+                  <td className="px-3 py-2.5 font-medium text-text-primary">{p.parameter}</td>
+                  {(["basicSize", "specLimitMax", "specLimitMin", "wearLimit"] as (keyof InwardParameter)[]).map(key => (
+                    <td key={key} className="p-1.5">
+                      <input
+                        value={p[key]}
+                        onChange={e => updateParam(idx, key, e.target.value)}
+                        readOnly={isAutoCalc}
+                        className={`${inp} ${isAutoCalc ? "bg-surface-muted text-text-secondary cursor-default" : ""}`}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {isAutoCalc && (
+          <p className="text-[11px] text-text-muted mt-1.5">
+            Auto-calculated per IS 3455:1971. Change inputs above to update.
+          </p>
+        )}
       </div>
-      {isAutoCalc && (
-        <p className="text-[11px] text-text-muted mt-1.5">
-          Auto-calculated per IS 3455:1971. Change inputs above to update.
-        </p>
-      )}
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
       <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
-        <span>Guage Inward Form</span>
+        <div className="flex items-center gap-2">
+          <span>Guage Inward Form</span>
+          <span className="text-[10px] bg-black/20 px-2 py-0.5 rounded font-semibold">
+            {tplMeta.label}
+          </span>
+        </div>
         {editingItemId !== null && (
           <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">
             Editing Item #{editingItemId}
@@ -421,7 +742,11 @@ export default function InwardItemForm({
             onChange={v => {
               onChange("gaugeName", v);
               const mappedType = gaugeTypeByName[v];
-              if (mappedType) onChange("gaugeType", mappedType);
+              if (mappedType) {
+                onChange("gaugeType", mappedType);
+                const resolved = TEMPLATE_META[resolveGaugeTemplateCode(mappedType, v)];
+                if (resolved.defaultUnit) onChange("unit", resolved.defaultUnit);
+              }
             }}
             options={gaugeNames}
             placeholder="Select or type gauge name..."
@@ -429,18 +754,11 @@ export default function InwardItemForm({
         </div>
         <div>
           <label className={l}>Class:</label>
-          <ComboSelect value={form.class} onChange={v => onChange("class", v)} options={["No Type", "Class A", "Class B", "Class C", "Class X"]} />
+          <ComboSelect value={form.class} onChange={v => onChange("class", v)} options={["No Type", "Class A", "Class B", "Class C", "Class X", "Digital", "Vernier", "Dial"]} />
         </div>
         <div>
           <label className={l}>Gauge Type:</label>
-          <ComboSelect value={form.gaugeType} onChange={v => onChange("gaugeType", v)} options={[
-            "OD Limit Gauge", "ID Limit Gauge", "Plain Plug Gauge", "Plain Ring Gauge",
-            "Thread Plug Gauge", "Thread Ring Gauge", "Taper Plug Gauge", "Taper Ring Gauge",
-            "Fixed Snap Gauge", "Go,No-go Ring gauge",
-            "Dial Indicator", "Vernier Caliper", "Micrometer", "Height Gauge",
-            "Depth Micrometer", "Bore Gauge", "Comparator Stand", "Angle Plate", "V Block",
-            "Master Ring", "Digital Dial Gauge", "External Micrometer", "Fixe Range Gauge",
-          ]} />
+          <ComboSelect value={form.gaugeType} onChange={v => onChange("gaugeType", v)} options={ALL_GAUGE_TYPE_OPTIONS} />
         </div>
 
         <div><label className={l}>Identi No.:</label><input value={form.identificationNo} onChange={e => onChange("identificationNo", e.target.value)} className={f} /></div>
@@ -470,8 +788,7 @@ export default function InwardItemForm({
             placeholder="e.g. 5"
           />
           {getFreqWarning().type !== "ok" && (
-            <p className={`text-[11px] mt-1 font-medium ${getFreqWarning().type === "warn" ? "text-amber-700" : "text-red-600"
-              }`}>
+            <p className={`text-[11px] mt-1 font-medium ${getFreqWarning().type === "warn" ? "text-amber-700" : "text-red-600"}`}>
               {getFreqWarning().message}
             </p>
           )}
@@ -502,27 +819,28 @@ export default function InwardItemForm({
           <input value={form.gaugeCondition} onChange={e => onChange("gaugeCondition", e.target.value)} className={f} placeholder="e.g. Visually Ok" />
         </div>
 
-        {/* Method selector */}
-        <div className="md:col-span-2 lg:col-span-3">
-          <label className={l}>Method:</label>
-          <div className="w-72">
-            <ComboSelect
-              value={form.method}
-              onChange={v => {
-                onChange("method", v);
-                onChange("size", ""); onChange("upperTolerance", ""); onChange("lowerTolerance", "");
-                setKValue(""); setGValue(""); setCalcInfo(null);
-                onChange("parameters", [
-                  { parameter: "Go", basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
-                  { parameter: "No Go", basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
-                ]);
-              }}
-              options={["Tolerance Method", "Grade Method", "Direct Go/No Method", "Comparison Method"]}
-            />
+        {isGoNoGo && (
+          <div className="md:col-span-2 lg:col-span-3">
+            <label className={l}>Method:</label>
+            <div className="w-72">
+              <ComboSelect
+                value={form.method}
+                onChange={v => {
+                  onChange("method", v);
+                  onChange("size", ""); onChange("upperTolerance", ""); onChange("lowerTolerance", "");
+                  setKValue(""); setGValue(""); setCalcInfo(null);
+                  onChange("parameters", [
+                    { parameter: "Go", basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+                    { parameter: "No Go", basicSize: "", specLimitMax: "", specLimitMin: "", wearLimit: "" },
+                  ]);
+                }}
+                options={["Tolerance Method", "Grade Method", "Direct Go/No Method", "Comparison Method"]}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
-        {renderMethodInputs()}
+        {renderSubformInputs()}
         {renderParamsTable()}
       </div>
 

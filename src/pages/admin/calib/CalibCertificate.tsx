@@ -1,4 +1,5 @@
 import { CalibJob } from "../CalibrationStatusPage";
+import CalibResultsRenderer from "./CalibResultsRenderer";
 
 interface Props {
   job: CalibJob;
@@ -178,59 +179,7 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
         </table>
 
         {/* Results table */}
-        {job.obsRows && job.obsRows.length > 0 && job.obsRows.some(r => r.actual || r.dim) ? (
-          <table className="w-full border-collapse mb-3">
-            <thead>
-              <tr className="bg-gray-100/80">
-                <td className={`${hcell} text-center`}>MEASURED DIMENSION ({(job.unit || "mm").toUpperCase()})</td>
-                <td className={`${hcell} text-center`}>READING 1 ({(job.unit || "mm").toUpperCase()})</td>
-                <td className={`${hcell} text-center`}>READING 2 ({(job.unit || "mm").toUpperCase()})</td>
-                <td className={`${hcell} text-center`}>READING 3 ({(job.unit || "mm").toUpperCase()})</td>
-                <td className={`${hcell} text-center`}>ACTUAL READING ({(job.unit || "mm").toUpperCase()})</td>
-                <td className={`${hcell} text-center`}>OBSERVED ERROR (μm)</td>
-              </tr>
-            </thead>
-            <tbody>
-              {job.obsRows.filter(r => r.dim || r.actual || r.r1).map((r, i) => (
-                <tr key={i}>
-                  <td className={`${cell} text-center font-medium`}>{r.dim}</td>
-                  <td className={`${cell} text-center`}>{r.r1 || "-"}</td>
-                  <td className={`${cell} text-center`}>{r.r2 || "-"}</td>
-                  <td className={`${cell} text-center`}>{r.r3 || "-"}</td>
-                  <td className={`${cell} text-center font-bold`}>{r.actual || "-"}</td>
-                  <td className={`${cell} text-center font-bold`}>{r.error || "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <table className="w-full border-collapse mb-3">
-            <thead>
-              <tr>
-                <td className={hcell}>Parameter</td>
-                <td className={hcell}>Basic Size</td>
-                <td className={hcell}>Specification Limit Max</td>
-                <td className={hcell}>Specification Limit Min</td>
-                <td className={hcell}>Wear Limit</td>
-                <td className={hcell}>Actual Size</td>
-              </tr>
-            </thead>
-            <tbody>
-              {params.map((p, i) => (
-                <tr key={i}>
-                  <td className={`${cell} font-bold`}>{p.parameter}</td>
-                  <td className={`${cell} text-center`}>{p.basicSize}</td>
-                  <td className={`${cell} text-center`}>{p.specLimitMax.toFixed(4)}</td>
-                  <td className={`${cell} text-center`}>{p.specLimitMin.toFixed(4)}</td>
-                  <td className={`${cell} text-center`}>{p.wearLimit !== null ? p.wearLimit.toFixed(4) : "-"}</td>
-                  <td className={`${cell} text-center`}>
-                    {getActualSizeStr(p.parameter)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <CalibResultsRenderer job={job} variant="certificate" />
 
         {/* Conformity + Remark */}
         <table className="w-full border-collapse mb-4">

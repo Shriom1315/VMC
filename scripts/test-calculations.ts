@@ -8,7 +8,14 @@ import {
   computeNextCalibDate,
   parseUncertaintyToMm,
   buildCertNumber,
+  calcThreeWirePitchDia,
+  pitchFromTpiOrMm,
+  calcRingTaperAndOvality,
+  calcDialRevolutionErrors,
+  calcSurfacePlateFlatness,
 } from "../src/lib/calibCalculations";
+import { resolveGaugeTemplateCode } from "../src/lib/gaugeTypeConfig";
+import { buildSpecialReadingRows, parseStoredReadings } from "../src/pages/admin/calib/calibTypes";
 import {
   isValidEmail,
   isValidGstin,
@@ -128,5 +135,86 @@ assert.equal(isValidPercent("18"), true);
 assert.equal(isValidPercent("105"), false);
 assert.equal(isDateRangeValid("2026-12-01", "2026-12-10"), true);
 assert.equal(isDateRangeValid("2026-12-10", "2026-12-01"), false);
+
+// 11. All 26+ g_type Template Resolver assertions
+assert.equal(resolveGaugeTemplateCode("OD Limit Gauge", "Plain Plug Gauge"), 1);
+assert.equal(resolveGaugeTemplateCode("ID Limit Gauge", "Snap Gauge"), 2);
+assert.equal(resolveGaugeTemplateCode("Plain Ring Gauge", "RING GAUGE (GO/NOGO)"), 2);
+assert.equal(resolveGaugeTemplateCode("Thread Plug Gauge", "Plain Thread Plug Gauge"), 3);
+assert.equal(resolveGaugeTemplateCode("Thread Ring Gauge", "Plain Thread Ring Gauge"), 4);
+assert.equal(resolveGaugeTemplateCode("Master Piece", "OD Master"), 5);
+assert.equal(resolveGaugeTemplateCode("Master Ring", "Ring Gauge"), 6);
+assert.equal(resolveGaugeTemplateCode("ID Master", "RING GAUGE ID MASTER"), 7);
+assert.equal(resolveGaugeTemplateCode("V Block", "V Block"), 8);
+assert.equal(resolveGaugeTemplateCode("Bench Center", "Bench Centre"), 9);
+assert.equal(resolveGaugeTemplateCode("Dial Snap Gauge", "Dial Snap Gauge"), 10);
+assert.equal(resolveGaugeTemplateCode("Surface Plate", "Granite Surface Plate"), 11);
+assert.equal(resolveGaugeTemplateCode("Spline Gauge", "Spline Plug Gauge"), 13);
+assert.equal(resolveGaugeTemplateCode("Pressure Gauge", "Pressure Gauge"), 14);
+assert.equal(resolveGaugeTemplateCode("Slip/Feeler Gauge", "Slip Gauge Box"), 15);
+assert.equal(resolveGaugeTemplateCode("Comparator Stand", "Comparator Stand"), 16);
+assert.equal(resolveGaugeTemplateCode("Surface Roughness Master/Tester", "Roughness Tester"), 17);
+assert.equal(resolveGaugeTemplateCode("Vernier Caliper", "Caliper"), 31);
+assert.equal(resolveGaugeTemplateCode("Depth Caliper", "Depth Caliper"), 32);
+assert.equal(resolveGaugeTemplateCode("2 D Height Gauge", "2D Height Gauge"), 35);
+assert.equal(resolveGaugeTemplateCode("Height Gauge", "Height Gauge"), 36);
+assert.equal(resolveGaugeTemplateCode("External Micrometer", "External Micrometer"), 38);
+assert.equal(resolveGaugeTemplateCode("Internal Micrometer", "Internal Micrometer"), 39);
+assert.equal(resolveGaugeTemplateCode("Bore Gauge", "Bore Gauge"), 40);
+assert.equal(resolveGaugeTemplateCode("Digital Dial Gauge", "Digital Dial Gauge"), 41);
+assert.equal(resolveGaugeTemplateCode("Plunger Dial", "Plunger Dial"), 42);
+assert.equal(resolveGaugeTemplateCode("Lever Dial", "Lever Dial"), 43);
+assert.equal(resolveGaugeTemplateCode("Angle Gauge / Bevel Protractor", "Bevel Protractor"), 44);
+assert.equal(resolveGaugeTemplateCode("Taper Thread Plug Gauge", "Taper Thread Plug"), 51);
+assert.equal(resolveGaugeTemplateCode("Plain Taper Ring Gauge", "Plain Taper Ring Gauge"), 53);
+assert.equal(resolveGaugeTemplateCode("Plain Taper Plug Gauge", "Plain Taper Plug Gauge"), 54);
+
+// 12. Specialized g_type metrology formulas
+// 3-wire: E = M - 3d + c*P
+const pitchMm = pitchFromTpiOrMm("", "1.5");
+assert.equal(pitchMm, 1.5);
+const effPitch = calcThreeWirePitchDia(12.710, 0.895, 0.866025, 1.5);
+assert.equal(effPitch, 11.324);
+
+// Ring Gauge Taper & Ovality
+const ringRes = calcRingTaperAndOvality(25.002, 25.000, 25.001, 25.000);
+assert.equal(ringRes.taperUm, 1.0);
+assert.equal(ringRes.ovalityUm, 2.0);
+
+// Plunger Dial Revolution Errors
+const revRes = calcDialRevolutionErrors([0, 1, 3, 2, -1, 0, 2, 4, 1, 0, -2], [1, 1, 2, 2, 0, 0, 1, 3, 1, 0, -1], 10);
+assert.equal(revRes.oneTenthRevUm, 3);
+assert.equal(revRes.anyOneRevUm, 6);
+assert.equal(revRes.allRangeUm, 6);
+assert.equal(revRes.hysteresisUm, 1);
+
+// Surface Plate Step 1..5 plane leveling (uniform linear slope -> 0 flatness residual)
+const spUniform = calcSurfacePlateFlatness(
+  [
+    [0, 1, 1, 1],
+    [0, 1, 1, 1],
+    [0, 1, 1, 1],
+  ],
+  { material: "Granite", lengthMm: 400, widthMm: 300, blockMm: 100, method: "um_blk", lcVal: 1 }
+);
+assert.equal(spUniform.flatnessUm, 0);
+assert.equal(spUniform.activeRows, 3);
+assert.equal(spUniform.activeCols, 4);
+
+// 13. Special Reading Row round-trip serialization check
+const packed = buildSpecialReadingRows({
+  gTypeCode: 6,
+  ringXY: {
+    ax1: "25.001", ax2: "25.001", ax3: "25.001", axAvg: "25.0010",
+    ay1: "25.002", ay2: "25.002", ay3: "25.002", ayAvg: "25.0020",
+    bx1: "25.000", bx2: "25.000", bx3: "25.000", bxAvg: "25.0000",
+    by1: "25.001", by2: "25.001", by3: "25.001", byAvg: "25.0010",
+    taperUm: "1.0", ovalityUm: "1.0",
+  },
+}, "param-1");
+const unpacked = parseStoredReadings(packed, 1);
+assert.equal(unpacked.specialData?.gTypeCode, 6);
+assert.equal(unpacked.specialData?.ringXY?.taperUm, "1.0");
+assert.equal(unpacked.specialData?.ringXY?.ovalityUm, "1.0");
 
 console.log("ALL METROLOGY, CALIBRATION, BILLING & VALIDATION ASSERTIONS PASSED!");

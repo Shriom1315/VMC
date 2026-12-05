@@ -10,6 +10,7 @@ import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import CustomSelect from "../../components/CustomSelect";
 import { swalConfirmDelete, swalError, swalToast, swalWarning } from "../../lib/sweetAlert";
+import { ALL_GAUGE_TYPE_OPTIONS } from "../../lib/gaugeTypeConfig";
 
 interface Gauge {
   id: string;
@@ -49,28 +50,7 @@ function getGaugeSysId(name: string, index: number): number {
 
 const GAUGE_TYPES = [
   "",
-  "Fixe Range Gauge",
-  "Fixed Range Gauge",
-  "OD Limit Gauge",
-  "ID Limit Gauge",
-  "Plain Plug Gauge",
-  "Snap Gauge",
-  "Paddle Plug Gauge",
-  "Thread Plug Gauge",
-  "Thread Ring Gauge",
-  "Plain Ring Gauge",
-  "Dial Indicator",
-  "Vernier Caliper",
-  "Micrometer",
-  "Height Gauge",
-  "Depth Micrometer",
-  "Bore Gauge",
-  "Surface Plate",
-  "Comparator Stand",
-  "Angle Plate",
-  "V Block",
-  "Master Ring",
-  "Digital Dial Gauge",
+  ...ALL_GAUGE_TYPE_OPTIONS,
 ];
 
 const DEFAULT_ENV = "20°C ± 2°C & Humidity 40 to 60 % Rh.";

@@ -1,4 +1,6 @@
 import { CalibJob } from "../CalibrationStatusPage";
+import CalibResultsRenderer from "./CalibResultsRenderer";
+import { resolveGaugeTemplateCode, TEMPLATE_META } from "../../../lib/gaugeTypeConfig";
 
 interface Props { job: CalibJob; }
 
@@ -145,92 +147,86 @@ export default function CalibDatasheet({ job }: Props) {
 
       {/* Calibration Result */}
       <div className="font-bold text-[11pt] mb-1 underline">CALIBRATION RESULT :</div>
-      <table className="w-full border-collapse mb-2">
-        <thead>
-          <tr>
-            <td className={hcell} colSpan={2} rowSpan={2}>&nbsp;</td>
-            <td className={hcell} colSpan={3}>Observed Size</td>
-            <td className={hcell} rowSpan={2}>Average Size</td>
-            <td className={hcell} rowSpan={2}>Standard Deviation for<br />this item (μm)</td>
-          </tr>
-          <tr>
-            <td className={hcell}>X1</td>
-            <td className={hcell}>X2</td>
-            <td className={hcell}>X3</td>
-          </tr>
-        </thead>
-        <tbody>
-          {/* Go rows */}
-          {goResults.map((r, i) => (
-            <tr key={`go-${i}`}>
-              {i === 0 && (
-                <td className={`${cell} font-bold text-center`} rowSpan={goResults.length}>Go</td>
-              )}
-              <td className={`${cell} text-center`}>{r.row}</td>
-              <td className={`${cell} text-center`}>{r.x1.toFixed(4)}</td>
-              <td className={`${cell} text-center`}>{r.x2.toFixed(4)}</td>
-              <td className={`${cell} text-center`}>{r.x3.toFixed(4)}</td>
-              <td className={`${cell} text-center font-bold`}>{r.avg.toFixed(3)}</td>
-              {i === 0 && (
-                <td className={`${cell} text-center`} rowSpan={goResults.length + noGoResults.length + 2}>
-                  <div className="mt-8 font-mono">{job.typeAReadings.stdDev.toFixed(4)}</div>
-                </td>
-              )}
-            </tr>
-          ))}
-          {/* Separator */}
-          <tr><td className={cell} colSpan={6}>&nbsp;</td></tr>
-          {/* No Go rows */}
-          {noGoResults.map((r, i) => (
-            <tr key={`nogo-${i}`}>
-              {i === 0 && (
-                <td className={`${cell} font-bold text-center`} rowSpan={noGoResults.length}>No Go</td>
-              )}
-              <td className={`${cell} text-center`}>{r.row}</td>
-              <td className={`${cell} text-center`}>{r.x1.toFixed(4)}</td>
-              <td className={`${cell} text-center`}>{r.x2.toFixed(4)}</td>
-              <td className={`${cell} text-center`}>{r.x3.toFixed(4)}</td>
-              <td className={`${cell} text-center font-bold`}>{r.avg.toFixed(3)}</td>
-            </tr>
-          ))}
-          {/* Type A readings */}
-          <tr>
-            <td className={`${cell} text-center`} colSpan={2}>Type "A"<br />Readings</td>
-            <td className={`${cell} text-center`}>{job.typeAReadings.x1.toFixed(3)}</td>
-            <td className={`${cell} text-center`}>{job.typeAReadings.x2.toFixed(3)}</td>
-            <td className={`${cell} text-center`}>{job.typeAReadings.x3.toFixed(3)}</td>
-            <td className={`${cell} text-center`}>{job.typeAReadings.avg.toFixed(3)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* Optional dimensional observation readings if recorded */}
-      {job.obsRows && job.obsRows.length > 0 && job.obsRows.some(r => r.dim || r.actual || r.r1) && (
-        <table className="w-full border-collapse mb-2">
-          <thead>
-            <tr>
-              <td className={hcell}>Measured Dim ({job.unit || "mm"})</td>
-              <td className={hcell}>R1</td>
-              <td className={hcell}>R2</td>
-              <td className={hcell}>R3</td>
-              <td className={hcell}>Actual ({job.unit || "mm"})</td>
-              <td className={hcell}>Error (μm)</td>
-            </tr>
-          </thead>
-          <tbody>
-            {job.obsRows.filter(r => r.dim || r.actual || r.r1).map((r, i) => (
-              <tr key={i}>
-                <td className={`${cell} text-center`}>{r.dim}</td>
-                <td className={`${cell} text-center`}>{r.r1 || "-"}</td>
-                <td className={`${cell} text-center`}>{r.r2 || "-"}</td>
-                <td className={`${cell} text-center`}>{r.r3 || "-"}</td>
-                <td className={`${cell} text-center font-bold`}>{r.actual || "-"}</td>
-                <td className={`${cell} text-center font-bold`}>{r.error || "-"}</td>
+      {(() => {
+        const gCode = (job.gTypeCode as any) || resolveGaugeTemplateCode(undefined, job.name);
+        const mode = (TEMPLATE_META[gCode as keyof typeof TEMPLATE_META] || TEMPLATE_META[1]).calibMode;
+        const isAttrGoNoGo = ["attr_plug", "attr_snap", "thread_3wire", "thread_ring", "taper_plug_plain"].includes(mode);
+        if (!isAttrGoNoGo) {
+          return (
+            <>
+              <CalibResultsRenderer job={job} variant="datasheet" />
+              <table className="w-full border-collapse mb-2">
+                <tbody>
+                  <tr>
+                    <td className={`${cell} text-center font-semibold`}>Type &quot;A&quot; Readings</td>
+                    <td className={`${cell} text-center`}>{job.typeAReadings.x1.toFixed(3)}</td>
+                    <td className={`${cell} text-center`}>{job.typeAReadings.x2.toFixed(3)}</td>
+                    <td className={`${cell} text-center`}>{job.typeAReadings.x3.toFixed(3)}</td>
+                    <td className={`${cell} text-center font-bold`}>Mean: {job.typeAReadings.avg.toFixed(3)}</td>
+                    <td className={`${cell} text-center font-mono`}>Std Dev: {job.typeAReadings.stdDev.toFixed(4)} μm</td>
+                  </tr>
+                </tbody>
+              </table>
+            </>
+          );
+        }
+        return (
+          <table className="w-full border-collapse mb-2">
+            <thead>
+              <tr>
+                <td className={hcell} colSpan={2} rowSpan={2}>&nbsp;</td>
+                <td className={hcell} colSpan={3}>Observed Size</td>
+                <td className={hcell} rowSpan={2}>Average Size</td>
+                <td className={hcell} rowSpan={2}>Standard Deviation for<br />this item (μm)</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+              <tr>
+                <td className={hcell}>X1</td>
+                <td className={hcell}>X2</td>
+                <td className={hcell}>X3</td>
+              </tr>
+            </thead>
+            <tbody>
+              {goResults.map((r, i) => (
+                <tr key={`go-${i}`}>
+                  {i === 0 && (
+                    <td className={`${cell} font-bold text-center`} rowSpan={goResults.length}>Go</td>
+                  )}
+                  <td className={`${cell} text-center`}>{r.row}</td>
+                  <td className={`${cell} text-center`}>{r.x1.toFixed(4)}</td>
+                  <td className={`${cell} text-center`}>{r.x2.toFixed(4)}</td>
+                  <td className={`${cell} text-center`}>{r.x3.toFixed(4)}</td>
+                  <td className={`${cell} text-center font-bold`}>{r.avg.toFixed(3)}</td>
+                  {i === 0 && (
+                    <td className={`${cell} text-center`} rowSpan={goResults.length + noGoResults.length + 2}>
+                      <div className="mt-8 font-mono">{job.typeAReadings.stdDev.toFixed(4)}</div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+              <tr><td className={cell} colSpan={6}>&nbsp;</td></tr>
+              {noGoResults.map((r, i) => (
+                <tr key={`nogo-${i}`}>
+                  {i === 0 && (
+                    <td className={`${cell} font-bold text-center`} rowSpan={noGoResults.length}>No Go</td>
+                  )}
+                  <td className={`${cell} text-center`}>{r.row}</td>
+                  <td className={`${cell} text-center`}>{r.x1.toFixed(4)}</td>
+                  <td className={`${cell} text-center`}>{r.x2.toFixed(4)}</td>
+                  <td className={`${cell} text-center`}>{r.x3.toFixed(4)}</td>
+                  <td className={`${cell} text-center font-bold`}>{r.avg.toFixed(3)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className={`${cell} text-center`} colSpan={2}>Type &quot;A&quot;<br />Readings</td>
+                <td className={`${cell} text-center`}>{job.typeAReadings.x1.toFixed(3)}</td>
+                <td className={`${cell} text-center`}>{job.typeAReadings.x2.toFixed(3)}</td>
+                <td className={`${cell} text-center`}>{job.typeAReadings.x3.toFixed(3)}</td>
+                <td className={`${cell} text-center`}>{job.typeAReadings.avg.toFixed(3)}</td>
+              </tr>
+            </tbody>
+          </table>
+        );
+      })()}
 
       {/* Std dev note */}
       <table className="w-full border-collapse mb-1">

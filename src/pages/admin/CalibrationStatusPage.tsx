@@ -25,6 +25,16 @@ import ComboSelect from "../../components/ComboSelect";
 import CustomSelect from "../../components/CustomSelect";
 import CalibDatasheet from "./calib/CalibDatasheet";
 import CalibCertificate from "./calib/CalibCertificate";
+import CalibSpecialTables from "./calib/CalibSpecialTables";
+import {
+  buildSpecialReadingRows,
+  CalibSpecialData,
+  createInitialSpecialData,
+  getPresetRowsForCode,
+  type ObsRow as SharedObsRow,
+  parseStoredReadings,
+} from "./calib/calibTypes";
+import { resolveGaugeTemplateCode, TEMPLATE_META } from "../../lib/gaugeTypeConfig";
 import { calcPlugGauge, calcSnapGauge, fmt4 } from "../inward/toleranceCalc";
 import { swalError, swalInfo, swalSuccess, swalWarning } from "../../lib/sweetAlert";
 import { isDateRangeValid } from "../../lib/validators";
@@ -83,6 +93,8 @@ export interface CalibJob {
   parameters: CalibParameter[];
   results: CalibResult[];
   obsRows?: ObsRow[];
+  gTypeCode?: number;
+  specialData?: CalibSpecialData;
   typeAReadings: { x1: number; x2: number; x3: number; avg: number; stdDev: number };
   stdDevNote: string;
   status: "pending" | "generated";
@@ -107,6 +119,8 @@ export interface InwardGaugeRow {
   labId: string;
   name: string;
   gaugeName: string;
+  gaugeType?: string;
+  make?: string;
   specification: string;
   srNo: string;
   identificationNo: string;
@@ -128,13 +142,26 @@ export interface InwardGaugeRow {
   calibJob?: CalibJob;
 }
 
-interface ObsRow {
-  dim: string;
-  r1: string;
-  r2: string;
-  r3: string;
-  actual: string;
-  error: string;
+type ObsRow = SharedObsRow;
+
+function deriveGoNoGoResults(obsRows: ObsRow[]): CalibResult[] {
+  const res: CalibResult[] = [];
+  obsRows.forEach(rw => {
+    const lower = (rw.dim || "").toLowerCase();
+    const isNoGo = lower.includes("no go") || lower.includes("nogo");
+    const isGo = !isNoGo && lower.includes("go");
+    if (!isGo && !isNoGo) return;
+    const rowAB: "A" | "B" = lower.includes("pos b") || lower.endsWith(" b") ? "B" : "A";
+    res.push({
+      parameter: isNoGo ? "No Go" : "Go",
+      row: rowAB,
+      x1: parseFloat(rw.r1) || 0,
+      x2: parseFloat(rw.r2) || 0,
+      x3: parseFloat(rw.r3) || 0,
+      avg: parseFloat(rw.actual) || 0,
+    });
+  });
+  return res;
 }
 
 // ─── Columns for ExportToolbar ────────────────────────────────────────────────
@@ -412,6 +439,7 @@ export default function CalibrationStatusPage() {
 
   // Observations
   const [obsRows, setObsRows] = useState<ObsRow[]>([]);
+  const [specialData, setSpecialData] = useState<CalibSpecialData>({ gTypeCode: 1 });
   const [fParallelism, setFParallelism] = useState("");
   const [fFlatness, setFFlatness] = useState("");
   const [typeAReadings, setTypeAReadings] = useState(["", "", "", "", ""]);
@@ -536,19 +564,15 @@ export default function CalibrationStatusPage() {
         });
       });
 
-      const obsByJob: Record<string, ObsRow[]> = {};
+      const rawReadingsByJob: Record<string, any[]> = {};
       (jobReadingsRes.data ?? []).forEach((rd: any) => {
         const jId = rd.calib_job_id || paramIdToJobId[rd.parameter_id];
         if (!jId) return;
         const pMeta = paramMetaById[rd.parameter_id];
-        if (!obsByJob[jId]) obsByJob[jId] = [];
-        obsByJob[jId].push({
-          dim: String(rd.parameter || rd.location_name || pMeta?.nominal_value || pMeta?.parameter_name || rd.row_label || ""),
-          r1: (rd.observed_x1 ?? rd.x1) != null ? String(rd.observed_x1 ?? rd.x1) : "",
-          r2: (rd.observed_x2 ?? rd.x2) != null ? String(rd.observed_x2 ?? rd.x2) : "",
-          r3: (rd.observed_x3 ?? rd.x3) != null ? String(rd.observed_x3 ?? rd.x3) : "",
-          actual: (rd.average_val ?? rd.avg) != null ? String(rd.average_val ?? rd.avg) : "",
-          error: (rd.error_val ?? rd.observed_error) != null ? String(rd.error_val ?? rd.observed_error) : "",
+        if (!rawReadingsByJob[jId]) rawReadingsByJob[jId] = [];
+        rawReadingsByJob[jId].push({
+          ...rd,
+          location_name: rd.parameter || rd.location_name || pMeta?.nominal_value || pMeta?.parameter_name || rd.row_label || "",
         });
       });
 
@@ -595,6 +619,11 @@ export default function CalibrationStatusPage() {
         const typeANums = existingJob ? (typeAByJob[existingJob.id] ?? []) : [];
         const typeAStats = calcTypeAStats(typeANums);
 
+        const gCodeResolved = resolveGaugeTemplateCode(r.gauge_type, r.gauge_name);
+        const parsedStored = existingJob ? parseStoredReadings(rawReadingsByJob[existingJob.id] ?? [], gCodeResolved) : null;
+        const restoredObs = parsedStored?.obsRows ?? [];
+        const restoredSpecial = parsedStored?.specialData;
+
         const calibJobObj: CalibJob | undefined = existingJob ? {
           labId: existingJob.lab_id || r.lab_id,
           name: existingJob.name || r.gauge_name,
@@ -633,8 +662,10 @@ export default function CalibrationStatusPage() {
           calibratedBy: existingJob.calibrated_by || empNameById[existingJob.calibrated_by_id] || "",
           approvedBy: existingJob.approved_by || empNameById[existingJob.approved_by_id] || "Authorized Signatory",
           parameters: paramsByJob[existingJob.id] ?? inwardParamsByItem[r.id] ?? [],
-          results: [],
-          obsRows: obsByJob[existingJob.id] ?? [],
+          results: deriveGoNoGoResults(restoredObs),
+          obsRows: restoredObs,
+          gTypeCode: restoredSpecial?.gTypeCode ?? gCodeResolved,
+          specialData: restoredSpecial,
           typeAReadings: {
             x1: typeANums[0] ?? 0,
             x2: typeANums[1] ?? 0,
@@ -861,16 +892,17 @@ export default function CalibrationStatusPage() {
     }
 
     // Determine error sign mode per original VMC logic:
-    // Micrometers / Internal / Height / Depth use (nominal - actual)*1000 (error_cal38)
-    const lowerName = (row.gaugeName || row.name || "").toLowerCase();
-    const isMeasuredMinusActual =
-      lowerName.includes("micrometer") ||
-      lowerName.includes("height gauge") ||
-      lowerName.includes("height");
-    const mode: ErrorSignMode = isMeasuredMinusActual ? "measured_minus_actual" : "actual_minus_measured";
-    setErrorSignMode(mode);
+    // Determine template code & error sign mode per original VMC g_type architecture
+    const gCode = resolveGaugeTemplateCode(row.gaugeType, row.gaugeName || row.name);
+    const tplMeta = TEMPLATE_META[gCode];
+    setErrorSignMode(tplMeta.errorSign);
 
     const existing = row.calibJob;
+    if (existing?.specialData) {
+      setSpecialData(existing.specialData);
+    } else {
+      setSpecialData(createInitialSpecialData(gCode, row.specification, row.parameters));
+    }
     const initCalibDate = existing?.calibDate || today;
     setFIssueDate(existing?.certIssueDate || today);
     setFCalibDate(initCalibDate);
@@ -924,15 +956,29 @@ export default function CalibrationStatusPage() {
 
     if (existing?.obsRows && existing.obsRows.length > 0) {
       setObsRows(existing.obsRows);
+    } else if ([8, 9, 13, 16, 31, 44, 51].includes(gCode)) {
+      if (gCode === 44 && masterDims.length > 0) {
+        setObsRows(masterDims.map(d => ({ dim: d, r1: "", r2: "", r3: "", actual: "", error: "" })));
+      } else {
+        const preset = getPresetRowsForCode(gCode, row.size);
+        setObsRows(preset.length > 0 ? preset : [{ dim: row.size || "0", r1: "", r2: "", r3: "", actual: "", error: "" }]);
+      }
+    } else if (gCode === 5 && Array.isArray(row.parameters) && row.parameters.length > 0) {
+      setObsRows(row.parameters.map((p: any) => ({
+        dim: String(p.basicSize || p.parameter || ""),
+        r1: "", r2: "", r3: "", actual: "", error: "",
+      })));
     } else if (Array.isArray(row.parameters) && row.parameters.length > 0 && masterDims.length === 0) {
       // Attribute Go/No-Go gauge rows (Pos A & Pos B for each parameter)
       const attrRows: ObsRow[] = [];
-      row.parameters.forEach((p: any) => {
-        const label = p.parameter || "Go";
-        const nominal = p.basicSize ?? row.size ?? "";
-        attrRows.push({ dim: `${label} Pos A (${nominal})`, r1: "", r2: "", r3: "", actual: "", error: "" });
-        attrRows.push({ dim: `${label} Pos B (${nominal})`, r1: "", r2: "", r3: "", actual: "", error: "" });
-      });
+      row.parameters
+        .filter((p: any) => !["Taper Angle", "Gauge Length 1", "Gauge Length 2"].includes(p.parameter || ""))
+        .forEach((p: any) => {
+          const label = p.parameter || "Go";
+          const nominal = p.basicSize ?? row.size ?? "";
+          attrRows.push({ dim: `${label} Pos A (${nominal})`, r1: "", r2: "", r3: "", actual: "", error: "" });
+          attrRows.push({ dim: `${label} Pos B (${nominal})`, r1: "", r2: "", r3: "", actual: "", error: "" });
+        });
       setObsRows(attrRows);
     } else {
       let initialDims: string[] = [];
@@ -1192,8 +1238,10 @@ export default function CalibrationStatusPage() {
       calibratedBy: fCalibratedBy || user?.name || "",
       approvedBy: fApprovedBy || "Authorized Signatory",
       parameters: r?.parameters || [],
-      results: r?.calibJob?.results || [],
+      results: deriveGoNoGoResults(obsRows),
       obsRows: obsRows,
+      gTypeCode: specialData.gTypeCode,
+      specialData: specialData,
       typeAReadings: {
         x1: typeANums[0] ?? 0,
         x2: typeANums[1] ?? 0,
@@ -1214,7 +1262,9 @@ export default function CalibrationStatusPage() {
   const handleOpenCertificate = (row: InwardGaugeRow, from: "table" | "form" = "table") => {
     setSelectedRow(row);
     setPrevView(from);
-    const job = row.calibJob ? { ...row.calibJob, obsRows: obsRows } : buildJobFromRow(row);
+    const job = row.calibJob && from === "table"
+      ? row.calibJob
+      : (row.calibJob ? { ...row.calibJob, obsRows, specialData, results: deriveGoNoGoResults(obsRows) } : buildJobFromRow(row));
     setActiveCertJob(job);
     changeView("certificate");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1238,7 +1288,14 @@ export default function CalibrationStatusPage() {
       return;
     }
     const nonEmptyObsCount = obsRows.filter(r => r.actual.trim() || r.r1.trim()).length;
-    if (nonEmptyObsCount === 0 && !selectedRow.parameters?.length) {
+    const hasSpecialDataFilled =
+      Boolean(specialData.ringXY && (specialData.ringXY.axAvg || specialData.ringXY.ayAvg)) ||
+      Boolean(specialData.idMasterAB && (specialData.idMasterAB.avgA || specialData.idMasterAB.avgB)) ||
+      Boolean(specialData.dialRows?.some(d => d.upActual.trim() || d.dnActual.trim())) ||
+      Boolean(specialData.slipBoxRows?.some(s => s.a1.trim() || s.b1.trim())) ||
+      Boolean(specialData.roughnessRows?.some(r => r.ra1.trim())) ||
+      Boolean(specialData.surfacePlate?.result);
+    if (nonEmptyObsCount === 0 && !hasSpecialDataFilled && !selectedRow.parameters?.length) {
       swalWarning("Observations Required", "Please record at least one observed calibration reading before generating a certificate.");
       return;
     }
@@ -1369,7 +1426,8 @@ export default function CalibrationStatusPage() {
         }
 
         const nonEmptyObs = obsRows.filter(r => r.dim || r.actual || r.r1 || r.r2 || r.r3);
-        if (nonEmptyObs.length > 0) {
+        const probeRowsCount = nonEmptyObs.length + (specialData ? 1 : 0);
+        if (probeRowsCount > 0) {
           let fallbackParamId = insertedParamIds[0] || null;
           if (!fallbackParamId) {
             const { data: containerParam } = await supabase
@@ -1386,21 +1444,24 @@ export default function CalibrationStatusPage() {
             fallbackParamId = containerParam?.id ?? null;
           }
           if (fallbackParamId) {
-            const { error: rErr } = await supabase.from("calib_job_readings").insert(
-              nonEmptyObs.map((r, idx) => ({
-                parameter_id: (r.dim.toLowerCase().includes("no go") && insertedParamIds[1])
-                  ? insertedParamIds[1]
-                  : fallbackParamId,
-                location_name: r.dim || `Row ${idx + 1}`,
-                observed_x1: r.r1 || "",
-                observed_x2: r.r2 || "",
-                observed_x3: r.r3 || "",
-                average_val: r.actual || "",
-                error_val: r.error || "",
-                status: fOverallResult === "fail" ? "OUT OF SPEC" : "OK",
-              }))
-            );
-            if (rErr) console.warn("calib_job_readings insert:", rErr.message);
+            const obsPayload = nonEmptyObs.map((r, idx) => ({
+              parameter_id: (r.dim.toLowerCase().includes("no go") && insertedParamIds[1])
+                ? insertedParamIds[1]
+                : fallbackParamId,
+              location_name: r.section ? `[${r.section}] ${r.dim}` : (r.dim || `Row ${idx + 1}`),
+              observed_x1: r.r1 || "",
+              observed_x2: r.r2 || "",
+              observed_x3: r.r3 || "",
+              average_val: r.actual || "",
+              error_val: r.error || "",
+              status: fOverallResult === "fail" ? "OUT OF SPEC" : "OK",
+            }));
+            const spPayload = buildSpecialReadingRows(specialData, fallbackParamId);
+            const combinedPayload = [...obsPayload, ...spPayload];
+            if (combinedPayload.length > 0) {
+              const { error: rErr } = await supabase.from("calib_job_readings").insert(combinedPayload);
+              if (rErr) console.warn("calib_job_readings insert:", rErr.message);
+            }
           }
         }
 
@@ -1550,6 +1611,12 @@ export default function CalibrationStatusPage() {
       parameters: Array.isArray(selectedRow.parameters) ? selectedRow.parameters : [],
       results: [],
       obsRows: [],
+      gTypeCode: resolveGaugeTemplateCode(selectedRow.gaugeType, selectedRow.gaugeName || selectedRow.name),
+      specialData: createInitialSpecialData(
+        resolveGaugeTemplateCode(selectedRow.gaugeType, selectedRow.gaugeName || selectedRow.name),
+        selectedRow.specification,
+        selectedRow.parameters
+      ),
       typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
       stdDevNote: "",
       unit: selectedRow.unit || "mm",
@@ -1941,171 +2008,191 @@ export default function CalibrationStatusPage() {
           )}
 
           <div className="p-4 overflow-x-auto">
-            <table className="w-full text-center text-xs min-w-[850px] border border-gray-300">
-              <thead className="bg-[#222222] text-white font-semibold text-[11px]">
-                <tr>
-                  <th className="px-3 py-2.5 border-r border-gray-700">
-                    MEASURED DIMENSION<br />({(selectedRow.unit || "mm").toUpperCase()})
-                  </th>
-                  <th className="px-3 py-2.5 border-r border-gray-700">
-                    READING 1 ({(selectedRow.unit || "mm").toUpperCase()})
-                  </th>
-                  <th className="px-3 py-2.5 border-r border-gray-700">
-                    READING 2 ({(selectedRow.unit || "mm").toUpperCase()})
-                  </th>
-                  <th className="px-3 py-2.5 border-r border-gray-700">
-                    READING 3 ({(selectedRow.unit || "mm").toUpperCase()})
-                  </th>
-                  <th className="px-3 py-2.5 border-r border-gray-700">
-                    MEASURED DIMENSION ACTUAL<br />READING ({(selectedRow.unit || "mm").toUpperCase()})
-                  </th>
-                  <th className="px-3 py-2.5 border-r border-gray-700">
-                    OBSERVED ERROR<br />(μm)
-                  </th>
-                  <th className="px-3 py-2.5 w-24">
-                    ACTION
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {obsRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50/50">
-                    {/* 1. Measured Dimension */}
-                    <td className="p-2 border-r border-gray-200 bg-white">
+            {(() => {
+              const activeCode = specialData.gTypeCode || resolveGaugeTemplateCode(selectedRow.gaugeType, selectedRow.gaugeName || selectedRow.name);
+              const activeTpl = TEMPLATE_META[activeCode];
+              const useSpecialGrid = ![
+                "attr_plug", "attr_snap", "thread_ring", "variable_std", "taper_ring_plain", "od_multi",
+              ].includes(activeTpl.calibMode);
+              if (useSpecialGrid) {
+                return (
+                  <div className="space-y-3">
+                    <div className="text-[11px] font-bold text-orange-800 bg-orange-50 border border-orange-200 rounded px-3 py-1.5 inline-block">
+                      Template Mode: {activeTpl.label}
+                    </div>
+                    <CalibSpecialTables
+                      calibMode={activeTpl.calibMode}
+                      unit={selectedRow.unit || "mm"}
+                      errorSignMode={errorSignMode}
+                      obsRows={obsRows}
+                      onObsRowsChange={next => {
+                        setObsRows(next);
+                        recomputeAutoConformity(next);
+                      }}
+                      specialData={specialData}
+                      onSpecialChange={setSpecialData}
+                      decimals={activeTpl.decimals}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <>
+                  <table className="w-full text-center text-xs min-w-[850px] border border-gray-300">
+                    <thead className="bg-[#222222] text-white font-semibold text-[11px]">
+                      <tr>
+                        <th className="px-3 py-2.5 border-r border-gray-700">
+                          MEASURED DIMENSION<br />({(selectedRow.unit || "mm").toUpperCase()})
+                        </th>
+                        <th className="px-3 py-2.5 border-r border-gray-700">
+                          READING 1 ({(selectedRow.unit || "mm").toUpperCase()})
+                        </th>
+                        <th className="px-3 py-2.5 border-r border-gray-700">
+                          READING 2 ({(selectedRow.unit || "mm").toUpperCase()})
+                        </th>
+                        <th className="px-3 py-2.5 border-r border-gray-700">
+                          READING 3 ({(selectedRow.unit || "mm").toUpperCase()})
+                        </th>
+                        <th className="px-3 py-2.5 border-r border-gray-700">
+                          MEASURED DIMENSION ACTUAL<br />READING ({(selectedRow.unit || "mm").toUpperCase()})
+                        </th>
+                        <th className="px-3 py-2.5 border-r border-gray-700">
+                          OBSERVED ERROR<br />(μm)
+                        </th>
+                        <th className="px-3 py-2.5 w-24">
+                          ACTION
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200">
+                      {obsRows.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-gray-50/50">
+                          <td className="p-2 border-r border-gray-200 bg-white">
+                            <input
+                              value={row.dim}
+                              onChange={e => handleObsChange(idx, "dim", e.target.value)}
+                              className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                            <input
+                              value={row.r1}
+                              onChange={e => handleObsChange(idx, "r1", e.target.value)}
+                              className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                            />
+                          </td>
+                          <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                            <input
+                              value={row.r2}
+                              onChange={e => handleObsChange(idx, "r2", e.target.value)}
+                              className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                            />
+                          </td>
+                          <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                            <input
+                              value={row.r3}
+                              onChange={e => handleObsChange(idx, "r3", e.target.value)}
+                              className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                            />
+                          </td>
+                          <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                            <input
+                              id={`obs-actual-${idx}`}
+                              value={row.actual}
+                              onChange={e => handleObsChange(idx, "actual", e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === "Tab" && !e.shiftKey) {
+                                  const nextInput = document.getElementById(`obs-actual-${idx + 1}`) as HTMLInputElement | null;
+                                  if (nextInput) {
+                                    e.preventDefault();
+                                    nextInput.focus();
+                                    nextInput.select();
+                                  }
+                                } else if (e.key === "Tab" && e.shiftKey) {
+                                  if (idx > 0) {
+                                    const prevInput = document.getElementById(`obs-actual-${idx - 1}`) as HTMLInputElement | null;
+                                    if (prevInput) {
+                                      e.preventDefault();
+                                      prevInput.focus();
+                                      prevInput.select();
+                                    }
+                                  }
+                                } else if (e.key === "Enter") {
+                                  const nextInput = document.getElementById(`obs-actual-${idx + 1}`) as HTMLInputElement | null;
+                                  if (nextInput) {
+                                    e.preventDefault();
+                                    nextInput.focus();
+                                    nextInput.select();
+                                  }
+                                }
+                              }}
+                              className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className="p-2 border-r border-gray-200 bg-white">
+                            <input
+                              value={row.error}
+                              onChange={e => handleObsChange(idx, "error", e.target.value)}
+                              className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                              placeholder="0.0"
+                            />
+                          </td>
+                          <td className="p-2 text-center bg-white">
+                            <div className="flex flex-col items-center gap-1.5">
+                              <select className="w-14 border border-gray-300 rounded px-1 py-0.5 text-xs bg-white text-gray-700">
+                                <option value=""></option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveObsRow(idx)}
+                                className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
+                              >
+                                REMOVE
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="mt-2 flex justify-start">
+                    <button
+                      type="button"
+                      onClick={handleAddObsRow}
+                      className="text-xs text-[#e85d04] hover:underline font-semibold flex items-center gap-1"
+                    >
+                      + Add Dimension Row
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-3 border-t border-border text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="text-text-muted">Parallism of measuring Faces:</span>
                       <input
-                        value={row.dim}
-                        onChange={e => handleObsChange(idx, "dim", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
-                        placeholder="0"
+                        value={fParallelism}
+                        onChange={e => setFParallelism(e.target.value)}
+                        className="w-24 border border-gray-300 rounded px-2 py-1 text-xs bg-white"
+                        placeholder="μm"
                       />
-                    </td>
-
-                    {/* 2. Reading 1 */}
-                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
+                      <span>μm.</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-text-muted">Flatness of Anvils:</span>
                       <input
-                        value={row.r1}
-                        onChange={e => handleObsChange(idx, "r1", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
+                        value={fFlatness}
+                        onChange={e => setFFlatness(e.target.value)}
+                        className="w-24 border border-gray-300 rounded px-2 py-1 text-xs bg-white"
+                        placeholder="μm"
                       />
-                    </td>
-
-                    {/* 3. Reading 2 */}
-                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
-                      <input
-                        value={row.r2}
-                        onChange={e => handleObsChange(idx, "r2", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
-                      />
-                    </td>
-
-                    {/* 4. Reading 3 */}
-                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
-                      <input
-                        value={row.r3}
-                        onChange={e => handleObsChange(idx, "r3", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
-                      />
-                    </td>
-
-                    {/* 5. Measured Dimension Actual Reading (Editable & Auto-Calculated) */}
-                    <td className="p-2 border-r border-gray-200 bg-[#fff9c4]">
-                      <input
-                        id={`obs-actual-${idx}`}
-                        value={row.actual}
-                        onChange={e => handleObsChange(idx, "actual", e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === "Tab" && !e.shiftKey) {
-                            const nextInput = document.getElementById(`obs-actual-${idx + 1}`) as HTMLInputElement | null;
-                            if (nextInput) {
-                              e.preventDefault();
-                              nextInput.focus();
-                              nextInput.select();
-                            }
-                          } else if (e.key === "Tab" && e.shiftKey) {
-                            if (idx > 0) {
-                              const prevInput = document.getElementById(`obs-actual-${idx - 1}`) as HTMLInputElement | null;
-                              if (prevInput) {
-                                e.preventDefault();
-                                prevInput.focus();
-                                prevInput.select();
-                              }
-                            }
-                          } else if (e.key === "Enter") {
-                            const nextInput = document.getElementById(`obs-actual-${idx + 1}`) as HTMLInputElement | null;
-                            if (nextInput) {
-                              e.preventDefault();
-                              nextInput.focus();
-                              nextInput.select();
-                            }
-                          }
-                        }}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#e85d04] focus:border-[#e85d04]"
-                        placeholder="0"
-                      />
-                    </td>
-
-                    {/* 6. Observed Error (Auto-Calculated & Manually Overridable) */}
-                    <td className="p-2 border-r border-gray-200 bg-white">
-                      <input
-                        value={row.error}
-                        onChange={e => handleObsChange(idx, "error", e.target.value)}
-                        className="w-full text-center border border-gray-300 rounded px-2 py-1 text-xs bg-white text-gray-900 font-medium focus:outline-none focus:ring-1 focus:ring-[#e85d04] focus:border-[#e85d04]"
-                        placeholder="0.0"
-                      />
-                    </td>
-
-                    {/* 7. Action */}
-                    <td className="p-2 text-center bg-white">
-                      <div className="flex flex-col items-center gap-1.5">
-                        <select className="w-14 border border-gray-300 rounded px-1 py-0.5 text-xs bg-white text-gray-700">
-                          <option value=""></option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveObsRow(idx)}
-                          className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] px-2.5 py-1 rounded shadow-sm transition-colors"
-                        >
-                          REMOVE
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="mt-2 flex justify-start">
-              <button
-                type="button"
-                onClick={handleAddObsRow}
-                className="text-xs text-[#e85d04] hover:underline font-semibold flex items-center gap-1"
-              >
-                + Add Dimension Row
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-3 border-t border-border text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-text-muted">Parallism of measuring Faces:</span>
-                <input
-                  value={fParallelism}
-                  onChange={e => setFParallelism(e.target.value)}
-                  className="w-24 border border-gray-300 rounded px-2 py-1 text-xs bg-white"
-                  placeholder="μm"
-                />
-                <span>μm.</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-text-muted">Flatness of Anvils:</span>
-                <input
-                  value={fFlatness}
-                  onChange={e => setFFlatness(e.target.value)}
-                  className="w-24 border border-gray-300 rounded px-2 py-1 text-xs bg-white"
-                  placeholder="μm"
-                />
-                <span>μm.</span>
-              </div>
-            </div>
+                      <span>μm.</span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
 
             {/* TYPE A READING Box (Centered) */}
             <div className="mt-5 flex justify-center w-full">
