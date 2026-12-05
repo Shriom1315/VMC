@@ -4,21 +4,23 @@
  * The parent provides the Back / Print toolbar (print:hidden).
  */
 
-import { InwardBill, InwardItem } from "./types";
-
 // ─── Lab firm details ─────────────────────────────────────────────────────────
-const FIRM = {
-  name:    "VIKRAMADITYA ENTERPRISES",
-  address: "Plot No. 8, Shiroli MIDC, Kolhapur – 416 122.",
-  phone:   "9423468456",
+import { InwardBill, InwardItem } from "./types";
+import type { DbFirm } from "../../lib/supabase";
+
+const DEFAULT_FIRM = {
+  name:    "VIKRAMADITYA METROLOGY CENTRE LLP",
+  address: "Plot No. A-15/1 Near Ultratech, MIDC Shiroli (P), Tal. Hatkanagale, Dist Kolhapur - 416122.",
+  phone:   "9503601616 / 7262831818",
   web:     "www.vikramadityacalib.com",
-  email:   "vikramadityacalib@gmail.com",
+  email:   "vikramadityametrologycenter@gmail.com",
 };
 
 interface Props {
   bill:          InwardBill;
   items:         InwardItem[];
   clientAddress: string;
+  firm?:         DbFirm | null;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -35,10 +37,22 @@ function padDoc(id: string | number) {
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export default function InwardChallan({ bill, items, clientAddress }: Props) {
+export default function InwardChallan({ bill, items, clientAddress, firm }: Props) {
   const docTitle = items.some(it =>
     it.process === "Repair" || it.process === "Repair & Calibration"
   ) ? "Issue For Repair" : "Inward Challan";
+
+  const displayFirm = {
+    name: firm?.firm_name || bill.billingFirm || DEFAULT_FIRM.name,
+    address: firm?.address || DEFAULT_FIRM.address,
+    phone: firm?.contact || firm?.phone || DEFAULT_FIRM.phone,
+    web: DEFAULT_FIRM.web,
+    email: firm?.email || DEFAULT_FIRM.email,
+    gstin: firm?.gstin || firm?.gst_no || "",
+    cstTin: firm?.cst_tin || (bill.billingFirm === "Vikramaditya Enterprises" ? "27110113911C" : "—"),
+    sstTin: firm?.sst_tin || (bill.billingFirm === "Vikramaditya Enterprises" ? "27110113911V" : "—"),
+    eccNo: firm?.ecc_no || "—",
+  };
 
   const b = "1px solid #000";
 
@@ -55,11 +69,11 @@ export default function InwardChallan({ bill, items, clientAddress }: Props) {
         <tbody>
           <tr>
             <td style={{ border: b, padding: "6px 8px", width: "62%", verticalAlign: "top" }}>
-              <div style={{ fontWeight: 700, fontSize: "12px", textTransform: "uppercase" }}>{FIRM.name}</div>
-              <div style={{ fontSize: "10px", marginTop: 2 }}>{FIRM.address}</div>
-              <div style={{ fontSize: "10px", marginTop: 1 }}>{FIRM.phone}</div>
-              <div style={{ fontSize: "10px", marginTop: 1 }}>Web : {FIRM.web}</div>
-              <div style={{ fontSize: "10px", marginTop: 1 }}>Email : {FIRM.email}</div>
+              <div style={{ fontWeight: 700, fontSize: "12px", textTransform: "uppercase" }}>{displayFirm.name}</div>
+              <div style={{ fontSize: "10px", marginTop: 2 }}>{displayFirm.address}</div>
+              <div style={{ fontSize: "10px", marginTop: 1 }}>{displayFirm.phone}</div>
+              <div style={{ fontSize: "10px", marginTop: 1 }}>Web : {displayFirm.web}{displayFirm.gstin ? ` | GSTIN : ${displayFirm.gstin}` : ""}</div>
+              <div style={{ fontSize: "10px", marginTop: 1 }}>Email : {displayFirm.email}</div>
             </td>
             <td style={{ border: b, padding: "6px 8px", verticalAlign: "middle", textAlign: "center", fontWeight: 700, fontSize: "13px" }}>
               {docTitle}
@@ -148,9 +162,9 @@ export default function InwardChallan({ bill, items, clientAddress }: Props) {
             <td style={{ border: b, borderTop: "none", padding: "5px 8px", width: "55%", fontSize: "10px" }}>
               <div style={{ display: "flex", gap: "24px" }}>
                 <div>
-                  <div>CST Tin No : {bill.billingFirm === "Vikramaditya Enterprises" ? "27110113911C" : "—"}</div>
-                  <div style={{ marginTop: 2 }}>SST Tin No : {bill.billingFirm === "Vikramaditya Enterprises" ? "27110113911V" : "—"}</div>
-                  <div style={{ marginTop: 2 }}>ECC No &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:</div>
+                  <div>CST Tin No : {displayFirm.cstTin}</div>
+                  <div style={{ marginTop: 2 }}>SST Tin No : {displayFirm.sstTin}</div>
+                  <div style={{ marginTop: 2 }}>ECC No &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {displayFirm.eccNo}</div>
                 </div>
                 <div style={{ color: "#666", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 2 }}>
                   <div>01/04/2006</div>

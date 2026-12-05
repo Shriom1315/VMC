@@ -326,13 +326,27 @@ export default function ScopeRegistrationPage() {
       });
       setEquipmentOptions(builtEquipOptions);
 
-      // 2. Fetch scopes
-      const { data: scData, error: scErr } = await supabase
-        .from("scopes")
-        .select("*")
-        .order("created_at", { ascending: true });
+      const eqLabelById: Record<string, string> = {};
+      (eqData || []).forEach((eq: any, idx: number) => {
+        eqLabelById[eq.id] = builtEquipOptions[idx];
+      });
+
+      // 2. Fetch scopes + scope_equipments junction
+      const [{ data: scData, error: scErr }, { data: scEqData }] = await Promise.all([
+        supabase.from("scopes").select("*").order("created_at", { ascending: true }),
+        supabase.from("scope_equipments").select("*"),
+      ]);
 
       if (scErr) throw scErr;
+
+      const eqByScopeId: Record<string, string[]> = {};
+      (scEqData || []).forEach((se: any) => {
+        if (!se.scope_id) return;
+        const lbl = eqLabelById[se.equipment_id] || se.equipment_name || "";
+        if (!lbl) return;
+        if (!eqByScopeId[se.scope_id]) eqByScopeId[se.scope_id] = [];
+        eqByScopeId[se.scope_id].push(lbl);
+      });
 
       const typesSet = new Set<string>();
 
@@ -380,7 +394,7 @@ export default function ScopeRegistrationPage() {
           confidanceLevel: r.confidance_level || "(At 95.45% Confidence Level (K=2))",
           calibLocation: r.calib_location || "Site Facility",
           remark: r.remark || "-",
-          equipmentUseForCali: parsedEquips,
+          equipmentUseForCali: eqByScopeId[r.id]?.length ? eqByScopeId[r.id] : parsedEquips,
           masterEquipmentList: parsedMasterList,
         };
       });
@@ -482,8 +496,21 @@ export default function ScopeRegistrationPage() {
         is_active: true,
       };
 
-      const { error } = await supabase.from("scopes").insert([payload]);
+      const { data: insScope, error } = await supabase.from("scopes").insert([payload]).select("id").single();
       if (error) throw error;
+
+      if (insScope?.id && selectedEquipments.length > 0) {
+        const { data: eqRows } = await supabase.from("equipments").select("id, equipment_name, code_no");
+        const jRows = selectedEquipments.map(lbl => {
+          const matchedEq = (eqRows ?? []).find((e: any) =>
+            (e.code_no && lbl.includes(e.code_no)) || (e.equipment_name && lbl.includes(e.equipment_name.trim()))
+          );
+          return { scope_id: insScope.id, equipment_id: matchedEq?.id ?? null };
+        }).filter(x => x.equipment_id);
+        if (jRows.length > 0) {
+          await supabase.from("scope_equipments").insert(jRows);
+        }
+      }
 
       showNotification("success", "Scope record saved successfully!");
       resetForm();
@@ -524,6 +551,20 @@ export default function ScopeRegistrationPage() {
         .eq("id", editingId);
 
       if (error) throw error;
+
+      await supabase.from("scope_equipments").delete().eq("scope_id", editingId);
+      if (selectedEquipments.length > 0) {
+        const { data: eqRows } = await supabase.from("equipments").select("id, equipment_name, code_no");
+        const jRows = selectedEquipments.map(lbl => {
+          const matchedEq = (eqRows ?? []).find((e: any) =>
+            (e.code_no && lbl.includes(e.code_no)) || (e.equipment_name && lbl.includes(e.equipment_name.trim()))
+          );
+          return { scope_id: editingId, equipment_id: matchedEq?.id ?? null };
+        }).filter(x => x.equipment_id);
+        if (jRows.length > 0) {
+          await supabase.from("scope_equipments").insert(jRows);
+        }
+      }
 
       showNotification("success", "Scope record updated successfully!");
       resetForm();
@@ -724,7 +765,7 @@ export default function ScopeRegistrationPage() {
             {/* Row 1: Guage Type & Least Count */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className={labelCls}>Guage Type:</label>
+                <label className={labelCls}>Gauge Type:</label>
                 <CustomSelect
                   value={gaugeType}
                   onChange={setGaugeType}
@@ -782,7 +823,7 @@ export default function ScopeRegistrationPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Uncertainty Measurment :</label>
+                <label className={labelCls}>Uncertainty Measurement :</label>
                 <input
                   type="text"
                   value={uncertaintyMeasurement}

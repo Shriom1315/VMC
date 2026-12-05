@@ -9,6 +9,7 @@ import {
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import CustomSelect from "../../components/CustomSelect";
+import { swalConfirmDelete, swalError, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -279,7 +280,7 @@ export default function NewEquipmentPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!equipmentName.trim()) {
-      alert("Please enter Equipment Name");
+      swalWarning("Equipment Name Required", "Please enter the Master Equipment Name.");
       return;
     }
 
@@ -336,10 +337,25 @@ export default function NewEquipmentPage() {
         }
       }
 
+      swalToast(formMode === "edit" ? "Equipment updated" : "Equipment added");
       handleOpenNew();
       fetchEquipments();
     } catch (err: any) {
-      alert("Error saving equipment: " + err.message);
+      swalError("Save Failed", err.message);
+    }
+  };
+
+  const handleDelete = async (eq: Equipment) => {
+    if (!(await swalConfirmDelete(`Equipment "${eq.equipmentName}" (${eq.codeNo})`))) return;
+    try {
+      await supabase.from("equipment_ranges").delete().eq("equipment_id", eq.id);
+      const { error } = await supabase.from("equipments").delete().eq("id", eq.id);
+      if (error) throw error;
+      if (editingId === eq.id) handleOpenNew();
+      swalToast("Equipment deleted", "info");
+      fetchEquipments();
+    } catch (err: any) {
+      swalError("Delete Failed", err.message);
     }
   };
 
@@ -884,12 +900,20 @@ export default function NewEquipmentPage() {
                       {eq.periodicityNo}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <button
-                        onClick={() => handleModify(eq)}
-                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
-                      >
-                        Modify
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleModify(eq)}
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-sm"
+                        >
+                          Modify
+                        </button>
+                        <button
+                          onClick={() => handleDelete(eq)}
+                          className="border border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-semibold py-1 px-2 rounded transition-colors"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

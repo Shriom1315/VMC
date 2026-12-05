@@ -1,7 +1,9 @@
 import { motion } from "motion/react";
 import { useState, useEffect } from "react";
 import { Plus, Search, ChevronRight, Printer, Tag, FileText, ArrowRight, Trash2, Edit2, ExternalLink, Table as TableIcon } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { supabase, isMissingSchemaError, type DbFirm, type DbParty, type DbThreadSpec, type DbTaperReading, type DbDialTable } from "../lib/supabase";
+import { computeNextCalibDate } from "../lib/calibCalculations";
+import { swalConfirmDelete, swalError, swalToast, swalWarning } from "../lib/sweetAlert";
 import { dedupeGaugeNames, normalizeGaugeKey } from "../lib/gaugeUtils";
 import ExportToolbar, { ColumnDef } from "../components/ExportToolbar";
 import InwardBillForm from "./inward/InwardBillForm";
@@ -13,13 +15,24 @@ import InwardOAModal from "./inward/InwardOAModal";
 import { InwardBill, InwardItem, EMPTY_BILL, EMPTY_ITEM } from "./inward/types";
 import { calcPlugGauge, calcSnapGauge, fmt4 } from "./inward/toleranceCalc";
 
-function deriveParameters(gaugeType: string, sizeStr: string, utStr: string, ltStr: string) {
+const SNAP_GAUGE_SET = new Set([
+  "ID Limit Gauge",
+  "Fixed Snap Gauge",
+  "Snap Gauge",
+  "Go,No-go Ring gauge",
+  "Plain Ring Gauge",
+  "RING GAUGE (GO/NOGO)",
+  "Width Gauge (Snap Type)",
+  "FLUSH PIN GAUGE (SNAP TYPE)",
+]);
+
+function deriveParameters(gaugeType: string, sizeStr: string, utStr: string, ltStr: string, unit: string = "mm") {
   const D = parseFloat(sizeStr);
   const UT = parseFloat(utStr);
   const LT = parseFloat(ltStr);
   if (!isNaN(D) && !isNaN(UT) && !isNaN(LT)) {
-    const isSnap = ["Fixed Snap Gauge", "Go,No-go Ring gauge", "Plain Ring Gauge"].includes(gaugeType);
-    const res = isSnap ? calcSnapGauge(D, UT, LT) : calcPlugGauge(D, UT, LT);
+    const u = unit?.toLowerCase() === "inch" ? "inch" : "mm";
+    const res = SNAP_GAUGE_SET.has(gaugeType) ? calcSnapGauge(D, UT, LT, u) : calcPlugGauge(D, UT, LT, u);
     return [
       {
         parameter: "Go",
@@ -124,22 +137,28 @@ export default function MaterialInwardPage() {
   const [readingMastersMap, setReadingMastersMap] = useState<Record<string, number>>({});
   const [partyAddressMap,   setPartyAddressMap]   = useState<Record<string, string>>({});
   const [partyMap,          setPartyMap]          = useState<Record<string, { id: string; name: string }>>({});
-  const [partyDetailsMap,   setPartyDetailsMap]   = useState<Record<string, any>>({});
+  const [partyDetailsMap,   setPartyDetailsMap]   = useState<Record<string, DbParty>>({});
   const [firmMap,           setFirmMap]           = useState<Record<string, string>>({});
+  const [firmByNameMap,     setFirmByNameMap]     = useState<Record<string, DbFirm>>({});
   const [firmList,          setFirmList]          = useState<{ id: string; name: string }[]>([]);
   const [partyList,         setPartyList]         = useState<{ id: string; name: string }[]>([]);
   const [employeeList,      setEmployeeList]      = useState<{ id: string; name: string }[]>([]);
+  const [gaugeTypeByName,   setGaugeTypeByName]   = useState<Record<string, string>>({});
+  const [threadSpecs,       setThreadSpecs]       = useState<DbThreadSpec[]>([]);
+  const [taperReadings,     setTaperReadings]     = useState<DbTaperReading[]>([]);
+  const [dialTables,        setDialTables]        = useState<DbDialTable[]>([]);
+  const [ratesByGauge,      setRatesByGauge]      = useState<Record<string, number>>({});
 
   // ── Fetch master data ──
   useEffect(() => {
     supabase.from("parties").select("*").order("name").then(({ data }) => {
-      const pData = data ?? [];
-      setPartyNames(pData.map((r: any) => r.name));
-      setPartyList(pData.map((r: any) => ({ id: r.id, name: r.name })));
+      const pData = (data ?? []) as DbParty[];
+      setPartyNames(pData.map(r => r.name));
+      setPartyList(pData.map(r => ({ id: r.id, name: r.name })));
       const addrMap: Record<string, string> = {};
       const pMap: Record<string, { id: string; name: string }> = {};
-      const detMap: Record<string, any> = {};
-      pData.forEach((r: any) => {
+      const detMap: Record<string, DbParty> = {};
+      pData.forEach(r => {
         addrMap[r.name] = r.address ?? "";
         pMap[r.id] = { id: r.id, name: r.name };
         detMap[r.name] = r;
@@ -148,18 +167,30 @@ export default function MaterialInwardPage() {
       setPartyMap(pMap);
       setPartyDetailsMap(detMap);
     });
-    supabase.from("firms").select("id, firm_name").order("firm_name").then(({ data }) => {
-      setFirmList((data ?? []).map((r: any) => ({ id: r.id, name: r.firm_name })));
+    supabase.from("firms").select("*").order("firm_name").then(({ data }) => {
+      const fData = (data ?? []) as DbFirm[];
+      setFirmList(fData.map(r => ({ id: r.id, name: r.firm_name })));
       const fMap: Record<string, string> = {};
-      (data ?? []).forEach((r: any) => { fMap[r.id] = r.firm_name; });
+      const fNameMap: Record<string, DbFirm> = {};
+      fData.forEach(r => { fMap[r.id] = r.firm_name; fNameMap[r.firm_name] = r; });
       setFirmMap(fMap);
+      setFirmByNameMap(fNameMap);
     });
     supabase.from("employees").select("id, name").order("name").then(({ data }) => {
       setEmployeeList((data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
     });
-    supabase.from("gauges").select("gauge_name").order("gauge_name").then(({ data }) => {
-      const { list } = dedupeGaugeNames((data ?? []).map((r: any) => r.gauge_name));
+    supabase.from("gauges").select("gauge_name, gauge_type").order("gauge_name").then(({ data }) => {
+      const rows = data ?? [];
+      const { list } = dedupeGaugeNames(rows.map((r: any) => r.gauge_name));
       setGaugeNames(list);
+      const gtMap: Record<string, string> = {};
+      rows.forEach((r: any) => {
+        if (r.gauge_name && r.gauge_type) {
+          gtMap[r.gauge_name] = r.gauge_type;
+          gtMap[r.gauge_name.toLowerCase()] = r.gauge_type;
+        }
+      });
+      setGaugeTypeByName(gtMap);
     });
     supabase.from("reading_masters").select("gauge_type").then(({ data }) => {
       const counts: Record<string, number> = {};
@@ -168,6 +199,16 @@ export default function MaterialInwardPage() {
         if (k) counts[k] = (counts[k] || 0) + 1;
       });
       setReadingMastersMap(counts);
+    });
+    supabase.from("thread_specs").select("*").then(({ data }) => setThreadSpecs((data ?? []) as DbThreadSpec[]));
+    supabase.from("taper_readings").select("*").then(({ data }) => setTaperReadings((data ?? []) as DbTaperReading[]));
+    supabase.from("dial_table").select("*").then(({ data }) => setDialTables((data ?? []) as DbDialTable[]));
+    supabase.from("rates").select("gauge_name, rate_amt").then(({ data }) => {
+      const rMap: Record<string, number> = {};
+      (data ?? []).forEach((r: any) => {
+        if (r.gauge_name) rMap[r.gauge_name] = Number(r.rate_amt || 0);
+      });
+      setRatesByGauge(rMap);
     });
   }, []);
 
@@ -233,7 +274,7 @@ export default function MaterialInwardPage() {
 
       if (!error && data) {
         const seen = new Set<string>();
-        const unique = [];
+        const unique: any[] = [];
         for (const r of data) {
           const key = `${r.gauge_name}_${r.identification_no}`.trim().toLowerCase();
           if (!seen.has(key)) {
@@ -241,7 +282,21 @@ export default function MaterialInwardPage() {
             unique.push(r);
           }
         }
-        setPastGauges(unique);
+        const ids = unique.map(u => u.id).filter(Boolean);
+        const jobDueMap: Record<string, string> = {};
+        if (ids.length > 0) {
+          const { data: cj } = await supabase
+            .from("calib_jobs")
+            .select("inward_item_id, next_calib_date")
+            .in("inward_item_id", ids);
+          (cj ?? []).forEach((j: any) => {
+            if (j.inward_item_id && j.next_calib_date) jobDueMap[j.inward_item_id] = j.next_calib_date;
+          });
+        }
+        setPastGauges(unique.map(u => ({
+          ...u,
+          computedDueDate: jobDueMap[u.id] || computeNextCalibDate(u.created_at, u.calib_frequency),
+        })));
       }
     } catch (e) {
       console.error("Error fetching past gauges:", e);
@@ -256,6 +311,29 @@ export default function MaterialInwardPage() {
     const { data, error } = await supabase.from("inward_items").select("*").eq("inward_bill_id", billId).order("id");
     if (error) { setItemError(error.message); }
     else {
+      const itemIds = (data ?? []).map((r: any) => r.id).filter(Boolean);
+      const paramsByItem: Record<string, any[]> = {};
+      if (itemIds.length > 0) {
+        const { data: paramRows, error: paramErr } = await supabase
+          .from("inward_item_parameters")
+          .select("*")
+          .in("inward_item_id", itemIds)
+          .order("sort_order", { ascending: true });
+        if (!paramErr && paramRows) {
+          for (const pr of paramRows as any[]) {
+            if (!paramsByItem[pr.inward_item_id]) paramsByItem[pr.inward_item_id] = [];
+            paramsByItem[pr.inward_item_id].push({
+              parameter: pr.parameter,
+              basicSize: pr.basic_size ?? "",
+              specLimitMax: pr.spec_limit_max ?? "",
+              specLimitMin: pr.spec_limit_min ?? "",
+              wearLimit: pr.wear_limit ?? "",
+            });
+          }
+        } else if (paramErr && !isMissingSchemaError(paramErr)) {
+          console.warn("inward_item_parameters fetch warning:", paramErr.message);
+        }
+      }
       const mappedItems: InwardItem[] = (data ?? []).map((r: any) => ({
         id: r.id, inwardBillId: r.inward_bill_id,
         gaugeName: r.gauge_name, class: r.class, gaugeType: r.gauge_type,
@@ -265,9 +343,11 @@ export default function MaterialInwardPage() {
         gaugeCondition: r.gauge_condition, method: r.method,
         size: r.size, upperTolerance: r.upper_tolerance, lowerTolerance: r.lower_tolerance,
         specification: r.specification,
-        parameters: Array.isArray(r.parameters) && r.parameters.length > 0
-          ? r.parameters
-          : deriveParameters(r.gauge_type, r.size, r.upper_tolerance, r.lower_tolerance),
+        parameters: paramsByItem[r.id]?.length
+          ? paramsByItem[r.id]
+          : Array.isArray(r.parameters) && r.parameters.length > 0
+            ? r.parameters
+            : deriveParameters(r.gauge_type, r.size, r.upper_tolerance, r.lower_tolerance, r.unit || "mm"),
         labId: r.lab_id ?? "",
       }));
       setItems(mappedItems);
@@ -319,16 +399,21 @@ export default function MaterialInwardPage() {
 
   // ── Bill CRUD ──
   const handleBillSave = async (data: Omit<InwardBill, "id">) => {
-    if (!data.clientName) return;
+    if (!data.clientName) { swalWarning("Client Required", "Please select a Client Name."); return; }
     const payload = getPayload(data);
-    if (!payload.party_id) { setBillError("Selected client / party not found in system."); return; }
+    if (!payload.party_id) {
+      const msg = "Selected client / party not found in system.";
+      setBillError(msg);
+      swalError("Invalid Client", msg);
+      return;
+    }
     const nextInwardNo = await generateNextInwardNo();
     const finalPayload = { ...payload, inward_no: nextInwardNo };
     const { data: row, error } = await supabase.from("inward_bills").insert(finalPayload).select("id, inward_no").single();
-    if (error) { setBillError(error.message); return; }
+    if (error) { setBillError(error.message); swalError("Save Failed", error.message); return; }
     const newBillId = String(row?.id);
     await fetchBills();
-    // Once challan is created, jump directly to Gauge Inward page (Image 2)
+    swalToast(`Inward Challan #${row?.inward_no || newBillId} created`);
     setActiveBillId(newBillId);
     setItemForm(EMPTY_ITEM);
     setEditingItemId(null);
@@ -341,17 +426,19 @@ export default function MaterialInwardPage() {
     if (editingBillId === null) return;
     const payload = getPayload(data);
     const { error } = await supabase.from("inward_bills").update(payload).eq("id", editingBillId);
-    if (error) { setBillError(error.message); return; }
+    if (error) { setBillError(error.message); swalError("Update Failed", error.message); return; }
+    swalToast("Inward Challan updated");
     setEditingBillId(null);
     fetchBills();
   };
 
   const handleBillDelete = async (idToDelete: string) => {
-    if (!confirm("Are you sure you want to delete this Inward record and all its items?")) return;
+    if (!(await swalConfirmDelete("Inward Challan", "All gauges attached to this challan will also be deleted."))) return;
     const { error } = await supabase.from("inward_bills").delete().eq("id", idToDelete);
-    if (error) { setBillError(error.message); return; }
+    if (error) { setBillError(error.message); swalError("Delete Failed", error.message); return; }
     if (editingBillId === idToDelete) { setEditingBillId(null); }
     if (activeBillId === idToDelete) { setActiveBillId(null); setView("list"); }
+    swalToast("Inward Challan deleted", "info");
     fetchBills();
   };
 
@@ -398,24 +485,33 @@ export default function MaterialInwardPage() {
 
   // ── Item CRUD ──
   const handleItemSave = async () => {
-    if (!itemForm.gaugeName || activeBillId === null) return;
+    if (!itemForm.gaugeName || activeBillId === null) {
+      swalWarning("Gauge Name Required", "Please select a Gauge / Instrument Name.");
+      return;
+    }
     setItemError(null);
 
     // Calibration frequency validation
     const rawFreq = (itemForm.calibFrequency || "").trim();
     if (!rawFreq) {
-      setItemError("Invalid frequency limit: Calibration frequency is not set. Please specify a frequency limit (e.g. 5).");
+      const msg = "Invalid frequency limit: Calibration frequency is not set. Please specify a frequency limit (e.g. 5).";
+      setItemError(msg);
+      swalWarning("Frequency Required", msg);
       return;
     }
     const freqNum = parseInt(rawFreq.replace(/\D+/g, ""), 10);
     if (isNaN(freqNum) || freqNum <= 0) {
-      setItemError("Invalid frequency limit: Calibration frequency must be a valid positive number.");
+      const msg = "Invalid frequency limit: Calibration frequency must be a valid positive number.";
+      setItemError(msg);
+      swalWarning("Invalid Frequency", msg);
       return;
     }
     const normGauge = (itemForm.gaugeName || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
     const maxReadings = readingMastersMap[normGauge];
     if (maxReadings && freqNum > maxReadings) {
-      setItemError(`Frequency limit exceeded: The entered frequency (${freqNum}) exceeds the available readings (${maxReadings}) in Reading Master for ${itemForm.gaugeName}.`);
+      const msg = `Frequency limit exceeded: The entered frequency (${freqNum}) exceeds the available readings (${maxReadings}) in Reading Master for ${itemForm.gaugeName}.`;
+      setItemError(msg);
+      swalWarning("Frequency Limit Exceeded", msg);
       return;
     }
 
@@ -434,9 +530,24 @@ export default function MaterialInwardPage() {
       specification: itemForm.specification || (itemForm.size ? `${itemForm.size} mm` : ""),
       lab_id: finalLabId,
     };
-    const { error } = await supabase.from("inward_items").insert(payload);
-    if (error) { setItemError(error.message); return; }
+    const { data: insertedItem, error } = await supabase.from("inward_items").insert(payload).select("id").single();
+    if (error) { setItemError(error.message); swalError("Save Failed", error.message); return; }
+    if (insertedItem?.id && itemForm.parameters?.length) {
+      const { error: pErr } = await supabase.from("inward_item_parameters").insert(
+        itemForm.parameters.map((p, idx) => ({
+          inward_item_id: insertedItem.id,
+          parameter: p.parameter,
+          basic_size: p.basicSize,
+          spec_limit_max: p.specLimitMax,
+          spec_limit_min: p.specLimitMin,
+          wear_limit: p.wearLimit,
+          sort_order: idx,
+        }))
+      );
+      if (pErr && !isMissingSchemaError(pErr)) console.warn("inward_item_parameters insert:", pErr.message);
+    }
     setItemForm(EMPTY_ITEM);
+    swalToast("Gauge item added to challan");
     fetchItems(activeBillId);
   };
 
@@ -447,40 +558,66 @@ export default function MaterialInwardPage() {
     // Calibration frequency validation
     const rawFreq = (itemForm.calibFrequency || "").trim();
     if (!rawFreq) {
-      setItemError("Invalid frequency limit: Calibration frequency is not set. Please specify a frequency limit (e.g. 5).");
+      const msg = "Invalid frequency limit: Calibration frequency is not set. Please specify a frequency limit (e.g. 5).";
+      setItemError(msg);
+      swalWarning("Frequency Required", msg);
       return;
     }
     const freqNum = parseInt(rawFreq.replace(/\D+/g, ""), 10);
     if (isNaN(freqNum) || freqNum <= 0) {
-      setItemError("Invalid frequency limit: Calibration frequency must be a valid positive number.");
+      const msg = "Invalid frequency limit: Calibration frequency must be a valid positive number.";
+      setItemError(msg);
+      swalWarning("Invalid Frequency", msg);
       return;
     }
     const normGauge = (itemForm.gaugeName || "").toLowerCase().replace(/guage/g, "gauge").replace(/[^a-z0-9]/g, "").trim();
     const maxReadings = readingMastersMap[normGauge];
     if (maxReadings && freqNum > maxReadings) {
-      setItemError(`Frequency limit exceeded: The entered frequency (${freqNum}) exceeds the available readings (${maxReadings}) in Reading Master for ${itemForm.gaugeName}.`);
+      const msg = `Frequency limit exceeded: The entered frequency (${freqNum}) exceeds the available readings (${maxReadings}) in Reading Master for ${itemForm.gaugeName}.`;
+      setItemError(msg);
+      swalWarning("Frequency Limit Exceeded", msg);
       return;
     }
 
     const payload = {
       gauge_name: itemForm.gaugeName, class: itemForm.class, gauge_type: itemForm.gaugeType,
       identification_no: itemForm.identificationNo, calib_frequency: itemForm.calibFrequency,
-      make: itemForm.make, manuSrNo: itemForm.manuSrNo, process: itemForm.process,
+      make: itemForm.make, manu_sr_no: itemForm.manuSrNo, process: itemForm.process,
       unit: itemForm.unit, calib_location: itemForm.calibLocation, calib_under: itemForm.calibUnder,
       gauge_condition: itemForm.gaugeCondition, method: itemForm.method,
       size: itemForm.size, upper_tolerance: itemForm.upperTolerance, lower_tolerance: itemForm.lowerTolerance,
-      specification: itemForm.specification || (itemForm.size ? `${itemForm.size} mm` : ""),
+      specification: itemForm.specification || (itemForm.size ? `${itemForm.size} ${itemForm.unit || "mm"}` : ""),
     };
     const { error } = await supabase.from("inward_items").update(payload).eq("id", editingItemId);
-    if (error) { setItemError(error.message); return; }
+    if (error) { setItemError(error.message); swalError("Update Failed", error.message); return; }
+    if (itemForm.parameters?.length) {
+      const { error: delErr } = await supabase.from("inward_item_parameters").delete().eq("inward_item_id", editingItemId);
+      if (!delErr) {
+        await supabase.from("inward_item_parameters").insert(
+          itemForm.parameters.map((p, idx) => ({
+            inward_item_id: editingItemId,
+            parameter: p.parameter,
+            basic_size: p.basicSize,
+            spec_limit_max: p.specLimitMax,
+            spec_limit_min: p.specLimitMin,
+            wear_limit: p.wearLimit,
+            sort_order: idx,
+          }))
+        );
+      } else if (!isMissingSchemaError(delErr)) {
+        console.warn("inward_item_parameters update:", delErr.message);
+      }
+    }
+    swalToast("Gauge item updated");
     setItemForm(EMPTY_ITEM); setEditingItemId(null); setView("items"); fetchItems(activeBillId);
   };
 
   const handleItemDelete = async (itemId: string) => {
     if (activeBillId === null) return;
-    if (!confirm("Are you sure you want to delete this gauge item?")) return;
+    if (!(await swalConfirmDelete("Gauge Item", "Remove this gauge item from the inward challan?"))) return;
     const { error } = await supabase.from("inward_items").delete().eq("id", itemId);
-    if (error) { setItemError(error.message); return; }
+    if (error) { setItemError(error.message); swalError("Delete Failed", error.message); return; }
+    swalToast("Gauge item removed", "info");
     fetchItems(activeBillId);
   };
 
@@ -669,6 +806,7 @@ export default function MaterialInwardPage() {
           bill={activeBill}
           items={items}
           clientAddress={partyAddressMap[activeBill.clientName] ?? ""}
+          firm={firmByNameMap[activeBill.billingFirm] ?? null}
         />
       </div>
     );
@@ -732,13 +870,17 @@ export default function MaterialInwardPage() {
 
         {itemError && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">{itemError}</div>}
 
-        {/* ── 1. Guage Inward Form (Blue Header) ── */}
+        {/* ── 1. Gauge Inward Form (Blue Header) ── */}
         <div id="inward-form-container">
           <InwardItemForm
             form={itemForm}
             editingItemId={editingItemId}
             gaugeNames={gaugeNames}
             readingMastersMap={readingMastersMap}
+            threadSpecs={threadSpecs}
+            taperReadings={taperReadings}
+            dialTables={dialTables}
+            gaugeTypeByName={gaugeTypeByName}
             onChange={(field, value) => setItemForm(prev => ({ ...prev, [field]: value }))}
             onSave={handleItemSave}
             onUpdate={handleItemUpdate}
@@ -746,10 +888,10 @@ export default function MaterialInwardPage() {
           />
         </div>
 
-        {/* ── 2. Company Guage List (Yellow Header) ── */}
+        {/* ── 2. Company Gauge List (Yellow Header) ── */}
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
           <div className="bg-[#f39c12] text-white px-5 py-2.5 font-bold text-xs uppercase flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span>Company Guage List</span>
+            <span>Company Gauge List</span>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-normal text-white/90">Search:</span>
               <input
@@ -783,7 +925,7 @@ export default function MaterialInwardPage() {
                   <tr>
                     <td colSpan={9} className="px-4 py-6 text-center text-text-muted">
                       {pastGauges.length === 0
-                        ? "No previous calibration records found for this company. Fill the Guage Inward Form above to add new gauges."
+                        ? "No previous calibration records found for this company. Fill the Gauge Inward Form above to add new gauges."
                         : "No matching registered gauges found."}
                     </td>
                   </tr>
@@ -796,7 +938,7 @@ export default function MaterialInwardPage() {
                     <td className="px-4 py-2.5 text-text-secondary border-r border-border">{pg.specification || (pg.size ? `${pg.size} mm` : "—")}</td>
                     <td className="px-4 py-2.5 text-text-secondary border-r border-border">{pg.manu_sr_no || "—"}</td>
                     <td className="px-4 py-2.5 text-text-secondary border-r border-border">{pg.calib_frequency || "—"}</td>
-                    <td className="px-4 py-2.5 text-text-secondary border-r border-border">30/04/2027</td>
+                    <td className="px-4 py-2.5 text-text-secondary border-r border-border">{pg.computedDueDate || "—"}</td>
                     <td className="px-4 py-2.5 text-center">
                       <button
                         onClick={() => handleUsePastGauge(pg)}
@@ -1013,30 +1155,35 @@ export default function MaterialInwardPage() {
           bill={oaModalBill}
           items={oaModalItems}
           clientAddress={partyAddressMap[oaModalBill.clientName]}
+          firm={firmByNameMap[oaModalBill.billingFirm] ?? null}
+          party={partyDetailsMap[oaModalBill.clientName] ?? null}
+          ratesByGauge={ratesByGauge}
           onClose={() => setOaModalBill(null)}
         />
       )}
 
-      {/* Page Header matching Image 1: TABLES / Inward Chalan */}
+      {/* Page Header matching Image 1: TABLES / Inward Challan */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-lg bg-orange-100/40 text-[#e85d04] flex items-center justify-center border border-orange-200 shadow-sm">
           <TableIcon size={22} />
         </div>
         <div>
           <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted">TABLES</span>
-          <h1 className="text-xl font-bold text-text-primary tracking-tight">Inward Chalan</h1>
+          <h1 className="text-xl font-bold text-text-primary tracking-tight">Inward Challan</h1>
         </div>
       </div>
 
       {billError && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-3">{billError}</div>}
 
-      {/* ── 1. Creat Chalan Form (Image 1 top card) ── */}
+      {/* ── 1. Create Challan Form (Image 1 top card) ── */}
       {showForm && (
         <InwardBillForm
           initial={billFormInitial}
           editingId={editingBillId}
           partyNames={partyNames}
           partyDetailsMap={partyDetailsMap}
+          firmNames={firmList.map(f => f.name)}
+          employeeNames={employeeList.map(e => e.name)}
           onSave={handleBillSave}
           onUpdate={handleBillUpdate}
           onDelete={() => { if (editingBillId) handleBillDelete(editingBillId); }}

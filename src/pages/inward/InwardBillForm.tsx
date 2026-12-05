@@ -7,6 +7,8 @@
 import { useState, useEffect } from "react";
 import ComboSelect from "../../components/ComboSelect";
 import { InwardBill, EMPTY_BILL } from "./types";
+import { isValidPhone, isDateRangeValid } from "../../lib/validators";
+import { swalWarning } from "../../lib/sweetAlert";
 
 type BillData = Omit<InwardBill, "id">;
 
@@ -15,6 +17,8 @@ interface Props {
   editingId:        string | null;
   partyNames:       string[];
   partyDetailsMap?: Record<string, any>;
+  firmNames?:       string[];
+  employeeNames?:   string[];
   onSave:           (data: BillData) => void;
   onUpdate:         (data: BillData) => void;
   onDelete:         () => void;
@@ -25,7 +29,7 @@ const f = "w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm t
 const l = "block text-xs font-semibold text-gray-800 mb-1";
 
 export default function InwardBillForm({
-  initial, editingId, partyNames, partyDetailsMap, onSave, onUpdate, onDelete, onCancel,
+  initial, editingId, partyNames, partyDetailsMap, firmNames, employeeNames, onSave, onUpdate, onDelete, onCancel,
 }: Props) {
   // ── Internal form state — no more parent-driven re-renders ──
   const [clientName,         setClientName]         = useState(initial.clientName);
@@ -90,6 +94,8 @@ export default function InwardBillForm({
       if (p.compliance) setCompliance(p.compliance);
       if (p.decision_rule) setDecisionRule(p.decision_rule);
       if (p.billing_firm) setBillingFirm(p.billing_firm);
+      if (p.other_access) setOtherAccessTo(p.other_access);
+      if (p.contact_person && !customerAuthPerson) setCustomerAuthPerson(p.contact_person);
       if (p.contact && p.contact !== "-") setContact(p.contact);
     }
   };
@@ -103,10 +109,30 @@ export default function InwardBillForm({
     customerAuthPerson, contact, billingFirm,
   });
 
+  const validateAndSubmit = (cb: (data: BillData) => void) => {
+    if (!clientName.trim()) {
+      swalWarning("Client Required", "Please select a Client / Party Name before creating a challan.");
+      return;
+    }
+    if (!inwardDate) {
+      swalWarning("Inward Date Required", "Please enter a valid Inward Date.");
+      return;
+    }
+    if (!isDateRangeValid(inwardDate, commitDate)) {
+      swalWarning("Invalid Commit Date", "Commitment Date cannot be earlier than Inward Date.");
+      return;
+    }
+    if (!isValidPhone(contact)) {
+      swalWarning("Invalid Contact Number", "Please enter a valid 10–15 digit Contact Number (or leave blank).");
+      return;
+    }
+    cb(collect());
+  };
+
   return (
     <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
       <div className="bg-[#e85d04] text-white px-4 py-2.5 font-bold text-xs uppercase flex items-center justify-between">
-        <span>{editingId !== null ? `Edit Chalan #${editingId}` : "Creat Chalan"}</span>
+        <span>{editingId !== null ? `Edit Challan #${editingId}` : "Create Challan"}</span>
         {editingId !== null && (
           <button onClick={onCancel} className="text-[11px] bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-white font-medium">✕ Cancel</button>
         )}
@@ -149,7 +175,7 @@ export default function InwardBillForm({
           <input type="date" value={inwardDate} onChange={e => setInwardDate(e.target.value)} className={f} />
         </div>
         <div>
-          <label className={l}>Recive Date:</label>
+          <label className={l}>Receive Date:</label>
           <input type="date" value={receiveDate} onChange={e => setReceiveDate(e.target.value)} className={f} />
         </div>
         <div>
@@ -159,39 +185,43 @@ export default function InwardBillForm({
 
         <div>
           <label className={l}>Calibration Method to be used:</label>
-          <ComboSelect value={calibMethod} onChange={setCalibMethod} options={["Lab Method","Customer Method"]} />
+          <ComboSelect value={calibMethod} onChange={setCalibMethod} options={["Lab Method","Customer Specified Method","IS / ISO Standard"]} />
         </div>
         <div className="lg:col-span-2">
           <label className={l}>Method of Reporting:</label>
-          <ComboSelect value={methodOfReporting} onChange={setMethodOfReporting} options={["Lab Format","Customer Format"]} />
+          <ComboSelect value={methodOfReporting} onChange={setMethodOfReporting} options={["Lab Format","Customer Specified Format","NABL Format"]} />
         </div>
 
         <div>
           <label className={l}>Mode of Collection:</label>
-          <ComboSelect value={modeOfCollection} onChange={setModeOfCollection} options={["By Hand","Courier","Email"]} />
+          <ComboSelect value={modeOfCollection} onChange={setModeOfCollection} options={["By Hand","By Courier","Company Vehicle","Transport"]} />
         </div>
         <div className="lg:col-span-2">
           <label className={l}>Mode of Dispatch:</label>
-          <ComboSelect value={modeOfDispatch} onChange={setModeOfDispatch} options={["By Hand","Courier","Email"]} />
+          <ComboSelect value={modeOfDispatch} onChange={setModeOfDispatch} options={["By Hand","By Courier","Company Vehicle","Transport"]} />
         </div>
 
         <div>
-          <label className={l}>Compliance Statment:</label>
+          <label className={l}>Compliance Statement:</label>
           <ComboSelect value={compliance} onChange={setCompliance} options={["Required","Not Required"]} />
         </div>
         <div className="lg:col-span-2">
           <label className={l}>If yes Decision Rule is discussed, understand &amp; acceptable or not:</label>
-          <ComboSelect value={decisionRule} onChange={setDecisionRule} options={["Yes","No"]} />
+          <ComboSelect value={decisionRule} onChange={setDecisionRule} options={["Yes","No","N/A"]} />
         </div>
 
         <div className="md:col-span-2 lg:col-span-3">
-          <label className={l}>Any Specific Requirment:</label>
+          <label className={l}>Any Specific Requirement:</label>
           <input value={anySpecificReq} onChange={e => setAnySpecificReq(e.target.value)} className={f} />
         </div>
 
         <div>
           <label className={l}>Lab Authorized Person:</label>
-          <input value={labAuthorizedPerson} onChange={e => setLabAuthorizedPerson(e.target.value)} className={f} />
+          {employeeNames && employeeNames.length > 0 ? (
+            <ComboSelect value={labAuthorizedPerson} onChange={setLabAuthorizedPerson} options={["", ...employeeNames]} placeholder="Select or type person" />
+          ) : (
+            <input value={labAuthorizedPerson} onChange={e => setLabAuthorizedPerson(e.target.value)} className={f} />
+          )}
         </div>
         <div className="lg:col-span-2">
           <label className={l}>Designation:</label>
@@ -210,19 +240,19 @@ export default function InwardBillForm({
         <div className="md:col-span-2 lg:col-span-3">
           <label className={l}>Billing Firm:</label>
           <ComboSelect value={billingFirm} onChange={setBillingFirm}
-            options={["Vikramaditya Calibration","Vikramaditya Enterprises","Central Calibration Lab"]} />
+            options={firmNames && firmNames.length > 0 ? firmNames : ["Vikramaditya Metrology","Vikramaditya Enterprises","Swarup Enterprises"]} />
         </div>
 
       </div>
 
       <div className="px-5 pb-5 pt-3 border-t border-border flex items-center gap-2">
         {editingId === null ? (
-          <button onClick={() => onSave(collect())}
+          <button onClick={() => validateAndSubmit(onSave)}
             className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
-            Create Chalan
+            Create Challan
           </button>
         ) : (
-          <button onClick={() => onUpdate(collect())}
+          <button onClick={() => validateAndSubmit(onUpdate)}
             className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold px-5 py-2 rounded transition-colors shadow-sm">
             Update
           </button>

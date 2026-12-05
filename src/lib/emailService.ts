@@ -5,23 +5,34 @@
 
 import { supabase } from "./supabase";
 
+export function escapeHtml(str: string): string {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export interface EmailOptions {
-  to:          string;
-  subject:     string;
-  html:        string;
-  pdfBase64?:  string;   // base64 string of the PDF
-  pdfName?:    string;   // filename for the attachment
+  to:               string;
+  subject:          string;
+  html:             string;
+  pdfBase64?:       string;   // base64 string of the PDF
+  pdfName?:         string;   // filename for the attachment
+  isContactInquiry?: boolean;
 }
 
 /**
- * Send an email via the Supabase Edge Function.
- * Returns { success: true } or throws an error message string.
+ * Send an email via the configured backend / Edge Function.
+ * Attaches the user's Supabase JWT for authenticated lab dispatches.
  */
 export async function sendEmail(opts: EmailOptions): Promise<void> {
   const body: Record<string, unknown> = {
-    to:      opts.to,
-    subject: opts.subject,
-    html:    opts.html,
+    to:               opts.to,
+    subject:          opts.subject,
+    html:             opts.html,
+    isContactInquiry: Boolean(opts.isContactInquiry),
   };
 
   if (opts.pdfBase64 && opts.pdfName) {
@@ -32,15 +43,24 @@ export async function sendEmail(opts: EmailOptions): Promise<void> {
     }];
   }
 
+  const { data: { session } } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  if (!opts.isContactInquiry && !token) {
+    throw new Error("Authentication required to send client emails.");
+  }
+
   // 1. Try Gmail SMTP endpoints (/api/send-email or Netlify function)
   const endpoints = ["/api/send-email", "/.netlify/functions/send-email"];
   let lastErrorMessage = "";
 
   for (const endpoint of endpoints) {
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(body),
       });
 
@@ -67,9 +87,6 @@ export async function sendEmail(opts: EmailOptions): Promise<void> {
 
   // 2. Fallback to Supabase Edge Function
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token;
-
     const res = await fetch(
       `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-email`,
       {
@@ -145,24 +162,24 @@ export function quotationEmailHtml(opts: {
   <div style="max-width:600px; margin:32px auto; background:#fff; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
     <!-- Header -->
     <div style="background:#e85d04; padding:24px 28px;">
-      <h1 style="color:#fff; margin:0; font-size:20px;">${opts.labName}</h1>
+      <h1 style="color:#fff; margin:0; font-size:20px;">${escapeHtml(opts.labName)}</h1>
       <p style="color:#fde8d8; margin:4px 0 0; font-size:13px;">Calibration & Metrology Services</p>
     </div>
 
     <!-- Body -->
     <div style="padding:28px;">
-      <p style="font-size:14px; margin-top:0;">Dear <strong>${opts.clientName}</strong>,</p>
+      <p style="font-size:14px; margin-top:0;">Dear <strong>${escapeHtml(opts.clientName)}</strong>,</p>
       <p style="font-size:14px;">Thank you for considering our services. Please find your quotation attached.</p>
 
       <div style="background:#f3f4f6; border-radius:6px; padding:16px 20px; margin:20px 0;">
         <table style="width:100%; font-size:13px; border-collapse:collapse;">
           <tr>
             <td style="color:#6b7280; padding:4px 0;">Quotation No.</td>
-            <td style="font-weight:600; text-align:right;">${opts.quotationNo}</td>
+            <td style="font-weight:600; text-align:right;">${escapeHtml(opts.quotationNo)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280; padding:4px 0;">Date</td>
-            <td style="text-align:right;">${opts.date}</td>
+            <td style="text-align:right;">${escapeHtml(opts.date)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280; padding:4px 0; padding-top:8px; border-top:1px solid #e5e7eb;">Total Amount</td>
@@ -177,7 +194,7 @@ export function quotationEmailHtml(opts: {
 
     <!-- Footer -->
     <div style="background:#f9fafb; border-top:1px solid #e5e7eb; padding:16px 28px; font-size:12px; color:#9ca3af;">
-      <p style="margin:0;">${opts.labName} &nbsp;|&nbsp; This is an automated email.</p>
+      <p style="margin:0;">${escapeHtml(opts.labName)} &nbsp;|&nbsp; This is an automated email.</p>
     </div>
   </div>
 </body>
@@ -201,13 +218,13 @@ export function certificateEmailHtml(opts: {
   <div style="max-width:600px; margin:32px auto; background:#fff; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
     <!-- Header -->
     <div style="background:#e85d04; padding:24px 28px;">
-      <h1 style="color:#fff; margin:0; font-size:20px;">${opts.labName}</h1>
+      <h1 style="color:#fff; margin:0; font-size:20px;">${escapeHtml(opts.labName)}</h1>
       <p style="color:#fde8d8; margin:4px 0 0; font-size:13px;">Calibration Certificate Issued</p>
     </div>
 
     <!-- Body -->
     <div style="padding:28px;">
-      <p style="font-size:14px; margin-top:0;">Dear <strong>${opts.clientName}</strong>,</p>
+      <p style="font-size:14px; margin-top:0;">Dear <strong>${escapeHtml(opts.clientName)}</strong>,</p>
       <p style="font-size:14px;">Your instrument has been successfully calibrated. Please find the calibration certificate attached.</p>
 
       <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:16px 20px; margin:20px 0;">
@@ -215,23 +232,23 @@ export function certificateEmailHtml(opts: {
         <table style="width:100%; font-size:13px; border-collapse:collapse;">
           <tr>
             <td style="color:#6b7280; padding:4px 0;">Instrument</td>
-            <td style="font-weight:600; text-align:right;">${opts.gaugeName}</td>
+            <td style="font-weight:600; text-align:right;">${escapeHtml(opts.gaugeName)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280; padding:4px 0;">VMC Lab ID</td>
-            <td style="font-family:monospace; font-weight:600; color:#e85d04; text-align:right;">${opts.labId}</td>
+            <td style="font-family:monospace; font-weight:600; color:#e85d04; text-align:right;">${escapeHtml(opts.labId)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280; padding:4px 0;">Certificate No.</td>
-            <td style="font-weight:600; text-align:right;">${opts.certNo}</td>
+            <td style="font-weight:600; text-align:right;">${escapeHtml(opts.certNo)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280; padding:4px 0;">Calibration Date</td>
-            <td style="text-align:right;">${opts.calibDate}</td>
+            <td style="text-align:right;">${escapeHtml(opts.calibDate)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280; padding:4px 0; padding-top:8px; border-top:1px solid #e5e7eb;">Next Due Date</td>
-            <td style="font-weight:700; color:#d97706; text-align:right; padding-top:8px; border-top:1px solid #e5e7eb;">${opts.nextCalibDate}</td>
+            <td style="font-weight:700; color:#d97706; text-align:right; padding-top:8px; border-top:1px solid #e5e7eb;">${escapeHtml(opts.nextCalibDate)}</td>
           </tr>
         </table>
       </div>
@@ -242,7 +259,7 @@ export function certificateEmailHtml(opts: {
 
     <!-- Footer -->
     <div style="background:#f9fafb; border-top:1px solid #e5e7eb; padding:16px 28px; font-size:12px; color:#9ca3af;">
-      <p style="margin:0;">${opts.labName} &nbsp;|&nbsp; NABL Accredited Calibration Laboratory &nbsp;|&nbsp; This is an automated email.</p>
+      <p style="margin:0;">${escapeHtml(opts.labName)} &nbsp;|&nbsp; NABL Accredited Calibration Laboratory &nbsp;|&nbsp; This is an automated email.</p>
     </div>
   </div>
 </body>

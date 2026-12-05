@@ -36,8 +36,29 @@ serve(async (req) => {
   }
 
   try {
-    const body: EmailRequest = await req.json();
-    const { to, subject, html, attachments = [] } = body;
+    const body: EmailRequest & { isContactInquiry?: boolean } = await req.json();
+    const { to, subject, html, attachments = [], isContactInquiry = false } = body;
+
+    if (!isContactInquiry) {
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+      if (!authHeader.startsWith("Bearer ") || !supabaseUrl || !supabaseAnon) {
+        return new Response(
+          JSON.stringify({ error: "Authentication required" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { Authorization: authHeader, apikey: supabaseAnon },
+      });
+      if (!userRes.ok) {
+        return new Response(
+          JSON.stringify({ error: "Invalid or expired token" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
 
     if (!to || !subject || !html) {
       return new Response(
@@ -108,7 +129,7 @@ serve(async (req) => {
 
     const emailData: Record<string, unknown> = {
       from:    `"Vikramaditya Metrology" <${gmailUser}>`,
-      to,
+      to:      isContactInquiry ? gmailUser : to,
       subject,
       html,
     };

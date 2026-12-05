@@ -19,6 +19,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  updatePassword: (newPassword: string) => Promise<void>;
 }
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -56,8 +57,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const updatePassword = async (newPassword: string) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, logout, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );
@@ -104,6 +110,8 @@ export const ROLE_PERMISSIONS = {
   "rate:write":           ["admin", "manager"]           as Role[],
   "firm:read":            ["admin"]                      as Role[],
   "firm:write":           ["admin"]                      as Role[],
+  "employees:read":       ["admin", "manager"]           as Role[],
+  "employees:write":      ["admin"]                      as Role[],
   "quotation:read":       ["admin", "manager"]           as Role[],
   "quotation:write":      ["admin", "manager"]           as Role[],
   "quotation:approve":    ["admin", "manager"]           as Role[],
@@ -124,10 +132,16 @@ export const ROLE_PERMISSIONS = {
   "reports:quotations":   ["admin", "manager"]           as Role[],
   "reports:pos":          ["admin", "manager"]           as Role[],
   "reports:certificates": ["admin", "manager", "staff"]  as Role[],
+  "reports:equipment_history": ["admin", "manager", "staff"] as Role[],
+  "reports:due":          ["admin", "manager", "staff"]  as Role[],
+  "reports:inward":       ["admin", "manager", "staff"]  as Role[],
+  "reports:pending":      ["admin", "manager", "staff"]  as Role[],
   "reports:outstanding":  ["admin", "manager"]           as Role[],
   "reports:ledger":       ["admin", "manager"]           as Role[],
   "reports:gst":          ["admin"]                      as Role[],
   "users:manage":         ["admin"]                      as Role[],
+  "system:backup":        ["admin"]                      as Role[],
+  "system:import":        ["admin"]                      as Role[],
 } as const;
 
 export type Permission = keyof typeof ROLE_PERMISSIONS;

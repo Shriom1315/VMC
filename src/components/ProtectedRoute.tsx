@@ -18,8 +18,20 @@ export default function ProtectedRoute({
   roles,
   redirectTo = "/login",
 }: ProtectedRouteProps) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
   const location = useLocation();
+
+  // Wait for initial Supabase session restoration before redirecting
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface-subtle">
+        <div className="flex flex-col items-center gap-3 text-text-secondary">
+          <div className="w-7 h-7 border-2 border-brand-orange border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-medium">Verifying session...</span>
+        </div>
+      </div>
+    );
+  }
 
   // Not logged in → go to login, remember where they were trying to go
   if (!isAuthenticated || !user) {

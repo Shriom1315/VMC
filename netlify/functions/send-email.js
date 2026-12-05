@@ -39,7 +39,22 @@ exports.handler = async (event, context) => {
       rawBody = Buffer.from(rawBody, "base64").toString("utf-8");
     }
     const body = JSON.parse(rawBody);
-    const { to, subject, html, attachments } = body;
+    const { to, subject, html, attachments, isContactInquiry } = body;
+
+    if (!isContactInquiry) {
+      const authHeader = event.headers?.authorization || event.headers?.Authorization || "";
+      const supabaseUrl = process.env.VITE_SUPABASE_URL;
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
+      if (!authHeader.startsWith("Bearer ") || !supabaseUrl || !supabaseAnonKey) {
+        return { statusCode: 401, headers, body: JSON.stringify({ error: "Authentication required" }) };
+      }
+      const authRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { Authorization: authHeader, apikey: supabaseAnonKey },
+      });
+      if (!authRes.ok) {
+        return { statusCode: 401, headers, body: JSON.stringify({ error: "Invalid or expired session token" }) };
+      }
+    }
 
     if (!to || !subject || !html) {
       return {
@@ -61,7 +76,7 @@ exports.handler = async (event, context) => {
 
     const mailOptions = {
       from: `"Vikramaditya Metrology" <${gmailUser}>`,
-      to,
+      to: isContactInquiry ? gmailUser : to,
       subject,
       html,
     };

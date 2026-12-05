@@ -1,17 +1,108 @@
-import React from "react";
-import { X, Printer } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { X, Printer, Save } from "lucide-react";
 import { InwardBill, InwardItem } from "./types";
+import { supabase, isMissingSchemaError, type DbFirm, type DbParty } from "../../lib/supabase";
 
 interface Props {
   bill: InwardBill;
   items: InwardItem[];
   clientAddress?: string;
+  firm?: DbFirm | null;
+  party?: DbParty | null;
+  ratesByGauge?: Record<string, number>;
   onClose: () => void;
 }
 
-export default function InwardOAModal({ bill, items, clientAddress = "", onClose }: Props) {
+export default function InwardOAModal({
+  bill,
+  items,
+  clientAddress = "",
+  firm,
+  party,
+  ratesByGauge = {},
+  onClose,
+}: Props) {
+  const [pfCharges, setPfCharges] = useState<string>("0");
+  const [courierCharges, setCourierCharges] = useState<string>("0");
+  const [savingOA, setSavingOA] = useState(false);
+  const [oaStatus, setOaStatus] = useState<string | null>(null);
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const pricing = useMemo(() => {
+    const discountPct = Number(party?.discount_rate || 0);
+    const isIgst = String(party?.gst_type || "").toUpperCase() === "IGST";
+    const rows = items.map(it => {
+      const baseRate = ratesByGauge[it.gaugeName] ?? 0;
+      const netRate = +(baseRate * (1 - discountPct / 100)).toFixed(2);
+      return { it, baseRate, discountPct, netRate };
+    });
+    const materialTotal = +rows.reduce((s, r) => s + r.netRate, 0).toFixed(2);
+    const pf = parseFloat(pfCharges) || 0;
+    const courier = parseFloat(courierCharges) || 0;
+    const grossTotal = +(materialTotal + pf + courier).toFixed(2);
+    const gstAmount = +(grossTotal * 0.18).toFixed(2);
+    const grandTotal = Math.round(grossTotal + gstAmount);
+    return { rows, discountPct, isIgst, materialTotal, pf, courier, grossTotal, gstAmount, grandTotal };
+  }, [items, ratesByGauge, party, pfCharges, courierCharges]);
+
+  const handleSaveOA = async () => {
+    setSavingOA(true);
+    setOaStatus(null);
+    try {
+      const oaNo = `OA-${bill.inwardNo || bill.id}`;
+      const { data: oaRow, error } = await supabase
+        .from("proforma_invoices")
+        .upsert({
+          inward_bill_id: bill.id,
+          oa_no: oaNo,
+          oa_date: new Date().toISOString().split("T")[0],
+          party_id: party?.id || null,
+          party_name: bill.clientName,
+          firm_id: firm?.id || null,
+          firm_name: firm?.firm_name || bill.billingFirm || null,
+          subtotal: pricing.materialTotal,
+          pf_charges: pricing.pf,
+          courier_charges: pricing.courier,
+          gst_type: pricing.isIgst ? "IGST" : "CGST/SGST",
+          gst_amount: pricing.gstAmount,
+          grand_total: pricing.grandTotal,
+          status: "issued",
+        }, { onConflict: "oa_no" })
+        .select("id")
+        .single();
+      if (error) {
+        if (isMissingSchemaError(error)) {
+          setOaStatus("Proforma / OA schema migration pending (`01_target_schema.sql`). You can still print this OA.");
+          return;
+        }
+        throw error;
+      }
+      if (oaRow?.id) {
+        await supabase.from("proforma_invoice_items").delete().eq("proforma_id", oaRow.id);
+        if (pricing.rows.length > 0) {
+          await supabase.from("proforma_invoice_items").insert(
+            pricing.rows.map(r => ({
+              proforma_id: oaRow.id,
+              inward_item_id: r.it.id,
+              gauge_name: r.it.gaugeName,
+              specification: r.it.specification || r.it.size || "",
+              qty: 1,
+              unit_rate: r.baseRate,
+              discount_pct: r.discountPct,
+              line_total: r.netRate,
+            }))
+          );
+        }
+      }
+      setOaStatus(`Saved OA / Proforma ${oaNo} (Rs. ${pricing.grandTotal.toLocaleString("en-IN")}).`);
+    } catch (e: any) {
+      setOaStatus("Save failed: " + (e?.message || "Unknown error"));
+    } finally {
+      setSavingOA(false);
+    }
   };
 
   const formatDate = (dateStr: string) => {
@@ -36,6 +127,13 @@ export default function InwardOAModal({ bill, items, clientAddress = "", onClose
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={handleSaveOA}
+              disabled={savingOA}
+              className="bg-blue-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-60 transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <Save size={14} /> {savingOA ? "Saving..." : "Save OA / Proforma"}
+            </button>
+            <button
               onClick={handlePrint}
               className="bg-brand-orange text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors flex items-center gap-1.5 shadow-sm"
             >
@@ -49,6 +147,11 @@ export default function InwardOAModal({ bill, items, clientAddress = "", onClose
             </button>
           </div>
         </div>
+        {oaStatus && (
+          <div className="print:hidden px-6 py-2 text-xs bg-amber-50 border-b border-amber-200 text-amber-900">
+            {oaStatus}
+          </div>
+        )}
 
         {/* Printable Document Content */}
         <div className="p-8 overflow-y-auto flex-1 bg-surface-muted/20 print:p-0 print:bg-white text-black font-sans">
@@ -56,10 +159,13 @@ export default function InwardOAModal({ bill, items, clientAddress = "", onClose
             {/* Header */}
             <div className="border-b-2 border-black pb-3 mb-3 flex justify-between items-start">
               <div>
-                <h1 className="text-lg font-bold tracking-tight text-black uppercase">VIKRAMADITYA METROLOGY CENTRE LLP</h1>
+                <h1 className="text-lg font-bold tracking-tight text-black uppercase">
+                  {firm?.firm_name || bill.billingFirm || "VIKRAMADITYA METROLOGY CENTRE LLP"}
+                </h1>
                 <p className="text-[10px] text-gray-700 leading-tight mt-0.5">
-                  Plot No. A-15/1 Near Ultratech, MIDC Shiroli (P), Tal. Hatkanagale, Dist Kolhapur - 416122, Maharashtra<br />
-                  Contact: 9503601616 / 7262831818 | Email: vikramadityametrologycenter@gmail.com
+                  {firm?.address || "Plot No. A-15/1 Near Ultratech, MIDC Shiroli (P), Tal. Hatkanagale, Dist Kolhapur - 416122, Maharashtra"}<br />
+                  Contact: {firm?.contact || firm?.phone || "9503601616 / 7262831818"} | Email: {firm?.email || "vikramadityametrologycenter@gmail.com"}
+                  {(firm?.gstin || firm?.gst_no) ? ` | GSTIN: ${firm?.gstin || firm?.gst_no}` : ""}
                 </p>
               </div>
               <div className="text-right">
@@ -134,18 +240,19 @@ export default function InwardOAModal({ bill, items, clientAddress = "", onClose
                     <th className="p-2 border-r border-gray-300">Specification / Size</th>
                     <th className="p-2 border-r border-gray-300">Make / Sr No.</th>
                     <th className="p-2 border-r border-gray-300">Frequency</th>
-                    <th className="p-2 text-center">Process</th>
+                    <th className="p-2 border-r border-gray-300 text-center">Process</th>
+                    <th className="p-2 text-right">Est. Rate (Rs.)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {items.length === 0 ? (
+                  {pricing.rows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-4 text-center text-gray-500">
+                      <td colSpan={9} className="p-4 text-center text-gray-500">
                         No instruments registered under this challan yet.
                       </td>
                     </tr>
                   ) : (
-                    items.map((it, idx) => (
+                    pricing.rows.map(({ it, netRate }, idx) => (
                       <tr key={it.id || idx}>
                         <td className="p-2 text-center border-r border-gray-300 font-semibold">{idx + 1}</td>
                         <td className="p-2 font-mono font-bold text-black border-r border-gray-300">{it.labId || it.id}</td>
@@ -154,12 +261,45 @@ export default function InwardOAModal({ bill, items, clientAddress = "", onClose
                         <td className="p-2 border-r border-gray-300">{it.specification || (it.size ? `${it.size} mm` : "—")}</td>
                         <td className="p-2 border-r border-gray-300">{it.make || "—"} {it.manuSrNo ? `/ ${it.manuSrNo}` : ""}</td>
                         <td className="p-2 border-r border-gray-300">{it.calibFrequency || "—"}</td>
-                        <td className="p-2 text-center font-medium">{it.process || "Calibration"}</td>
+                        <td className="p-2 text-center font-medium border-r border-gray-300">{it.process || "Calibration"}</td>
+                        <td className="p-2 text-right font-mono">{netRate > 0 ? netRate.toFixed(2) : "—"}</td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Pricing / Proforma Totals */}
+            <div className="flex flex-col sm:flex-row justify-between gap-4 border border-gray-300 p-3 mb-4 rounded bg-gray-50/40 text-xs">
+              <div className="print:hidden flex items-center gap-3">
+                <label className="text-[11px] font-semibold text-gray-700">
+                  P&amp;F Charges:
+                  <input type="number" min="0" value={pfCharges} onChange={e => setPfCharges(e.target.value)}
+                    className="ml-1.5 w-20 border border-gray-300 rounded px-2 py-0.5 bg-white text-xs" />
+                </label>
+                <label className="text-[11px] font-semibold text-gray-700">
+                  Courier:
+                  <input type="number" min="0" value={courierCharges} onChange={e => setCourierCharges(e.target.value)}
+                    className="ml-1.5 w-20 border border-gray-300 rounded px-2 py-0.5 bg-white text-xs" />
+                </label>
+              </div>
+              <div className="ml-auto w-full sm:w-64 space-y-1 text-[11px]">
+                <div className="flex justify-between"><span>Material Total {pricing.discountPct > 0 ? `(after ${pricing.discountPct}% disc)` : ""}:</span><span className="font-mono">Rs. {pricing.materialTotal.toFixed(2)}</span></div>
+                {pricing.pf > 0 && <div className="flex justify-between"><span>P&amp;F Charges:</span><span className="font-mono">Rs. {pricing.pf.toFixed(2)}</span></div>}
+                {pricing.courier > 0 && <div className="flex justify-between"><span>Courier Charges:</span><span className="font-mono">Rs. {pricing.courier.toFixed(2)}</span></div>}
+                {pricing.isIgst ? (
+                  <div className="flex justify-between"><span>IGST (18%):</span><span className="font-mono">Rs. {pricing.gstAmount.toFixed(2)}</span></div>
+                ) : (
+                  <>
+                    <div className="flex justify-between"><span>CGST (9%):</span><span className="font-mono">Rs. {(pricing.gstAmount / 2).toFixed(2)}</span></div>
+                    <div className="flex justify-between"><span>SGST (9%):</span><span className="font-mono">Rs. {(pricing.gstAmount / 2).toFixed(2)}</span></div>
+                  </>
+                )}
+                <div className="flex justify-between font-bold border-t border-gray-300 pt-1 text-xs">
+                  <span>Estimated Total:</span><span className="font-mono">Rs. {pricing.grandTotal.toLocaleString("en-IN")}.00</span>
+                </div>
+              </div>
             </div>
 
             {/* Terms and Signatures */}

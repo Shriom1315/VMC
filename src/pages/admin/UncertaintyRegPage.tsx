@@ -4,6 +4,7 @@ import { Table as TableIcon, Search, AlertCircle, CheckCircle2, Plus, X } from "
 import { supabase } from "../../lib/supabase";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
+import { swalConfirmDelete, swalError, swalToast } from "../../lib/sweetAlert";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -299,6 +300,20 @@ export default function UncertaintyRegPage() {
     } catch (err: any) {
       console.error("Error updating record:", err);
       showNotification("error", err.message || "Failed to update record.");
+    }
+  };
+
+  const handleDelete = async (r: UncertaintyRecord) => {
+    if (!(await swalConfirmDelete(`Uncertainty record for "${r.master_equipment_name}"`))) return;
+    try {
+      const { error } = await supabase.from("uncertainty_records").delete().eq("id", r.id);
+      if (error) throw error;
+      swalToast(`Deleted uncertainty record for "${r.master_equipment_name}"`, "info");
+      showNotification("success", `Uncertainty record for "${r.master_equipment_name}" deleted.`);
+      if (editingId === r.id) { resetForm(); setFormMode(null); }
+      fetchData();
+    } catch (err: any) {
+      swalError("Delete Failed", err.message || "Failed to delete record.");
     }
   };
 
@@ -690,13 +705,22 @@ export default function UncertaintyRegPage() {
                       </td>
                     )}
                     <td className="px-4 py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(r)}
-                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3.5 rounded shadow-sm transition-colors cursor-pointer"
-                      >
-                        Edit
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(r)}
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3 rounded shadow-sm transition-colors cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r)}
+                          className="border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold py-1 px-2.5 rounded transition-colors cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

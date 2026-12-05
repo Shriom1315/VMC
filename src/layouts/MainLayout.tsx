@@ -1,17 +1,15 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Menu, X, LogIn } from "lucide-react";
-import { Link, Routes, Route } from "react-router-dom";
+import { Link, Routes, Route, Navigate } from "react-router-dom";
 import NavLink from "../components/NavLink";
 import FooterSection from "../components/FooterSection";
 import CookieConsent from "../components/CookieConsent";
+import ProtectedRoute from "../components/ProtectedRoute";
 import HomePage from "../pages/HomePage";
 import AboutPage from "../pages/AboutPage";
 import ContactPage from "../pages/ContactPage";
 import LoginPage from "../pages/LoginPage";
-import QuotationPage from "../pages/QuotationPage";
-import PurchaseOrderPage from "../pages/PurchaseOrderPage";
-import MaterialInwardPage from "../pages/MaterialInwardPage";
 import PrivacyPage from "../pages/PrivacyPage";
 import TermsPage from "../pages/TermsPage";
 import NotFoundPage from "../pages/NotFoundPage";
@@ -108,9 +106,9 @@ export default function MainLayout() {
           <Route path="/login"     element={<LoginPage />} />
           <Route path="/privacy"   element={<PrivacyPage />} />
           <Route path="/terms"     element={<TermsPage />} />
-          <Route path="/quotation" element={<QuotationPage />} />
-          <Route path="/po"        element={<PurchaseOrderPage />} />
-          <Route path="/inward"    element={<MaterialInwardPage />} />
+          <Route path="/quotation" element={<ProtectedRoute permission="quotation:read"><Navigate to="/admin/transactions/quotation" replace /></ProtectedRoute>} />
+          <Route path="/po"        element={<ProtectedRoute permission="po:read"><Navigate to="/admin/transactions/purchase-order" replace /></ProtectedRoute>} />
+          <Route path="/inward"    element={<ProtectedRoute permission="inward:read"><Navigate to="/admin/transactions/inward" replace /></ProtectedRoute>} />
           <Route path="*"          element={<NotFoundPage />} />
         </Routes>
       </main>

@@ -4,6 +4,7 @@ import { Table as TableIcon, Search, AlertCircle, CheckCircle2, Plus, X } from "
 import { supabase } from "../../lib/supabase";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
+import { swalConfirmDelete, swalToast } from "../../lib/sweetAlert";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -125,12 +126,12 @@ export default function TaperThreadPage() {
           type1: t1,
           type2: t2,
           stdSpeci: r.designation || "-",
-          pitchDiaMax: r.small_end_dia || "",
-          pitchDiaMin: r.large_end_dia || "",
-          maxStep: r.gauge_length || "",
-          basicStep: r.standoff || "",
-          minStep: r.is_std || "",
-          totalLength: r.remark || "",
+          pitchDiaMax: String(r.pitch_dia_max ?? r.small_end_dia ?? ""),
+          pitchDiaMin: String(r.pitch_dia_min ?? r.large_end_dia ?? ""),
+          maxStep: String(r.max_step ?? r.gauge_length ?? ""),
+          basicStep: String(r.basic_step ?? r.standoff ?? ""),
+          minStep: String(r.min_step ?? r.is_std ?? ""),
+          totalLength: String(r.total_length ?? r.remark ?? ""),
           created_at: r.created_at,
         };
       });
@@ -186,7 +187,7 @@ export default function TaperThreadPage() {
   // ── Save New ─────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     try {
-      const payload = {
+      const basePayload = {
         gauge_type: type1,
         taper_ratio: type2.toUpperCase(),
         designation: stdSpeci.trim() || "-",
@@ -197,8 +198,20 @@ export default function TaperThreadPage() {
         is_std: minStep.trim(),
         remark: totalLength.trim(),
       };
+      const extPayload = {
+        ...basePayload,
+        pitch_dia_max: parseFloat(pitchDiaMax) || null,
+        pitch_dia_min: parseFloat(pitchDiaMin) || null,
+        max_step: parseFloat(maxStep) || null,
+        basic_step: parseFloat(basicStep) || null,
+        min_step: parseFloat(minStep) || null,
+        total_length: parseFloat(totalLength) || null,
+      };
 
-      const { error } = await supabase.from("taper_readings").insert([payload]);
+      let { error } = await supabase.from("taper_readings").insert([extPayload]);
+      if (error) {
+        ({ error } = await supabase.from("taper_readings").insert([basePayload]));
+      }
       if (error) throw error;
 
       showNotification("success", "Reading master record saved successfully!");
@@ -216,7 +229,7 @@ export default function TaperThreadPage() {
     if (!editingId) return;
 
     try {
-      const payload = {
+      const basePayload = {
         gauge_type: type1,
         taper_ratio: type2.toUpperCase(),
         designation: stdSpeci.trim() || "-",
@@ -227,12 +240,20 @@ export default function TaperThreadPage() {
         is_std: minStep.trim(),
         remark: totalLength.trim(),
       };
+      const extPayload = {
+        ...basePayload,
+        pitch_dia_max: parseFloat(pitchDiaMax) || null,
+        pitch_dia_min: parseFloat(pitchDiaMin) || null,
+        max_step: parseFloat(maxStep) || null,
+        basic_step: parseFloat(basicStep) || null,
+        min_step: parseFloat(minStep) || null,
+        total_length: parseFloat(totalLength) || null,
+      };
 
-      const { error } = await supabase
-        .from("taper_readings")
-        .update(payload)
-        .eq("id", editingId);
-
+      let { error } = await supabase.from("taper_readings").update(extPayload).eq("id", editingId);
+      if (error) {
+        ({ error } = await supabase.from("taper_readings").update(basePayload).eq("id", editingId));
+      }
       if (error) throw error;
 
       showNotification("success", "Reading master record updated successfully!");
@@ -242,6 +263,20 @@ export default function TaperThreadPage() {
     } catch (err: any) {
       console.error("Error updating taper reading:", err);
       showNotification("error", err.message || "Failed to update reading record.");
+    }
+  };
+
+  const handleDelete = async (rec: TaperReadingRecord) => {
+    if (!(await swalConfirmDelete(`Taper reading "${rec.stdSpeci}"`))) return;
+    try {
+      const { error } = await supabase.from("taper_readings").delete().eq("id", rec.id);
+      if (error) throw error;
+      swalToast(`Taper reading "${rec.stdSpeci}" deleted`, "info");
+      showNotification("success", `Taper reading "${rec.stdSpeci}" deleted.`);
+      if (editingId === rec.id) { resetForm(); setFormMode(null); }
+      fetchRecords();
+    } catch (err: any) {
+      showNotification("error", err.message || "Failed to delete reading record.");
     }
   };
 
@@ -747,13 +782,22 @@ export default function TaperThreadPage() {
                       </td>
                     )}
                     <td className="px-3 py-2.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(r)}
-                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3.5 rounded shadow-sm transition-colors cursor-pointer"
-                      >
-                        Edit
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(r)}
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3 rounded shadow-sm transition-colors cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r)}
+                          className="border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold py-1 px-2.5 rounded transition-colors cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

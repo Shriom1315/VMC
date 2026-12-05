@@ -4,6 +4,8 @@ import { Search, Building2, Trash2, Edit2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import ComboSelect from "../../components/ComboSelect";
+import { isValidEmail, isValidGstin, isValidIfsc, isValidPan, isValidPhone } from "../../lib/validators";
+import { swalConfirmDelete, swalError, swalSuccess, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 interface Firm {
   id: string;
@@ -99,30 +101,45 @@ export default function FirmCreationPage() {
     is_default: isDefault,
   });
 
+  const validateFirm = (): string | null => {
+    if (!firmName.trim()) return "Firm Name is required.";
+    if (!isValidPhone(phone)) return "Please enter a valid 10–15 digit phone number.";
+    if (email.trim() && !isValidEmail(email)) return "Please enter a valid email address.";
+    if (!isValidGstin(gstNo)) return "GSTIN must be 15 characters (e.g. 27AABCU9603R1ZM).";
+    if (!isValidPan(panNo)) return "PAN must be 10 characters (e.g. ABCDE1234F).";
+    if (!isValidIfsc(ifscCode)) return "IFSC code must be 11 characters (e.g. SBIN0001234).";
+    return null;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firmName.trim()) { setError("Firm Name is required."); return; }
+    const vErr = validateFirm();
+    if (vErr) { setError(vErr); swalWarning("Validation Error", vErr); return; }
     setError(null);
     const { error: err } = await supabase.from("firms").insert(buildPayload());
-    if (err) { setError(err.message); return; }
+    if (err) { setError(err.message); swalError("Save Failed", err.message); return; }
+    swalSuccess("Firm Created", `"${firmName.trim()}" added cleanly.`);
     resetForm(); fetchFirms();
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editingId === null) return;
-    if (!firmName.trim()) { setError("Firm Name is required."); return; }
+    const vErr = validateFirm();
+    if (vErr) { setError(vErr); swalWarning("Validation Error", vErr); return; }
     setError(null);
     const { error: err } = await supabase.from("firms").update(buildPayload()).eq("id", editingId);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(err.message); swalError("Update Failed", err.message); return; }
+    swalToast("Firm details updated");
     resetForm(); fetchFirms();
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete firm "${name}"?`)) return;
+    if (!(await swalConfirmDelete(`Firm "${name}"`))) return;
     const { error: err } = await supabase.from("firms").delete().eq("id", id);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(err.message); swalError("Delete Failed", err.message); return; }
     if (editingId === id) resetForm();
+    swalToast(`Deleted firm "${name}"`, "info");
     fetchFirms();
   };
 

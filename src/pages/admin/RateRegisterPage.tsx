@@ -73,6 +73,8 @@ export default function RateRegisterPage() {
   const [gaugeType, setGaugeType] = useState(GAUGE_TYPES[0]);
   const [processType, setProcessType] = useState("Calibration");
   const [calibType, setCalibType] = useState("NABL");
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
   const [repairRate, setRepairRate] = useState("");
   const [calibRate, setCalibRate] = useState("");
   const [unit, setUnit] = useState("Per Instrument");
@@ -125,6 +127,8 @@ export default function RateRegisterPage() {
     setGaugeType(GAUGE_TYPES[0]);
     setProcessType("Calibration");
     setCalibType("NABL");
+    setRangeFrom("");
+    setRangeTo("");
     setRepairRate("");
     setCalibRate("");
     setUnit("Per Instrument");
@@ -155,10 +159,11 @@ export default function RateRegisterPage() {
     }, 50);
   };
 
-  const buildPayload = () => ({
+  const buildPayload = (includeRanges = true) => ({
     gauge_type: gaugeType,
     process_type: processType,
     calib_type: calibType,
+    ...(includeRanges ? { range_from: rangeFrom.trim() || null, range_to: rangeTo.trim() || null } : {}),
     repair_rate: parseFloat(repairRate) || 0,
     calib_rate: parseFloat(calibRate) || 0,
     unit,
@@ -173,7 +178,10 @@ export default function RateRegisterPage() {
     }
 
     try {
-      const { error: err } = await supabase.from("rates").insert(buildPayload());
+      let { error: err } = await supabase.from("rates").insert(buildPayload(true));
+      if (err) {
+        ({ error: err } = await supabase.from("rates").insert(buildPayload(false)));
+      }
       if (err) throw err;
 
       showNotification("success", "Rate record saved successfully!");
@@ -191,11 +199,10 @@ export default function RateRegisterPage() {
     if (!editingId) return;
 
     try {
-      const { error: err } = await supabase
-        .from("rates")
-        .update(buildPayload())
-        .eq("id", editingId);
-
+      let { error: err } = await supabase.from("rates").update(buildPayload(true)).eq("id", editingId);
+      if (err) {
+        ({ error: err } = await supabase.from("rates").update(buildPayload(false)).eq("id", editingId));
+      }
       if (err) throw err;
 
       showNotification("success", "Rate record updated successfully!");
@@ -404,7 +411,29 @@ export default function RateRegisterPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+              <div>
+                <label className={labelCls}>Range From</label>
+                <input
+                  type="text"
+                  value={rangeFrom}
+                  onChange={e => setRangeFrom(e.target.value)}
+                  placeholder="e.g. 0"
+                  className={inputCls(formMode === "edit")}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls}>Range To</label>
+                <input
+                  type="text"
+                  value={rangeTo}
+                  onChange={e => setRangeTo(e.target.value)}
+                  placeholder="e.g. 300"
+                  className={inputCls(formMode === "edit")}
+                />
+              </div>
+
               <div>
                 <label className={labelCls}>Repair Rate (₹)</label>
                 <input

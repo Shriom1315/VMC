@@ -54,13 +54,15 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
                 <div className="text-[8.5pt] text-gray-600">✉ vmcindialab@gmail.com &nbsp; Website : www.vikramadityacalibration.com</div>
               </div>
             </div>
-            {/* Right: NABL logo placeholder + cert no */}
-            <div className="flex flex-col items-end gap-1">
-              <div className="w-14 h-14 border-2 border-blue-700 rounded-full flex items-center justify-center text-blue-700 font-bold text-[8pt] text-center leading-tight">
-                NABL<br/>Accredited
+            {/* Right: NABL logo badge + cert no (only for NABL certificates) */}
+            {!job.process.toUpperCase().includes("NON") && (
+              <div className="flex flex-col items-end gap-1">
+                <div className="w-14 h-14 border-2 border-blue-700 rounded-full flex items-center justify-center text-blue-700 font-bold text-[8pt] text-center leading-tight">
+                  NABL<br/>Accredited
+                </div>
+                <div className="text-[8pt] font-bold text-gray-600">CC-4564</div>
               </div>
-              <div className="text-[8pt] font-bold text-gray-600">CC-4564</div>
-            </div>
+            )}
           </div>
 
           {/* Certificate issued by line */}
@@ -96,7 +98,7 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
             </tr>
             <tr>
               <td className={cell}>Certificate Issue Date: {job.certIssueDate}</td>
-              <td className={cell}>ULR No. {job.ulrNo}</td>
+              <td className={cell}>{job.process.toUpperCase().includes("NON") ? "Accreditation: NON-NABL" : `ULR No. ${job.ulrNo || "—"}`}</td>
               <td className={cell}>Page No: 1 of 1</td>
             </tr>
           </tbody>
@@ -108,7 +110,8 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
             <tr>
               <td className={`${cell} w-56 align-top`}>01. Name &amp; Address of Client</td>
               <td className={`${cell} align-top`}>
-                : {job.clientName}
+                : <span className="font-semibold">{job.clientName}</span>
+                {job.clientAddress ? <div className="text-[9pt] pl-2">{job.clientAddress}</div> : null}
               </td>
             </tr>
             <tr>
@@ -179,12 +182,12 @@ export default function CalibCertificate({ job, withLetterhead }: Props) {
           <table className="w-full border-collapse mb-3">
             <thead>
               <tr className="bg-gray-100/80">
-                <td className={`${hcell} text-center`}>MEASURED DIMENSION (MM)</td>
-                <td className={`${hcell} text-center`}>READING 1 (MM)</td>
-                <td className={`${hcell} text-center`}>READING 2 (MM)</td>
-                <td className={`${hcell} text-center`}>READING 3 (MM)</td>
-                <td className={`${hcell} text-center`}>ACTUAL READING (MM)</td>
-                <td className={`${hcell} text-center`}>OBSERVED ERROR (MM)</td>
+                <td className={`${hcell} text-center`}>MEASURED DIMENSION ({(job.unit || "mm").toUpperCase()})</td>
+                <td className={`${hcell} text-center`}>READING 1 ({(job.unit || "mm").toUpperCase()})</td>
+                <td className={`${hcell} text-center`}>READING 2 ({(job.unit || "mm").toUpperCase()})</td>
+                <td className={`${hcell} text-center`}>READING 3 ({(job.unit || "mm").toUpperCase()})</td>
+                <td className={`${hcell} text-center`}>ACTUAL READING ({(job.unit || "mm").toUpperCase()})</td>
+                <td className={`${hcell} text-center`}>OBSERVED ERROR (μm)</td>
               </tr>
             </thead>
             <tbody>

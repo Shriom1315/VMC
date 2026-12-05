@@ -13,7 +13,7 @@ import {
   Copy,
   ChevronDown,
 } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { supabase, isMissingSchemaError } from "../../lib/supabase";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 
@@ -185,8 +185,21 @@ export default function DialTablePage() {
         }),
       };
 
-      const { error } = await supabase.from("dial_table").insert([payload]);
+      const { data: insertedRow, error } = await supabase.from("dial_table").insert([payload]).select("id").single();
       if (error) throw error;
+
+      if (insertedRow?.id && generatedSteps && generatedSteps.length > 0) {
+        const { error: stepErr } = await supabase.from("dial_table_steps").insert(
+          generatedSteps.map((val, idx) => ({
+            dial_table_id: insertedRow.id,
+            step_no: idx + 1,
+            nominal_value: String(val),
+          }))
+        );
+        if (stepErr && !isMissingSchemaError(stepErr)) {
+          console.warn("dial_table_steps insert:", stepErr.message);
+        }
+      }
 
       showNotification("success", `Table "${finalName}" added successfully!`);
       setRange("");

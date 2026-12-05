@@ -14,6 +14,8 @@ import { supabase } from "../../lib/supabase";
 import ComboSelect from "../../components/ComboSelect";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
+import { isValidEmail, isValidGstin, isValidPercent, isValidPhone } from "../../lib/validators";
+import { swalConfirmDelete, swalError, swalSuccess, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 interface Party {
   id: string;
@@ -77,6 +79,7 @@ const DEFAULT_FIRMS = [
 export default function PartyRegistrationPage() {
   const [viewMode, setViewMode] = useState<"list" | "print">("list");
   const [parties, setParties] = useState<Party[]>([]);
+  const [firmsList, setFirmsList] = useState<{ id: string; firm_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -113,18 +116,22 @@ export default function PartyRegistrationPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const { data, error: err } = await supabase
-        .from("parties")
-        .select("*")
-        .order("name", { ascending: true });
+      const [{ data, error: err }, { data: fData }] = await Promise.all([
+        supabase.from("parties").select("*").order("name", { ascending: true }),
+        supabase.from("firms").select("id, firm_name").order("firm_name"),
+      ]);
 
       if (err) throw err;
+      const fRows = fData ?? [];
+      setFirmsList(fRows);
+      const firmById: Record<string, string> = {};
+      fRows.forEach((f: any) => { firmById[f.id] = f.firm_name; });
 
       const mapped: Party[] = (data || []).map((r: any) => ({
         id: r.id,
         sysCode: getPartyCode(r.name, r.id),
         name: r.name,
-        contactPerson: "",
+        contactPerson: r.contact_person || "",
         address: r.address || "-",
         contact: r.contact || "-",
         gstNo: r.gst_no || "-",
@@ -139,7 +146,7 @@ export default function PartyRegistrationPage() {
         dispatchMethod: r.dispatch_method || "By Courier",
         compliance: r.compliance || "Required",
         decisionRule: r.decision_rule || "Yes",
-        billingFirm: "Vikramaditya Metrology",
+        billingFirm: firmById[r.billing_firm_id] || r.billing_firm || (fRows[0]?.firm_name ?? DEFAULT_FIRMS[0]),
       }));
 
       setParties(mapped);
@@ -204,12 +211,29 @@ export default function PartyRegistrationPage() {
   // Save or Update Party
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyName.trim()) {
-      alert("Please enter Company Name");
+    if (companyName.trim().length < 2) {
+      swalWarning("Company Name Required", "Please enter a valid Company / Party Name.");
+      return;
+    }
+    if (!isValidPhone(contact)) {
+      swalWarning("Invalid Contact No.", "Please enter a valid 10–15 digit phone number (or '-').");
+      return;
+    }
+    if (email.trim() && email.trim() !== "-" && !isValidEmail(email)) {
+      swalWarning("Invalid Email", "Please enter a valid email address (or leave blank).");
+      return;
+    }
+    if (!isValidGstin(gstNo)) {
+      swalWarning("Invalid GSTIN Format", "GSTIN must be 15 characters (e.g. 27AABCU9603R1ZM).");
+      return;
+    }
+    if (discountRate.trim() !== "" && !isValidPercent(discountRate)) {
+      swalWarning("Invalid Discount %", "Discount rate must be between 0% and 100%.");
       return;
     }
 
-    const payload = {
+    const matchedFirm = firmsList.find(f => f.firm_name === billingFirm);
+    const basePayload = {
       name: companyName.trim(),
       address: address.trim() || "-",
       contact: contact.trim() || "-",
@@ -226,37 +250,47 @@ export default function PartyRegistrationPage() {
       compliance,
       decision_rule: decisionRule,
     };
+    const extPayload = {
+      ...basePayload,
+      contact_person: contactPerson.trim() || null,
+      billing_firm_id: matchedFirm?.id ?? null,
+    };
 
     try {
       if (editingPartyId) {
-        const { error } = await supabase
-          .from("parties")
-          .update(payload)
-          .eq("id", editingPartyId);
-
+        let { error } = await supabase.from("parties").update(extPayload).eq("id", editingPartyId);
+        if (error) {
+          ({ error } = await supabase.from("parties").update(basePayload).eq("id", editingPartyId));
+        }
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("parties").insert(payload);
+        let { error } = await supabase.from("parties").insert(extPayload);
+        if (error) {
+          ({ error } = await supabase.from("parties").insert(basePayload));
+        }
         if (error) throw error;
       }
 
+      const isEdit = Boolean(editingPartyId);
       resetForm();
       fetchParties();
+      swalSuccess(isEdit ? "Party Updated" : "Party Registered", `${companyName.trim()} saved cleanly.`);
     } catch (err: any) {
-      alert("Error saving party: " + err.message);
+      swalError("Save Failed", err.message);
     }
   };
 
   // Delete Party
   const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${name}"?`)) return;
+    if (!(await swalConfirmDelete(`Party "${name}"`))) return;
     try {
       const { error } = await supabase.from("parties").delete().eq("id", id);
       if (error) throw error;
       if (editingPartyId === id) resetForm();
+      swalToast(`Deleted "${name}"`, "info");
       fetchParties();
     } catch (err: any) {
-      alert("Error deleting party: " + err.message);
+      swalError("Delete Failed", err.message);
     }
   };
 
@@ -658,7 +692,7 @@ export default function PartyRegistrationPage() {
             <CustomSelect
               value={billingFirm}
               onChange={setBillingFirm}
-              options={DEFAULT_FIRMS}
+              options={firmsList.length > 0 ? firmsList.map(f => f.firm_name) : DEFAULT_FIRMS}
             />
           </div>
 

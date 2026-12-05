@@ -1,17 +1,20 @@
-import { useState, useEffect } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Menu } from "lucide-react";
 import { Link, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import AdminSidebar from "./AdminSidebar";
 import AdminDashboardHome from "../pages/admin/AdminDashboardHome";
 import PartyRegistrationPage from "../pages/admin/PartyRegistrationPage";
-import PlaceholderPage from "../pages/admin/PlaceholderPage";
 import CalibrationStatusPage from "../pages/admin/CalibrationStatusPage";
 import DispatchPage from "../pages/admin/DispatchPage";
 import SalesInvoicePage from "../pages/admin/SalesInvoicePage";
 import ReceiptPage from "../pages/admin/ReceiptPage";
 import UserManagementPage from "../pages/admin/UserManagementPage";
 import CertificateHistoryPage from "../pages/admin/reports/CertificateHistoryPage";
+import MasterEquipmentHistoryCardPage from "../pages/admin/reports/MasterEquipmentHistoryCardPage";
+import CustomerCertDueReportPage from "../pages/admin/reports/CustomerCertDueReportPage";
+import LabInwardRegisterPage from "../pages/admin/reports/LabInwardRegisterPage";
+import PendingItemsReportPage from "../pages/admin/reports/PendingItemsReportPage";
 import OutstandingPage from "../pages/admin/reports/OutstandingPage";
 import LedgerPage from "../pages/admin/reports/LedgerPage";
 import GSTReportPage from "../pages/admin/reports/GSTReportPage";
@@ -35,7 +38,7 @@ import ReadingMastersPage from "../pages/admin/ReadingMastersPage";
 import DialTablePage from "../pages/admin/DialTablePage";
 import EmployeesPage from "../pages/admin/EmployeesPage";
 import BulkDataImportPage from "../pages/admin/BulkDataImportPage";
-import { useAuth, can } from "../context/AuthContext";
+import { useAuth, can, Permission } from "../context/AuthContext";
 
 function Breadcrumb() {
   const location = useLocation();
@@ -72,7 +75,10 @@ export default function AdminLayout() {
     }
   }, [location.pathname]);
 
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const role = user?.role ?? "staff";
+  const guard = (permission: Permission, element: ReactNode) =>
+    can(role, permission) ? element : <Navigate to="/unauthorized" replace />;
 
   const roleBadgeColor = {
     admin:   "bg-red-100 text-red-700",
@@ -165,106 +171,52 @@ export default function AdminLayout() {
             <Route path="/" element={<AdminDashboardHome />} />
 
             {/* Basic Registration */}
-            <Route path="/basic-registration/party"          element={<PartyRegistrationPage />} />
-            <Route path="/basic-registration/gauge-info"     element={<GaugeInfoPage />} />
-            <Route path="/basic-registration/new-equipment"  element={<NewEquipmentPage />} />
-            <Route path="/basic-registration/equipment-hist" element={<EquipmentHistoryPage />} />
-            <Route path="/basic-registration/uncertainty"    element={<UncertaintyRegPage />} />
-            <Route path="/basic-registration/scope"          element={
-              can(user?.role ?? "staff", "scope:read")
-                ? <ScopeRegistrationPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/basic-registration/thread-specs"   element={<ThreadSpecPage />} />
-            <Route path="/basic-registration/taper-thread"   element={<TaperThreadPage />} />
-            <Route path="/basic-registration/reading-masters" element={<ReadingMastersPage />} />
-            <Route path="/basic-registration/inst-repair"    element={<InstrumentRepairPage />} />
-            <Route path="/basic-registration/dial-table"     element={<DialTablePage />} />
-            <Route path="/basic-registration/rate"           element={
-              can(user?.role ?? "staff", "rate:read")
-                ? <RateRegisterPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/basic-registration/custom-po"      element={
-              can(user?.role ?? "staff", "rate:read")
-                ? <CustomPORatePage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/basic-registration/firm-creation"  element={
-              can(user?.role ?? "staff", "firm:read")
-                ? <FirmCreationPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/basic-registration/employees"      element={<EmployeesPage />} />
+            <Route path="/basic-registration/party"           element={guard("party:read", <PartyRegistrationPage />)} />
+            <Route path="/basic-registration/gauge-info"      element={guard("gauge:read", <GaugeInfoPage />)} />
+            <Route path="/basic-registration/new-equipment"   element={guard("equipment:read", <NewEquipmentPage />)} />
+            <Route path="/basic-registration/equipment-hist"  element={guard("equipment:read", <EquipmentHistoryPage />)} />
+            <Route path="/basic-registration/uncertainty"     element={guard("uncertainty:read", <UncertaintyRegPage />)} />
+            <Route path="/basic-registration/scope"           element={guard("scope:read", <ScopeRegistrationPage />)} />
+            <Route path="/basic-registration/thread-specs"    element={guard("gauge:read", <ThreadSpecPage />)} />
+            <Route path="/basic-registration/taper-thread"    element={guard("gauge:read", <TaperThreadPage />)} />
+            <Route path="/basic-registration/reading-masters" element={guard("gauge:read", <ReadingMastersPage />)} />
+            <Route path="/basic-registration/inst-repair"     element={guard("gauge:write", <InstrumentRepairPage />)} />
+            <Route path="/basic-registration/dial-table"      element={guard("gauge:read", <DialTablePage />)} />
+            <Route path="/basic-registration/rate"            element={guard("rate:read", <RateRegisterPage />)} />
+            <Route path="/basic-registration/custom-po"       element={guard("rate:read", <CustomPORatePage />)} />
+            <Route path="/basic-registration/firm-creation"   element={guard("firm:read", <FirmCreationPage />)} />
+            <Route path="/basic-registration/employees"       element={guard("employees:read", <EmployeesPage />)} />
 
             {/* Daily Transactions */}
-            <Route path="/transactions/quotation"      element={
-              can(user?.role ?? "staff", "quotation:read")
-                ? <QuotationPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/transactions/purchase-order" element={<PurchaseOrderPage />} />
-            <Route path="/transactions/inward"         element={<MaterialInwardPage />} />
-            <Route path="/transactions/calib-status"            element={<CalibrationStatusPage />} />
-            <Route path="/transactions/calibration-certificate" element={<CalibrationStatusPage />} />
-            <Route path="/transactions/dispatch"       element={<DispatchPage />} />
-            <Route path="/transactions/outward"        element={<DispatchPage />} />
-            <Route path="/transactions/sales-invoice"  element={
-              can(user?.role ?? "staff", "invoice:read")
-                ? <SalesInvoicePage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/transactions/billing"        element={
-              can(user?.role ?? "staff", "invoice:read")
-                ? <SalesInvoicePage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/transactions/receipt"        element={
-              can(user?.role ?? "staff", "receipt:read")
-                ? <ReceiptPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
+            <Route path="/transactions/quotation"               element={guard("quotation:read", <QuotationPage />)} />
+            <Route path="/transactions/purchase-order"          element={guard("po:read", <PurchaseOrderPage />)} />
+            <Route path="/transactions/inward"                  element={guard("inward:read", <MaterialInwardPage />)} />
+            <Route path="/transactions/calib-status"            element={guard("calib:read", <CalibrationStatusPage />)} />
+            <Route path="/transactions/calibration-certificate" element={guard("calib:read", <CalibrationStatusPage />)} />
+            <Route path="/transactions/dispatch"                element={guard("dispatch:read", <DispatchPage />)} />
+            <Route path="/transactions/outward"                 element={guard("dispatch:read", <DispatchPage />)} />
+            <Route path="/transactions/sales-invoice"           element={guard("invoice:read", <SalesInvoicePage />)} />
+            <Route path="/transactions/billing"                 element={guard("invoice:read", <SalesInvoicePage />)} />
+            <Route path="/transactions/receipt"                 element={guard("receipt:read", <ReceiptPage />)} />
 
             {/* Reports */}
-            <Route path="/reports/total-quotations" element={
-              can(user?.role ?? "staff", "reports:quotations")
-                ? <TotalQuotationsPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/reports/cust-cert-due"   element={<TotalQuotationsPage />} />
-            <Route path="/reports/total-pos"        element={
-              can(user?.role ?? "staff", "reports:pos")
-                ? <TotalPOsPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/reports/pending-items"    element={<TotalPOsPage />} />
-            <Route path="/reports/cert-history"     element={<CertificateHistoryPage />} />
-            <Route path="/reports/outstanding"      element={
-              can(user?.role ?? "staff", "reports:outstanding")
-                ? <OutstandingPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/reports/lab-inward-reg"   element={<OutstandingPage />} />
-            <Route path="/reports/ledger"           element={
-              can(user?.role ?? "staff", "reports:ledger")
-                ? <LedgerPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
-            <Route path="/reports/sales-gst"        element={
-              can(user?.role ?? "staff", "reports:gst")
-                ? <GSTReportPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
+            <Route path="/reports/total-quotations" element={guard("reports:quotations", <TotalQuotationsPage />)} />
+            <Route path="/reports/cust-cert-due"    element={guard("reports:due", <CustomerCertDueReportPage />)} />
+            <Route path="/reports/total-pos"        element={guard("reports:pos", <TotalPOsPage />)} />
+            <Route path="/reports/pending-items"    element={guard("reports:pending", <PendingItemsReportPage />)} />
+            <Route path="/reports/cert-history"     element={guard("reports:equipment_history", <MasterEquipmentHistoryCardPage />)} />
+            <Route path="/reports/certificate"      element={guard("reports:certificates", <CertificateHistoryPage />)} />
+            <Route path="/reports/outstanding"      element={guard("reports:outstanding", <OutstandingPage />)} />
+            <Route path="/reports/lab-inward-reg"   element={guard("reports:inward", <LabInwardRegisterPage />)} />
+            <Route path="/reports/ledger"           element={guard("reports:ledger", <LedgerPage />)} />
+            <Route path="/reports/sales-gst"        element={guard("reports:gst", <GSTReportPage />)} />
 
-            {/* User Management — admin only */}
-            <Route path="/users" element={
-              can(user?.role ?? "staff", "users:manage")
-                ? <UserManagementPage />
-                : <Navigate to="/unauthorized" replace />
-            } />
+            {/* User Management & Bulk Data Import — admin only */}
+            <Route path="/users"       element={guard("users:manage", <UserManagementPage />)} />
+            <Route path="/data-import" element={guard("system:import", <BulkDataImportPage />)} />
 
-            {/* Direct Data Import (URL-only route — no menu links) */}
-            <Route path="/data-import" element={<BulkDataImportPage />} />
+            {/* Catch-all fallback inside /admin */}
+            <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>
       </div>

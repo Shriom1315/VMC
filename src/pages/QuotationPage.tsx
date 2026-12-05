@@ -7,6 +7,8 @@ import { supabase } from "../lib/supabase";
 import { useAuth, can } from "../context/AuthContext";
 import SendEmailModal from "../components/SendEmailModal";
 import { sendEmail, quotationEmailHtml, fetchPartyEmail } from "../lib/emailService";
+import { isValidPercent } from "../lib/validators";
+import { swalError, swalSuccess, swalWarning } from "../lib/sweetAlert";
 
 interface SavedQuotation {
   id: string;
@@ -112,11 +114,11 @@ export default function QuotationPage() {
       itemGroup[it.quotation_id].push({
         id: it.id,
         desc: it.description ?? "",
-        identification: "",
-        size: "",
-        hsn: "",
-        repair: 0,
-        calib: Number(it.unit_rate ?? 0),
+        identification: it.identification ?? "",
+        size: it.size ?? "",
+        hsn: it.hsn ?? "",
+        repair: Number(it.repair_rate ?? 0),
+        calib: it.calib_rate != null ? Number(it.calib_rate) : Number(it.unit_rate ?? 0),
         qty: Number(it.qty ?? 1),
       });
     });
@@ -343,7 +345,20 @@ export default function QuotationPage() {
     if (!canSave) return;
     setSaveMsg("");
     const partyObj = partyList.find(p => p.name === clientName);
-    if (!partyObj) { setSaveMsg("Error: Selected party not found in system registration."); return; }
+    if (!partyObj) {
+      const msg = "Selected party not found in system registration.";
+      setSaveMsg("Error: " + msg);
+      swalWarning("Party Required", msg);
+      return;
+    }
+    if (!isValidPercent(discountPercent)) {
+      swalWarning("Invalid Discount", "Discount percentage must be between 0% and 100%.");
+      return;
+    }
+    if (items.every(it => !String(it.desc || "").trim())) {
+      swalWarning("Items Required", "Please add at least one quotation item description.");
+      return;
+    }
 
     const payload = {
       quotation_no:    quotationNo,
@@ -362,21 +377,37 @@ export default function QuotationPage() {
     };
 
     const { data: qRow, error } = await supabase.from("quotations").upsert(payload, { onConflict: "quotation_no" }).select("id").single();
-    if (error) { setSaveMsg("Error: " + error.message); return; }
+    if (error) { setSaveMsg("Error: " + error.message); swalError("Save Failed", error.message); return; }
 
     if (qRow?.id && items.length > 0) {
       await supabase.from("quotation_items").delete().eq("quotation_id", qRow.id);
-      const itemRows = items.map(it => ({
-        quotation_id: qRow.id,
-        description:  it.desc || "Calibration / Repair Service",
-        qty:          Number(it.qty) || 1,
-        unit_rate:    (Number(it.repair) + Number(it.calib)) || 0,
-        total_amount: ((Number(it.repair) + Number(it.calib)) * (Number(it.qty) || 1)) || 0,
+      const extRows = items.map(it => ({
+        quotation_id:   qRow.id,
+        description:    it.desc || "Calibration / Repair Service",
+        identification: it.identification || null,
+        size:           it.size || null,
+        hsn:            it.hsn || null,
+        repair_rate:    Number(it.repair) || 0,
+        calib_rate:     Number(it.calib) || 0,
+        qty:            Number(it.qty) || 1,
+        unit_rate:      (Number(it.repair) + Number(it.calib)) || 0,
+        total_amount:   ((Number(it.repair) + Number(it.calib)) * (Number(it.qty) || 1)) || 0,
       }));
-      await supabase.from("quotation_items").insert(itemRows);
+      const { error: qiErr } = await supabase.from("quotation_items").insert(extRows);
+      if (qiErr) {
+        const baseRows = items.map(it => ({
+          quotation_id: qRow.id,
+          description:  it.desc || "Calibration / Repair Service",
+          qty:          Number(it.qty) || 1,
+          unit_rate:    (Number(it.repair) + Number(it.calib)) || 0,
+          total_amount: ((Number(it.repair) + Number(it.calib)) * (Number(it.qty) || 1)) || 0,
+        }));
+        await supabase.from("quotation_items").insert(baseRows);
+      }
     }
 
     setSaveMsg("Quotation saved successfully.");
+    swalSuccess("Quotation Saved", `Quotation ${quotationNo} saved cleanly.`);
     fetchSaved();
     setTimeout(() => setSaveMsg(""), 3000);
 
@@ -547,30 +578,6 @@ export default function QuotationPage() {
       transition={{ duration: 0.25 }}
       className="w-full px-4 md:px-8 py-6 print:p-0 flex flex-col gap-6"
     >
-      {/* Email modal — shown after quotation save */}
-      {emailModal && (
-        <SendEmailModal
-          defaultEmail={clientGSTIN ? "" : ""}
-          subject={`Quotation ${quotationNo} — Vikramaditya Metrology`}
-          previewName={`Quotation ${quotationNo}`}
-          onSend={async (email) => {
-            await sendEmail({
-              to:         email,
-              subject:    `Quotation ${quotationNo} — Vikramaditya Metrology`,
-              html:       quotationEmailHtml({
-                clientName,
-                quotationNo,
-                date,
-                netTotal,
-                labName: "Vikramaditya Enterprises",
-              }),
-              pdfBase64: pendingEmailPdf,
-              pdfName:   `Quotation_${quotationNo}.pdf`,
-            });
-          }}
-          onClose={() => { setEmailModal(false); setPendingEmailPdf(""); }}
-        />
-      )}
       {/* =====================================================
           PRINT-ONLY LAYOUT — exact original format
           Hidden on screen, shown only when printing
@@ -1005,7 +1012,7 @@ export default function QuotationPage() {
             subject={`Quotation ${quotationNo} from VIKRAMADITYA ENTERPRISES`}
             previewName={`Quotation ${quotationNo}`}
             onSend={handleSendEmail}
-            onClose={() => setEmailModal(false)}
+            onClose={() => { setEmailModal(false); setPendingEmailPdf(""); }}
           />
         )}
       </div>

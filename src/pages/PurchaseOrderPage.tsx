@@ -5,6 +5,7 @@ import jsPDF from "jspdf";
 import "jspdf-autotable";
 import { supabase } from "../lib/supabase";
 import { useAuth, can } from "../context/AuthContext";
+import { swalError, swalSuccess, swalToast, swalWarning } from "../lib/sweetAlert";
 
 interface POItem {
   id: string; poCode: string; particular: string; category: string; size: string;
@@ -97,7 +98,7 @@ export default function PurchaseOrderPage() {
 
   const fetchClientDetails = async () => {
     const query = clientIdSearch.trim();
-    if (!query) { alert("Please enter a Quotation No. or Client Name."); return; }
+    if (!query) { swalWarning("Search Query Required", "Please enter a Quotation No. or Client Name."); return; }
 
     // 1. Search in quotations by quotation_no
     const { data: quoData } = await supabase
@@ -142,7 +143,7 @@ export default function PurchaseOrderPage() {
       return;
     }
 
-    alert(`No Quotation or Client found matching "${query}".`);
+    swalWarning("Not Found", `No Quotation or Client found matching "${query}".`);
   };
 
   const addItem = () =>
@@ -193,14 +194,14 @@ export default function PurchaseOrderPage() {
       if (!itemGroup[it.po_id]) itemGroup[it.po_id] = [];
       itemGroup[it.po_id].push({
         id:          it.id,
-        poCode:      "",
+        poCode:      it.po_code ?? "",
         particular:  it.description ?? "",
-        category:    "",
-        size:        "",
+        category:    it.category ?? "",
+        size:        it.size ?? "",
         qty:         Number(it.qty ?? 1),
-        repair:      0,
-        calibration: Number(it.unit_rate ?? 0),
-        discount:    0,
+        repair:      Number(it.repair_rate ?? 0),
+        calibration: it.calib_rate != null ? Number(it.calib_rate) : Number(it.unit_rate ?? 0),
+        discount:    Number(it.discount_pct ?? 0),
       });
     });
 
@@ -269,7 +270,16 @@ export default function PurchaseOrderPage() {
     if (!canSave) return;
     setSaveMsg("");
     const partyObj = partyList.find(p => p.name === customerName);
-    if (!partyObj) { setSaveMsg("Error: Selected customer not found in system registration."); return; }
+    if (!partyObj) {
+      const msg = "Selected customer not found in system registration.";
+      setSaveMsg("Error: " + msg);
+      swalWarning("Customer Required", msg);
+      return;
+    }
+    if (items.every(it => !it.particular.trim())) {
+      swalWarning("Line Items Required", "Please enter at least one PO line item particular.");
+      return;
+    }
 
     const payload = {
       po_number:    poNumber,
@@ -281,20 +291,37 @@ export default function PurchaseOrderPage() {
     };
 
     const { data: poRow, error } = await supabase.from("purchase_orders").upsert(payload, { onConflict: "po_number" }).select("id").single();
-    if (error) { setSaveMsg("Error: " + error.message); }
+    if (error) { setSaveMsg("Error: " + error.message); swalError("Save Failed", error.message); }
     else {
       if (poRow?.id && items.length > 0) {
         await supabase.from("purchase_order_items").delete().eq("po_id", poRow.id);
-        const itemRows = items.map(it => ({
+        const extRows = items.map(it => ({
           po_id:        poRow.id,
+          po_code:      it.poCode || null,
           description:  it.particular || "Calibration Service",
+          category:     it.category || null,
+          size:         it.size || null,
           qty:          Number(it.qty) || 1,
+          repair_rate:  Number(it.repair) || 0,
+          calib_rate:   Number(it.calibration) || 0,
+          discount_pct: Number(it.discount) || 0,
           unit_rate:    calcRate(it),
           total_amount: calcTotal(it),
         }));
-        await supabase.from("purchase_order_items").insert(itemRows);
+        const { error: piErr } = await supabase.from("purchase_order_items").insert(extRows);
+        if (piErr) {
+          const itemRows = items.map(it => ({
+            po_id:        poRow.id,
+            description:  it.particular || "Calibration Service",
+            qty:          Number(it.qty) || 1,
+            unit_rate:    calcRate(it),
+            total_amount: calcTotal(it),
+          }));
+          await supabase.from("purchase_order_items").insert(itemRows);
+        }
       }
       setSaveMsg("Purchase Order saved successfully.");
+      swalSuccess("Purchase Order Saved", `PO ${poNumber} saved cleanly.`);
       fetchSaved();
     }
     setTimeout(() => setSaveMsg(""), 3000);

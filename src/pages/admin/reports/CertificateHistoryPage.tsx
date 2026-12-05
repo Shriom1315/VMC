@@ -5,7 +5,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "../../../lib/supabase";
 import SendEmailModal from "../../../components/SendEmailModal";
-import { sendEmail, certificateEmailHtml, fetchPartyEmail } from "../../../lib/emailService";
+import { sendEmail, certificateEmailHtml, fetchPartyEmail, escapeHtml } from "../../../lib/emailService";
 
 interface Certificate {
   id: string;
@@ -115,9 +115,10 @@ function downloadCertPDF(c: Certificate) {
 }
 
 function printCert(c: Certificate) {
+  const safeCertNo = escapeHtml(c.certNo);
   const win = window.open("", "_blank");
   if (!win) return;
-  win.document.write(`<!DOCTYPE html><html><head><title>Certificate ${c.certNo}</title>
+  win.document.write(`<!DOCTYPE html><html><head><title>Certificate ${safeCertNo}</title>
     <style>body{font-family:sans-serif;padding:30px;max-width:700px;margin:0 auto}
     h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}
     td{padding:8px 12px;border:1px solid #ccc}td:first-child{font-weight:bold;width:40%}
@@ -125,15 +126,15 @@ function printCert(c: Certificate) {
     @media print{@page{margin:1cm}}</style></head><body>
     <h2>VIKRAMADITYA METROLOGY CENTRE LLP</h2>
     <p style="text-align:center;font-size:12px">Plot No. A-15/1, Near Ultratech MIDC Shiroli (P), Kolhapur 416122</p>
-    <h3 style="text-align:center">Calibration Certificate: ${c.certNo}</h3>
+    <h3 style="text-align:center">Calibration Certificate: ${safeCertNo}</h3>
     <table>
-      <tr><td>Party / Client</td><td>${c.party}</td></tr>
-      <tr><td>Instrument</td><td>${c.instrument}</td></tr>
-      <tr><td>Serial No.</td><td>${c.serialNo}</td></tr>
-      <tr><td>Calibration Date</td><td>${c.calibDate}</td></tr>
-      <tr><td>Next Due Date</td><td>${c.dueDate}</td></tr>
-      <tr><td>Calibrated By</td><td>${c.technician}</td></tr>
-      <tr><td>Result</td><td class="result">${c.result.toUpperCase()}</td></tr>
+      <tr><td>Party / Client</td><td>${escapeHtml(c.party)}</td></tr>
+      <tr><td>Instrument</td><td>${escapeHtml(c.instrument)}</td></tr>
+      <tr><td>Serial No.</td><td>${escapeHtml(c.serialNo)}</td></tr>
+      <tr><td>Calibration Date</td><td>${escapeHtml(c.calibDate)}</td></tr>
+      <tr><td>Next Due Date</td><td>${escapeHtml(c.dueDate)}</td></tr>
+      <tr><td>Calibrated By</td><td>${escapeHtml(c.technician)}</td></tr>
+      <tr><td>Result</td><td class="result">${escapeHtml(c.result.toUpperCase())}</td></tr>
     </table>
     </body></html>`);
   win.document.close();
@@ -165,17 +166,27 @@ export default function CertificateHistoryPage() {
         setError(err.message);
       } else {
         setCerts(
-          (data ?? []).map((r: any) => ({
-            id:         String(r.id),
-            certNo:     r.cert_no ?? "",
-            party:      r.parties?.name ?? r.client_name ?? "",
-            instrument: r.name ?? "",
-            serialNo:   r.identification_no ?? "",
-            calibDate:  r.calib_date ?? "",
-            dueDate:    r.next_calib_date ?? "",
-            technician: empMap[r.calibrated_by_id] ?? r.calibrated_by ?? "",
-            result:     "pass" as const,
-          }))
+          (data ?? []).map((r: any) => {
+            const rawRes = String(r.overall_result || "").toLowerCase();
+            const conf = String(r.conformity_statement || "").toLowerCase();
+            let result: "pass" | "fail" | "conditional" = "pass";
+            if (rawRes === "fail" || conf.includes("does not conform") || conf.includes("out of specification")) {
+              result = "fail";
+            } else if (rawRes === "wear" || rawRes === "conditional" || conf.includes("wear")) {
+              result = "conditional";
+            }
+            return {
+              id:         String(r.id),
+              certNo:     r.cert_no ?? "",
+              party:      r.parties?.name ?? r.client_name ?? "",
+              instrument: r.name ?? "",
+              serialNo:   r.identification_no ?? "",
+              calibDate:  r.calib_date ?? "",
+              dueDate:    r.next_calib_date ?? "",
+              technician: empMap[r.calibrated_by_id] ?? r.calibrated_by ?? "",
+              result,
+            };
+          })
         );
       }
       setLoading(false);

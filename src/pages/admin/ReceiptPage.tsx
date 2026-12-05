@@ -2,6 +2,8 @@ import { motion } from "motion/react";
 import { useState, useEffect } from "react";
 import { Plus, Search, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { isValidNumber } from "../../lib/validators";
+import { swalConfirmDelete, swalError, swalSuccess, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 interface Receipt {
   id: string; receiptNo: string; party: string; invoiceRef: string;
@@ -60,7 +62,7 @@ export default function ReceiptPage() {
   const fetchInvoiceOptions = async () => {
     const [invRes, rcpRes, pRes] = await Promise.all([
       supabase.from("invoices").select("id, invoice_no, party_id, total").neq("status", "paid"),
-      supabase.from("receipts").select("invoice_ref, amount"),
+      supabase.from("receipts").select("invoice_id, invoice_ref, amount"),
       supabase.from("parties").select("id, name"),
     ]);
     const pOpts = (pRes.data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
@@ -69,9 +71,11 @@ export default function ReceiptPage() {
     pOpts.forEach(p => { pMap[p.id] = p.name; });
     setPartyMap(pMap);
 
-    const paidMap: Record<string, number> = {};
+    const paidById: Record<string, number> = {};
+    const paidByRef: Record<string, number> = {};
     (rcpRes.data ?? []).forEach((r: any) => {
-      paidMap[r.invoice_ref] = (paidMap[r.invoice_ref] ?? 0) + Number(r.amount ?? 0);
+      if (r.invoice_id) paidById[r.invoice_id] = (paidById[r.invoice_id] ?? 0) + Number(r.amount ?? 0);
+      if (r.invoice_ref) paidByRef[r.invoice_ref] = (paidByRef[r.invoice_ref] ?? 0) + Number(r.amount ?? 0);
     });
     setInvoiceOptions(
       (invRes.data ?? []).map((r: any) => ({
@@ -80,7 +84,7 @@ export default function ReceiptPage() {
         partyId:     r.party_id,
         party:       pMap[r.party_id] ?? "",
         total:       Number(r.total ?? 0),
-        outstanding: Number(r.total ?? 0) - (paidMap[r.invoice_no] ?? 0),
+        outstanding: Number(r.total ?? 0) - (paidById[r.id] ?? paidByRef[r.invoice_no] ?? 0),
       })).filter(o => o.outstanding > 0)
     );
   };
@@ -117,52 +121,75 @@ export default function ReceiptPage() {
 
   const handleSave = async () => {
     if (!receiptNo.trim() || !invoiceRef.trim()) {
-      setError("Receipt No. and Invoice Reference are required."); return;
+      const msg = "Receipt No. and Invoice Reference are required.";
+      setError(msg);
+      swalWarning("Missing Fields", msg);
+      return;
+    }
+    if (!isValidNumber(amount)) {
+      const msg = "Payment amount must be greater than zero.";
+      setError(msg);
+      swalWarning("Invalid Amount", msg);
+      return;
     }
     setError(null);
     const payload = getPayload();
     if (!payload.party_id || !payload.invoice_id) {
-      setError("Please select a valid outstanding invoice reference."); return;
+      const msg = "Please select a valid outstanding invoice reference.";
+      setError(msg);
+      swalWarning("Invoice Required", msg);
+      return;
     }
 
     const { error: err } = await supabase.from("receipts").insert(payload);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(err.message); swalError("Save Failed", err.message); return; }
 
-    // Auto-check if invoice is now fully paid
     await checkAndMarkPaid(invoiceRef);
+    swalSuccess("Receipt Recorded", `Receipt ${receiptNo} against ${invoiceRef} saved.`);
 
     resetForm(); setShowForm(false); fetchReceipts(); fetchInvoiceOptions();
   };
 
   const handleUpdate = async () => {
     if (!editingId) return;
+    if (!receiptNo.trim() || !isValidNumber(amount)) {
+      swalWarning("Invalid Input", "Receipt No. and positive payment amount are required.");
+      return;
+    }
     setError(null);
     const payload = getPayload();
     const { error: err } = await supabase.from("receipts").update(payload).eq("id", editingId);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(err.message); swalError("Update Failed", err.message); return; }
     await checkAndMarkPaid(invoiceRef);
+    swalToast("Receipt updated");
     resetForm(); setShowForm(false); fetchReceipts(); fetchInvoiceOptions();
   };
 
   const handleDelete = async () => {
     if (!editingId) return;
+    if (!(await swalConfirmDelete(`Receipt ${receiptNo}`))) return;
     const { error: err } = await supabase.from("receipts").delete().eq("id", editingId);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(err.message); swalError("Delete Failed", err.message); return; }
+    swalToast("Receipt deleted", "info");
     resetForm(); setShowForm(false); fetchReceipts(); fetchInvoiceOptions();
   };
 
-  // Auto-update invoice status when fully paid
+  // Auto-update invoice status using invoice_id first, invoice_ref fallback
   const checkAndMarkPaid = async (invNo: string) => {
-    const [invRes, rcpRes] = await Promise.all([
-      supabase.from("invoices").select("total").eq("invoice_no", invNo).single(),
-      supabase.from("receipts").select("amount").eq("invoice_ref", invNo),
-    ]);
-    if (!invRes.data) return;
-    const invoiceTotal = Number(invRes.data.total ?? 0);
-    const totalPaid    = (rcpRes.data ?? []).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
-    if (totalPaid >= invoiceTotal) {
-      await supabase.from("invoices").update({ status: "paid" }).eq("invoice_no", invNo);
-    }
+    const invOpt = invoiceOptions.find(o => o.invoiceNo === invNo);
+    const invQuery = invOpt?.id
+      ? supabase.from("invoices").select("id, total").eq("id", invOpt.id).single()
+      : supabase.from("invoices").select("id, total").eq("invoice_no", invNo).single();
+    const { data: invRow } = await invQuery;
+    if (!invRow) return;
+    const { data: rcpRows } = await supabase
+      .from("receipts")
+      .select("amount")
+      .or(`invoice_id.eq.${invRow.id},invoice_ref.eq.${invNo}`);
+    const invoiceTotal = Number(invRow.total ?? 0);
+    const totalPaid = (rcpRows ?? []).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
+    const nextStatus = totalPaid >= invoiceTotal ? "paid" : (totalPaid > 0 ? "partial" : "issued");
+    await supabase.from("invoices").update({ status: nextStatus }).eq("id", invRow.id);
   };
 
   const handleEdit = (r: Receipt) => {

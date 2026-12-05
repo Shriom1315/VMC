@@ -9,6 +9,8 @@ import {
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import CustomSelect from "../../components/CustomSelect";
+import { isDateRangeValid } from "../../lib/validators";
+import { swalConfirmDelete, swalError, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -300,7 +302,11 @@ export default function EquipmentHistoryPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEquipValue.trim()) {
-      alert("Please select Master Equipment Name");
+      swalWarning("Master Equipment Required", "Please select Master Equipment Name.");
+      return;
+    }
+    if (calibrationDate.trim() && calibrationDueDt.trim() && !isDateRangeValid(calibrationDate.trim(), calibrationDueDt.trim())) {
+      swalWarning("Invalid Due Date", "Calibration Due Date cannot be earlier than Calibration Date.");
       return;
     }
 
@@ -336,10 +342,24 @@ export default function EquipmentHistoryPage() {
         if (insErr) throw insErr;
       }
 
+      swalToast(formMode === "edit" ? "Equipment history updated" : "Equipment history recorded");
       handleOpenNew();
       fetchRecords();
     } catch (err: any) {
-      alert("Error saving equipment history: " + err.message);
+      swalError("Save Failed", err.message);
+    }
+  };
+
+  const handleDelete = async (rec: EquipmentHistory) => {
+    if (!(await swalConfirmDelete(`History entry for "${rec.masterEquipmentName}"`))) return;
+    try {
+      const { error } = await supabase.from("equipment_history").delete().eq("id", rec.id);
+      if (error) throw error;
+      if (editingId === rec.id) handleOpenNew();
+      swalToast("History entry deleted", "info");
+      fetchRecords();
+    } catch (err: any) {
+      swalError("Delete Failed", err.message);
     }
   };
 
@@ -826,12 +846,20 @@ export default function EquipmentHistoryPage() {
                       {rec.calibrationDueDt}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <button
-                        onClick={() => handleModify(rec)}
-                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
-                      >
-                        Modify
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleModify(rec)}
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-2.5 rounded transition-colors shadow-sm"
+                        >
+                          Modify
+                        </button>
+                        <button
+                          onClick={() => handleDelete(rec)}
+                          className="border border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-semibold py-1 px-2 rounded transition-colors"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

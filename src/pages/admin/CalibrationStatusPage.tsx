@@ -6,8 +6,18 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useAuth, can } from "../../context/AuthContext";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
-import { supabase } from "../../lib/supabase";
+import { supabase, isMissingSchemaError, type DbScope } from "../../lib/supabase";
 import { dedupeGaugeNames, normalizeGaugeKey } from "../../lib/gaugeUtils";
+import {
+  calcReadingAverage,
+  calcObservedErrorUm,
+  calcTypeAStats,
+  evaluateGoNoGoConformity,
+  computeNextCalibDate,
+  parseUncertaintyToMm,
+  buildCertNumber,
+  type ErrorSignMode,
+} from "../../lib/calibCalculations";
 import SendEmailModal from "../../components/SendEmailModal";
 import { sendEmail, certificateEmailHtml, fetchPartyEmail } from "../../lib/emailService";
 import { robotoFont } from "../../lib/RobotoFont";
@@ -15,6 +25,8 @@ import ComboSelect from "../../components/ComboSelect";
 import CustomSelect from "../../components/CustomSelect";
 import CalibDatasheet from "./calib/CalibDatasheet";
 import CalibCertificate from "./calib/CalibCertificate";
+import { swalError, swalInfo, swalSuccess, swalWarning } from "../../lib/sweetAlert";
+import { isDateRangeValid } from "../../lib/validators";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -74,6 +86,9 @@ export interface CalibJob {
   stdDevNote: string;
   status: "pending" | "generated";
   partyId?: string;
+  unit?: string;
+  scopeId?: string;
+  overallResult?: "pass" | "wear" | "fail";
   _dbId?: string;
 }
 
@@ -214,6 +229,57 @@ export function buildCalibCertPdfDoc(job: CalibJob) {
     columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" } },
   });
 
+  // Observation / Calibration Results Table
+  const validObs = (job.obsRows || []).filter(r => r.dim || r.actual || r.r1);
+  if (validObs.length > 0) {
+    const unitLabel = (job.unit || "mm").toUpperCase();
+    autoTable(doc, {
+      startY: doc.lastAutoTable.finalY + 3,
+      head: [[
+        `Measured Dim (${unitLabel})`,
+        `Reading 1 (${unitLabel})`,
+        `Reading 2 (${unitLabel})`,
+        `Reading 3 (${unitLabel})`,
+        `Actual (${unitLabel})`,
+        "Observed Error (um)",
+      ]],
+      body: validObs.map(r => [r.dim || "-", r.r1 || "-", r.r2 || "-", r.r3 || "-", r.actual || "-", r.error || "-"]),
+      theme: "grid",
+      headStyles: { fillColor: [232, 93, 4], textColor: 255, fontSize: 7 },
+      styles: { font: activeFont, fontSize: 7, cellPadding: 1.5, halign: "center" },
+      margin: { left: marginL, right: marginR },
+    });
+  } else if (job.parameters && job.parameters.length > 0) {
+    autoTable(doc, {
+      startY: doc.lastAutoTable.finalY + 3,
+      head: [["Parameter", "Basic Size", "Spec Max", "Spec Min", "Wear Limit"]],
+      body: job.parameters.map(p => [
+        p.parameter,
+        String(p.basicSize ?? "-"),
+        p.specLimitMax?.toFixed(4) ?? "-",
+        p.specLimitMin?.toFixed(4) ?? "-",
+        p.wearLimit !== null ? p.wearLimit.toFixed(4) : "-",
+      ]),
+      theme: "grid",
+      headStyles: { fillColor: [232, 93, 4], textColor: 255, fontSize: 7 },
+      styles: { font: activeFont, fontSize: 7, cellPadding: 1.5, halign: "center" },
+      margin: { left: marginL, right: marginR },
+    });
+  }
+
+  autoTable(doc, {
+    startY: doc.lastAutoTable.finalY + 3,
+    body: [
+      ["Conformity Statement", sanitizePdfText(`: ${job.conformityStatement || "-"}`)],
+      ["Remark", sanitizePdfText(`: ${job.remark || "-"}`)],
+      ["Calibrated By / Approved By", sanitizePdfText(`: ${job.calibratedBy || "-"}  /  ${job.approvedBy || "Authorized Signatory"}`)],
+    ],
+    theme: "grid",
+    styles: { font: activeFont, fontSize: 7, cellPadding: 1.5 },
+    margin: { left: marginL, right: marginR },
+    columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" } },
+  });
+
   return doc;
 }
 
@@ -258,6 +324,9 @@ export default function CalibrationStatusPage() {
   const [partyNames, setPartyNames] = useState<string[]>([]);
   const [partyMap, setPartyMap] = useState<Record<string, { name: string; email: string; address: string }>>({});
   const [gaugeNames, setGaugeNames] = useState<string[]>([]);
+  const [gaugeMetaMap, setGaugeMetaMap] = useState<Record<string, any>>({});
+  const [scopesList, setScopesList] = useState<DbScope[]>([]);
+  const [scopeEquipmentsMap, setScopeEquipmentsMap] = useState<Record<string, string[]>>({});
   const [equipmentsList, setEquipmentsList] = useState<{ id: string; name: string; code?: string }[]>([]);
   const [employeesList, setEmployeesList] = useState<{ id: string; name: string }[]>([]);
 
@@ -313,44 +382,40 @@ export default function CalibrationStatusPage() {
   // ── Form State for NABL / NON NABL Form (Images 3 & 4) ──
   const [fIssueDate, setFIssueDate] = useState(today);
   const [fCalibDate, setFCalibDate] = useState(today);
+  const [fNextCalibDate, setFNextCalibDate] = useState("");
+  const [fUlrNo, setFUlrNo] = useState("");
   const [fNomenclature, setFNomenclature] = useState("");
   const [fIdentNo, setFIdentNo] = useState("");
   const [fSerialNo, setFSerialNo] = useState("");
   const [fFreq, setFFreq] = useState("");
   const [gaugeMasterDims, setGaugeMasterDims] = useState<string[]>([]);
   const [freqWarning, setFreqWarning] = useState<string | null>(null);
+  const [scopeWarning, setScopeWarning] = useState<string | null>(null);
   const [fLabId, setFLabId] = useState("");
   const [fSpec, setFSpec] = useState("");
   const [fTemp, setFTemp] = useState("20°C ± 2°C & Humidity 40 to 60 % Rh.");
-  const [fScopeId, setFScopeId] = useState("13");
-  const [fUncertainty, setFUncertainty] = useState("± 11 μm.");
-  const [fScopeId2, setFScopeId2] = useState("14");
-  const [fUncertainty2, setFUncertainty2] = useState("0 to 600 x 15.0 μm.");
+  const [fScopeId, setFScopeId] = useState("");
+  const [fUncertainty, setFUncertainty] = useState("± 1.12 µm.");
+  const [fScopeId2, setFScopeId2] = useState("");
+  const [fUncertainty2, setFUncertainty2] = useState("");
   const [fLocation, setFLocation] = useState("Permanent Facility");
   const [fCalibType, setFCalibType] = useState("Fully");
   const [fCondition, setFCondition] = useState("ok");
   const [fConformity, setFConformity] = useState("-");
+  const [fOverallResult, setFOverallResult] = useState<"pass" | "wear" | "fail">("pass");
   const [fRemark, setFRemark] = useState("");
-  const [fEquipmentUsed, setFEquipmentUsed] = useState<string[]>([
-    "LONG SLIP GAUGE BOX | 2027-05-16",
-    "SURFACE PLATE | 2027-05-30"
-  ]);
+  const [fEquipmentUsed, setFEquipmentUsed] = useState<string[]>([]);
   const [fSelectedEquipToAdd, setFSelectedEquipToAdd] = useState("");
+  const [errorSignMode, setErrorSignMode] = useState<ErrorSignMode>("actual_minus_measured");
+  const [serialStatus, setSerialStatus] = useState<string>("");
 
   // Observations
-  const [obsRows, setObsRows] = useState<ObsRow[]>([
-    { dim: "0", r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "20", r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "50", r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "100", r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "150", r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "200", r1: "", r2: "", r3: "", actual: "", error: "" },
-    { dim: "300", r1: "", r2: "", r3: "", actual: "", error: "" },
-  ]);
+  const [obsRows, setObsRows] = useState<ObsRow[]>([]);
   const [fParallelism, setFParallelism] = useState("");
   const [fFlatness, setFFlatness] = useState("");
   const [typeAReadings, setTypeAReadings] = useState(["", "", "", "", ""]);
-  const [fCalibratedBy, setFCalibratedBy] = useState("Kiran Patil");
+  const [fCalibratedBy, setFCalibratedBy] = useState(user?.name || "");
+  const [fApprovedBy, setFApprovedBy] = useState("Authorized Signatory");
   const [savingCert, setSavingCert] = useState(false);
 
   // ── Fetch Master Data & Inward Records ──
@@ -358,19 +423,28 @@ export default function CalibrationStatusPage() {
     setLoading(true);
     setError(null);
     try {
-      const [partiesRes, gaugesRes, equipRes, empRes, itemsRes, jobsRes] = await Promise.all([
+      const [
+        partiesRes, gaugesRes, equipRes, empRes, itemsRes, jobsRes,
+        scopesRes, scopeEqRes, jobParamsRes, jobReadingsRes, jobEquipRes, jobTypeARes,
+      ] = await Promise.all([
         supabase.from("parties").select("id, name, address, email").order("name"),
-        supabase.from("gauges").select("gauge_name").order("gauge_name"),
-        supabase.from("equipments").select("id, equipment_name, code_no").order("equipment_name"),
+        supabase.from("gauges").select("*").order("gauge_name"),
+        supabase.from("equipments").select("id, equipment_name, code_no, calib_due_date").order("equipment_name"),
         supabase.from("employees").select("id, name").order("name"),
         supabase.from("inward_items").select(`
           id, gauge_name, class, gauge_type, identification_no, calib_frequency,
           make, manu_sr_no, process, unit, calib_location, calib_under,
           gauge_condition, method, size, upper_tolerance, lower_tolerance,
-          specification, lab_id, created_at,
+          specification, lab_id, parameters, created_at,
           inward_bills(id, inward_no, party_id, inward_date, client_dc_no, client_dc_date)
         `).order("created_at", { ascending: false }),
         supabase.from("calib_jobs").select("*").eq("status", "generated"),
+        supabase.from("scopes").select("*").order("sr_no"),
+        supabase.from("scope_equipments").select("*"),
+        supabase.from("calib_job_parameters").select("*"),
+        supabase.from("calib_job_readings").select("*"),
+        supabase.from("calib_job_equipments").select("*"),
+        supabase.from("calib_type_a_readings").select("*"),
       ]);
 
       const pData = partiesRes.data ?? [];
@@ -382,17 +456,94 @@ export default function CalibrationStatusPage() {
       });
       setPartyMap(pM);
 
-      const { list: dedupedGauges } = dedupeGaugeNames((gaugesRes.data ?? []).map((g: any) => g.gauge_name));
+      const gRows = gaugesRes.data ?? [];
+      const { list: dedupedGauges } = dedupeGaugeNames(gRows.map((g: any) => g.gauge_name));
       setGaugeNames(dedupedGauges);
-      setEquipmentsList((equipRes.data ?? []).map((e: any) => ({
+      const gMeta: Record<string, any> = {};
+      gRows.forEach((g: any) => {
+        if (g.gauge_name) {
+          gMeta[normalizeGaugeKey(g.gauge_name)] = g;
+        }
+      });
+      setGaugeMetaMap(gMeta);
+
+      const eqRows = (equipRes.data ?? []).map((e: any) => ({
         id: e.id,
-        name: `${e.equipment_name}${e.code_no ? ` | ${e.code_no}` : ""}`,
-      })));
+        name: `${e.equipment_name}${e.code_no ? ` | ${e.code_no}` : ""}${e.calib_due_date ? ` | Due ${e.calib_due_date}` : ""}`,
+      }));
+      setEquipmentsList(eqRows);
+      const eqById: Record<string, string> = {};
+      eqRows.forEach(e => { eqById[e.id] = e.name; });
+
       setEmployeesList((empRes.data ?? []).map((e: any) => ({ id: e.id, name: e.name })));
 
-      // Map certified jobs by lab_id
+      const sData = (scopesRes.data ?? []) as DbScope[];
+      setScopesList(sData);
+      const sEqMap: Record<string, string[]> = {};
+      (scopeEqRes.data ?? []).forEach((se: any) => {
+        if (!se.scope_id) return;
+        const label = eqById[se.equipment_id] || se.equipment_name || "";
+        if (!label) return;
+        if (!sEqMap[se.scope_id]) sEqMap[se.scope_id] = [];
+        sEqMap[se.scope_id].push(label);
+      });
+      setScopeEquipmentsMap(sEqMap);
+
+      // Index child tables by calib_job_id
+      const paramsByJob: Record<string, CalibParameter[]> = {};
+      (jobParamsRes.data ?? []).forEach((pr: any) => {
+        if (!pr.calib_job_id) return;
+        if (!paramsByJob[pr.calib_job_id]) paramsByJob[pr.calib_job_id] = [];
+        paramsByJob[pr.calib_job_id].push({
+          parameter: pr.parameter || "",
+          basicSize: Number(pr.basic_size) || 0,
+          specLimitMax: Number(pr.spec_limit_max) || 0,
+          specLimitMin: Number(pr.spec_limit_min) || 0,
+          wearLimit: pr.wear_limit != null && pr.wear_limit !== "" ? Number(pr.wear_limit) : null,
+        });
+      });
+
+      const obsByJob: Record<string, ObsRow[]> = {};
+      (jobReadingsRes.data ?? []).forEach((rd: any) => {
+        if (!rd.calib_job_id) return;
+        if (!obsByJob[rd.calib_job_id]) obsByJob[rd.calib_job_id] = [];
+        obsByJob[rd.calib_job_id].push({
+          dim: String(rd.parameter || rd.row_label || ""),
+          r1: rd.x1 != null ? String(rd.x1) : "",
+          r2: rd.x2 != null ? String(rd.x2) : "",
+          r3: rd.x3 != null ? String(rd.x3) : "",
+          actual: rd.avg != null ? String(rd.avg) : "",
+          error: rd.observed_error != null ? String(rd.observed_error) : "",
+        });
+      });
+
+      const equipByJob: Record<string, string[]> = {};
+      (jobEquipRes.data ?? []).forEach((je: any) => {
+        if (!je.calib_job_id) return;
+        const label = je.equipment_name || eqById[je.equipment_id] || "";
+        if (!label) return;
+        if (!equipByJob[je.calib_job_id]) equipByJob[je.calib_job_id] = [];
+        equipByJob[je.calib_job_id].push(label);
+      });
+
+      const typeAByJob: Record<string, number[]> = {};
+      if (!jobTypeARes.error && jobTypeARes.data) {
+        (jobTypeARes.data as any[]).forEach(ta => {
+          if (!ta.calib_job_id) return;
+          const nums = [ta.r1, ta.r2, ta.r3, ta.r4, ta.r5, ta.r6, ta.r7, ta.r8, ta.r9, ta.r10]
+            .filter(v => v !== null && v !== undefined && !isNaN(Number(v)))
+            .map(Number);
+          typeAByJob[ta.calib_job_id] = nums;
+        });
+      } else if (jobTypeARes.error && !isMissingSchemaError(jobTypeARes.error)) {
+        console.warn("calib_type_a_readings warning:", jobTypeARes.error.message);
+      }
+
+      // Map certified jobs by inward_item_id and lab_id
+      const jobMapByItemId: Record<string, any> = {};
       const jobMapByLabId: Record<string, any> = {};
       (jobsRes.data ?? []).forEach((j: any) => {
+        if (j.inward_item_id) jobMapByItemId[j.inward_item_id] = j;
         if (j.lab_id) {
           jobMapByLabId[String(j.lab_id).trim().toLowerCase()] = j;
         }
@@ -404,7 +555,9 @@ export default function CalibrationStatusPage() {
         const pId = bill?.party_id;
         const coName = pM[pId]?.name ?? pId ?? "—";
         const cleanLab = String(r.lab_id ?? "").trim().toLowerCase();
-        const existingJob = cleanLab ? jobMapByLabId[cleanLab] : null;
+        const existingJob = jobMapByItemId[r.id] || (cleanLab ? jobMapByLabId[cleanLab] : null);
+        const typeANums = existingJob ? (typeAByJob[existingJob.id] ?? []) : [];
+        const typeAStats = calcTypeAStats(typeANums);
 
         const calibJobObj: CalibJob | undefined = existingJob ? {
           labId: existingJob.lab_id || r.lab_id,
@@ -416,7 +569,7 @@ export default function CalibrationStatusPage() {
           dcNo: existingJob.dc_no || bill?.client_dc_no || "",
           dcDate: existingJob.dc_date || bill?.client_dc_date || "",
           calibDate: existingJob.calib_date || "",
-          nextCalibDate: existingJob.next_calib_date || "",
+          nextCalibDate: existingJob.next_calib_date || computeNextCalibDate(existingJob.calib_date || "", r.calib_frequency || ""),
           certNo: existingJob.cert_no || "",
           certIssueDate: existingJob.cert_issue_date || "",
           ulrNo: existingJob.ulr_no || "",
@@ -426,7 +579,9 @@ export default function CalibrationStatusPage() {
           refIsStd: existingJob.ref_is_std || "",
           calibMethodUse: existingJob.calib_method_use || r.method || "",
           toleranceMethod: existingJob.calib_method_use || r.method || "",
-          standardEquipment: Array.isArray(existingJob.standard_equipment) ? existingJob.standard_equipment : [],
+          standardEquipment: equipByJob[existingJob.id]?.length
+            ? equipByJob[existingJob.id]
+            : (Array.isArray(existingJob.standard_equipment) ? existingJob.standard_equipment : []),
           clientName: coName,
           clientAddress: pM[pId]?.address ?? "",
           conditionOfGauge: existingJob.condition_of_gauge || r.gauge_condition || "ok",
@@ -434,19 +589,28 @@ export default function CalibrationStatusPage() {
           traceability: existingJob.traceability || "",
           referenceStd: existingJob.ref_is_std || "",
           calibTemp: existingJob.calib_temp || "20°C ± 2°C & Humidity 40 to 60 % Rh.",
-          uncertainty: existingJob.uncertainty || "± 11 μm.",
+          uncertainty: existingJob.uncertainty || "",
           calibLocation: existingJob.calib_location || r.calib_location || "Permanent Facility",
           observation: existingJob.observation || "Visually Ok",
           conformityStatement: existingJob.conformity_statement || "-",
           remark: existingJob.remark || "",
-          calibratedBy: existingJob.calibrated_by || "Kiran Patil",
-          approvedBy: existingJob.approved_by || "",
-          parameters: [],
+          calibratedBy: existingJob.calibrated_by || "",
+          approvedBy: existingJob.approved_by || "Authorized Signatory",
+          parameters: paramsByJob[existingJob.id] ?? (Array.isArray(r.parameters) ? r.parameters : []),
           results: [],
-          typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
-          stdDevNote: "",
+          obsRows: obsByJob[existingJob.id] ?? [],
+          typeAReadings: {
+            x1: typeANums[0] ?? 0,
+            x2: typeANums[1] ?? 0,
+            x3: typeANums[2] ?? 0,
+            avg: typeAStats.mean,
+            stdDev: typeAStats.stdDevUm,
+          },
+          stdDevNote: existingJob.std_dev_note || "",
           status: "generated",
           partyId: pId,
+          unit: r.unit || "mm",
+          overallResult: existingJob.overall_result || "pass",
           _dbId: existingJob.id,
         } : undefined;
 
@@ -464,8 +628,10 @@ export default function CalibrationStatusPage() {
           labId: r.lab_id || "—",
           name: `${r.gauge_name || ""}${r.make ? `, ${r.make}` : ""}`,
           gaugeName: r.gauge_name || "",
-          specification: r.specification || (r.size ? `${r.size} mm` : "—"),
+          specification: r.specification || (r.size ? `${r.size} ${r.unit || "mm"}` : "—"),
           srNo: r.manu_sr_no || "—",
+          make: r.make || "",
+          gaugeType: r.gauge_type || "",
           identificationNo: r.identification_no || "—",
           process: r.process ? (r.process.includes("NABL") ? r.process : `NABL ${r.process}`) : "NABL Calibration",
           calibFrequency: r.calib_frequency ? String(r.calib_frequency).trim() : "",
@@ -628,28 +794,69 @@ export default function CalibrationStatusPage() {
     setSelectedRow(row);
     setFormType(type);
 
-    // Prefill form
-    setFIssueDate(today);
-    setFCalibDate(today);
-    setFNomenclature(row.name);
-    setFIdentNo(row.identificationNo !== "—" ? row.identificationNo : "");
-    setFSerialNo(row.srNo !== "—" ? row.srNo : "");
-    setFFreq(row.calibFrequency || "");
-    setFLabId(row.labId !== "—" ? row.labId : "");
-    setFSpec(row.specification !== "—" ? row.specification : "");
-    setFTemp("20°C ± 2°C & Humidity 40 to 60 % Rh.");
-    setFScopeId("13");
-    setFUncertainty("± 11 μm.");
-    setFScopeId2("14");
-    setFUncertainty2("0 to 600 x 15.0 μm.");
-    setFLocation(row.calibLocation || "Permanent Facility");
-    setFCalibType("Fully");
-    setFCondition(row.gaugeCondition || "ok");
-    setFConformity("-");
-    setFRemark("");
-    setFCalibratedBy("Kiran Patil");
+    const gKey = normalizeGaugeKey(row.gaugeName || row.name);
+    const gMeta = gaugeMetaMap[gKey];
+    const matchedScope = scopesList.find(s => {
+      const sg = normalizeGaugeKey(s.gauge_name || "");
+      const st = normalizeGaugeKey((s as any).gauge_type || "");
+      return (sg && (sg === gKey || gKey.includes(sg) || sg.includes(gKey))) ||
+             (st && (st === gKey || gKey.includes(st)));
+    });
 
-    // Dynamic checkpoint population from reading_masters and Cal.Freq
+    if (type === "nabl" && scopesList.length > 0 && !matchedScope) {
+      setScopeWarning(`Warning: "${row.gaugeName || row.name}" was not matched in active NABL Scope Register. Verify scope coverage or switch to NON-NABL.`);
+    } else {
+      setScopeWarning(null);
+    }
+
+    // Determine error sign mode per original VMC logic:
+    // Micrometers / Internal / Height / Depth use (nominal - actual)*1000 (error_cal38)
+    const lowerName = (row.gaugeName || row.name || "").toLowerCase();
+    const isMeasuredMinusActual =
+      lowerName.includes("micrometer") ||
+      lowerName.includes("height gauge") ||
+      lowerName.includes("height");
+    const mode: ErrorSignMode = isMeasuredMinusActual ? "measured_minus_actual" : "actual_minus_measured";
+    setErrorSignMode(mode);
+
+    const existing = row.calibJob;
+    const initCalibDate = existing?.calibDate || today;
+    setFIssueDate(existing?.certIssueDate || today);
+    setFCalibDate(initCalibDate);
+    setFNextCalibDate(existing?.nextCalibDate || computeNextCalibDate(initCalibDate, row.calibFrequency || "12"));
+    setFUlrNo(type === "nabl" ? (existing?.ulrNo || "TC00002600000000F") : "");
+    setFNomenclature(existing?.name || row.name);
+    setFIdentNo(existing?.identificationNo || (row.identificationNo !== "—" ? row.identificationNo : ""));
+    setFSerialNo(existing?.srNo || (row.srNo !== "—" ? row.srNo : ""));
+    setFFreq(row.calibFrequency || "");
+    setFLabId(existing?.labId || (row.labId !== "—" ? row.labId : ""));
+    setFSpec(existing?.specification || (row.specification !== "—" ? row.specification : ""));
+    setFTemp(existing?.calibTemp || "20°C ± 2°C & Humidity 40 to 60 % Rh.");
+
+    const scopeSr = matchedScope ? String(matchedScope.sr_no ?? matchedScope.id) : "";
+    setFScopeId(existing?.scopeId || scopeSr);
+    setFUncertainty(existing?.uncertainty || (matchedScope?.cmc ? `± ${matchedScope.cmc}` : "± 1.12 µm."));
+    setFScopeId2("");
+    setFUncertainty2("");
+    setFLocation(existing?.calibLocation || row.calibLocation || "Permanent Facility");
+    setFCalibType("Fully");
+    setFCondition(existing?.conditionOfGauge || row.gaugeCondition || "ok");
+    setFConformity(existing?.conformityStatement || "-");
+    setFOverallResult(existing?.overallResult || "pass");
+    setFRemark(existing?.remark || "");
+    setFCalibratedBy(existing?.calibratedBy || user?.name || employeesList[0]?.name || "");
+    setFApprovedBy(existing?.approvedBy || "Authorized Signatory");
+
+    // Preload Standard Equipment from existing job or scope_equipments
+    if (existing?.standardEquipment?.length) {
+      setFEquipmentUsed(existing.standardEquipment);
+    } else if (matchedScope && scopeEquipmentsMap[matchedScope.id]?.length) {
+      setFEquipmentUsed(scopeEquipmentsMap[matchedScope.id]);
+    } else {
+      setFEquipmentUsed([]);
+    }
+
+    // Dynamic checkpoint population from existing obsRows, Go/No-Go parameters, or reading_masters
     const masterDims = await fetchMasterReadingsForGauge(row.gaugeName, row.name);
     setGaugeMasterDims(masterDims);
 
@@ -664,19 +871,42 @@ export default function CalibrationStatusPage() {
       setFreqWarning(null);
     }
 
-    let initialDims: string[] = [];
-    if (masterDims.length > 0) {
-      // If user provided a frequency count (e.g. 5), take first N rows; otherwise take all
-      initialDims = freqCount > 0 ? masterDims.slice(0, freqCount) : masterDims;
+    if (existing?.obsRows && existing.obsRows.length > 0) {
+      setObsRows(existing.obsRows);
+    } else if (Array.isArray(row.parameters) && row.parameters.length > 0 && masterDims.length === 0) {
+      // Attribute Go/No-Go gauge rows (Pos A & Pos B for each parameter)
+      const attrRows: ObsRow[] = [];
+      row.parameters.forEach((p: any) => {
+        const label = p.parameter || "Go";
+        const nominal = p.basicSize ?? row.size ?? "";
+        attrRows.push({ dim: `${label} Pos A (${nominal})`, r1: "", r2: "", r3: "", actual: "", error: "" });
+        attrRows.push({ dim: `${label} Pos B (${nominal})`, r1: "", r2: "", r3: "", actual: "", error: "" });
+      });
+      setObsRows(attrRows);
     } else {
-      const fallbackDims = ["0", "20", "50", "100", "150", "200", "300"];
-      initialDims = freqCount > 0 ? fallbackDims.slice(0, freqCount) : fallbackDims;
+      let initialDims: string[] = [];
+      if (masterDims.length > 0) {
+        initialDims = freqCount > 0 ? masterDims.slice(0, freqCount) : masterDims;
+      } else {
+        const fallbackDims = gMeta?.is_std ? ["0", "25", "50", "75", "100"] : ["0", "20", "50", "100", "150", "200", "300"];
+        initialDims = freqCount > 0 ? fallbackDims.slice(0, freqCount) : fallbackDims;
+      }
+      setObsRows(initialDims.map(d => ({ dim: d, r1: "", r2: "", r3: "", actual: "", error: "" })));
     }
 
-    setObsRows(initialDims.map(d => ({ dim: d, r1: "", r2: "", r3: "", actual: "", error: "" })));
     setFParallelism("");
     setFFlatness("");
-    setTypeAReadings(["", "", "", "", ""]);
+    if (existing?.typeAReadings && (existing.typeAReadings.x1 || existing.typeAReadings.x2)) {
+      setTypeAReadings([
+        existing.typeAReadings.x1 ? String(existing.typeAReadings.x1) : "",
+        existing.typeAReadings.x2 ? String(existing.typeAReadings.x2) : "",
+        existing.typeAReadings.x3 ? String(existing.typeAReadings.x3) : "",
+        "",
+        "",
+      ]);
+    } else {
+      setTypeAReadings(["", "", "", "", ""]);
+    }
 
     changeView("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -714,13 +944,45 @@ export default function CalibrationStatusPage() {
 
   // ── Live Calculation in Observation Rows ──
   const calcObservedError = (dimStr: string, actualStr: string): string => {
-    const dim = parseFloat(dimStr);
-    const act = parseFloat(actualStr);
-    if (!isNaN(dim) && !isNaN(act)) {
-      const err = (act - dim) * 1000;
-      return err.toFixed(1);
-    }
-    return "";
+    // Parse numeric nominal even if dimStr is "Go Pos A (20.0000)"
+    const cleaned = String(dimStr).includes("(")
+      ? String(dimStr).match(/\(([^)]+)\)/)?.[1] || dimStr
+      : dimStr;
+    return calcObservedErrorUm(cleaned, actualStr, errorSignMode);
+  };
+
+  const recomputeAutoConformity = (rows: ObsRow[]) => {
+    if (!selectedRow?.parameters || selectedRow.parameters.length === 0) return;
+    const goParam = selectedRow.parameters.find((p: any) => String(p.parameter || "").toLowerCase() === "go");
+    const noGoParam = selectedRow.parameters.find((p: any) => String(p.parameter || "").toLowerCase().includes("no"));
+    if (!goParam && !noGoParam) return;
+
+    const goReadings: number[] = [];
+    const noGoReadings: number[] = [];
+    rows.forEach((rw, idx) => {
+      const act = parseFloat(rw.actual);
+      if (isNaN(act)) return;
+      const dLow = rw.dim.toLowerCase();
+      if (dLow.includes("no go") || dLow.includes("nogo") || idx >= 2) noGoReadings.push(act);
+      else goReadings.push(act);
+    });
+    if (goReadings.length === 0 && noGoReadings.length === 0) return;
+
+    const lowerG = (selectedRow.gaugeName || "").toLowerCase();
+    const isIdShaft = lowerG.includes("snap") || lowerG.includes("ring");
+    const conf = evaluateGoNoGoConformity({
+      goSpecMin: parseFloat(goParam?.specLimitMin) || 0,
+      goSpecMax: parseFloat(goParam?.specLimitMax) || 0,
+      goWearLimit: goParam?.wearLimit ? parseFloat(goParam.wearLimit) : null,
+      noGoSpecMin: parseFloat(noGoParam?.specLimitMin) || 0,
+      noGoSpecMax: parseFloat(noGoParam?.specLimitMax) || 0,
+      goReadings,
+      noGoReadings,
+      uncertaintyMm: parseUncertaintyToMm(fUncertainty),
+      direction: isIdShaft ? "id_shaft" : "od_hole",
+    });
+    setFConformity(conf.conformityStatement);
+    setFOverallResult(conf.overallResult);
   };
 
   const handleObsChange = (
@@ -731,6 +993,7 @@ export default function CalibrationStatusPage() {
     setObsRows(prev => {
       const next = [...prev];
       const item = { ...next[idx], [field]: val };
+      const avgDecimals: 3 | 4 = selectedRow?.parameters?.length ? 3 : 4;
 
       if (field === "dim") {
         if (item.actual.trim() !== "") {
@@ -738,14 +1001,9 @@ export default function CalibrationStatusPage() {
           if (err !== "") item.error = err;
         }
       } else if (field === "r1" || field === "r2" || field === "r3") {
-        const nums = [item.r1, item.r2, item.r3]
-          .map(v => v.trim())
-          .filter(v => v !== "" && !isNaN(Number(v)))
-          .map(Number);
-
-        if (nums.length > 0) {
-          const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
-          item.actual = Number.isInteger(avg) ? String(avg) : String(parseFloat(avg.toFixed(4)));
+        const avgStr = calcReadingAverage([item.r1, item.r2, item.r3], avgDecimals);
+        if (avgStr !== "") {
+          item.actual = avgStr;
           if (item.dim.trim() !== "") {
             const err = calcObservedError(item.dim, item.actual);
             if (err !== "") item.error = err;
@@ -759,11 +1017,59 @@ export default function CalibrationStatusPage() {
           item.error = "";
         }
       }
-      // If field === "error", user is manually typing into error, which is directly stored in item.error
 
       next[idx] = item;
+      recomputeAutoConformity(next);
       return next;
     });
+  };
+
+  // ── Web Serial Sylvac Instrument Integration (4800 baud, 7E2) ──
+  const handleConnectSerial = async () => {
+    const navSerial = (navigator as any).serial;
+    if (!navSerial) {
+      swalInfo("Web Serial Not Supported", "Use Chromium-based Chrome/Edge over HTTPS or localhost to read Sylvac gauges via RS-232/USB.");
+      return;
+    }
+    try {
+      const port = await navSerial.requestPort();
+      await port.open({ baudRate: 4800, dataBits: 7, stopBits: 2, parity: "even" });
+      setSerialStatus("Connected (4800 7E2) — listening...");
+      const decoder = new TextDecoderStream();
+      port.readable.pipeTo(decoder.writable).catch(() => {});
+      const reader = decoder.readable.getReader();
+      let buf = "";
+      (async () => {
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) {
+              buf += value;
+              const lines = buf.split(/[\r\n]+/);
+              buf = lines.pop() || "";
+              for (const ln of lines) {
+                const match = ln.match(/[-+]?\d*\.?\d+/);
+                if (match) {
+                  setSerialStatus(`Last reading: ${match[0]}`);
+                  const active = document.activeElement as HTMLInputElement | null;
+                  if (active && active.id.startsWith("obs-actual-")) {
+                    const rowIdx = parseInt(active.id.replace("obs-actual-", ""), 10);
+                    if (!isNaN(rowIdx)) handleObsChange(rowIdx, "actual", match[0]);
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+          setSerialStatus("Serial disconnected");
+        }
+      })();
+    } catch (e: any) {
+      if (e?.name !== "NotFoundError") {
+        swalError("Serial Connection Failed", e?.message || "Unknown error");
+      }
+    }
   };
 
   const handleAddObsRow = () => {
@@ -792,11 +1098,16 @@ export default function CalibrationStatusPage() {
       ? fEquipmentUsed
       : (r?.calibJob?.standardEquipment && r.calibJob.standardEquipment.length > 0
         ? r.calibJob.standardEquipment
-        : ["LONG SLIP GAUGE BOX", "SURFACE PLATE"]);
+        : []);
+
+    const gKey = normalizeGaugeKey(r?.gaugeName || r?.name || fNomenclature || "");
+    const gMeta = gaugeMetaMap[gKey];
+    const typeANums = typeAReadings.map(v => parseFloat(v)).filter(v => !isNaN(v));
+    const typeAStats = calcTypeAStats(typeANums);
 
     return {
-      labId: fLabId || r?.labId || "26103366",
-      name: fNomenclature || r?.name || "Caliper",
+      labId: fLabId || r?.labId || "",
+      name: fNomenclature || r?.name || "",
       identificationNo: fIdentNo || r?.identificationNo || "—",
       specification: fSpec || r?.specification || "—",
       manuSr: fSerialNo || r?.srNo || "—",
@@ -804,38 +1115,47 @@ export default function CalibrationStatusPage() {
       dcNo: r?.clientDcNo || "—",
       dcDate: r?.clientDcDate || "—",
       calibDate: fCalibDate || today,
-      nextCalibDate: r?.calibJob?.nextCalibDate || today,
-      certNo: r?.certNo || r?.calibJob?.certNo || `VMC-DC-${new Date().getFullYear().toString().slice(-2)}/10/2601`,
+      nextCalibDate: fNextCalibDate || r?.calibJob?.nextCalibDate || computeNextCalibDate(fCalibDate || today, fFreq || r?.calibFrequency || "12"),
+      certNo: r?.certNo || r?.calibJob?.certNo || buildCertNumber(gMeta?.cert_code, 1),
       certIssueDate: fIssueDate || today,
-      ulrNo: r?.calibJob?.ulrNo || "CC45642600000000F",
+      ulrNo: formType === "nabl" ? (fUlrNo || r?.calibJob?.ulrNo || "—") : "",
       srNo: fSerialNo || r?.srNo || "—",
-      make: r?.make || "—",
-      lc: r?.unit || "0.010 mm",
-      refIsStd: "IS 16491 (Part 2)",
-      calibMethodUse: r?.method || "Tolerance Method",
-      toleranceMethod: "Tolerance Method",
+      make: (r as any)?.make || "—",
+      lc: r?.unit || "mm",
+      refIsStd: gMeta?.is_std || r?.calibJob?.refIsStd || "IS / ISO Standard",
+      calibMethodUse: gMeta?.method || r?.method || "Tolerance Method",
+      toleranceMethod: gMeta?.method || r?.method || "Tolerance Method",
       standardEquipment: eqList,
       clientName: coName,
       clientAddress: coAddr,
       conditionOfGauge: fCondition || r?.gaugeCondition || "ok",
       dateReceived: r?.inwardDate || today,
-      traceability: "National / International Standards",
-      referenceStd: "IS 16491 (Part 2)",
+      traceability: gMeta?.traceability || "National / International Standards",
+      referenceStd: gMeta?.is_std || "IS / ISO Standard",
       calibTemp: fTemp || "20°C ± 2°C & Humidity 40 to 60 % Rh.",
-      uncertainty: fUncertainty || "± 11 μm.",
+      uncertainty: fUncertainty || "± 1.12 µm.",
       calibLocation: fLocation || "Permanent Facility",
       observation: fRemark || "Visually Ok",
       conformityStatement: fConformity || "-",
       remark: fRemark || (fCalibratedBy ? `Calibrated by ${fCalibratedBy}` : "-"),
-      calibratedBy: fCalibratedBy || "Kiran Patil",
-      approvedBy: "Authorized Signatory",
+      calibratedBy: fCalibratedBy || user?.name || "",
+      approvedBy: fApprovedBy || "Authorized Signatory",
       parameters: r?.parameters || [],
       results: r?.calibJob?.results || [],
       obsRows: obsRows,
-      typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
-      stdDevNote: "",
+      typeAReadings: {
+        x1: typeANums[0] ?? 0,
+        x2: typeANums[1] ?? 0,
+        x3: typeANums[2] ?? 0,
+        avg: typeAStats.mean,
+        stdDev: typeAStats.stdDevUm,
+      },
+      stdDevNote: typeAStats.n >= 2 ? `Type A Std Dev: ${typeAStats.stdDevUm} µm (uA = ${typeAStats.typeAUncUm} µm, n=${typeAStats.n})` : "",
       status: "generated",
       partyId: r?.partyId,
+      unit: r?.unit || "mm",
+      scopeId: fScopeId,
+      overallResult: fOverallResult,
       _dbId: r?.calibJob?._dbId,
     };
   };
@@ -855,14 +1175,48 @@ export default function CalibrationStatusPage() {
 
     const n = parseFreqCount(fFreq);
     if (!fFreq.trim() || n <= 0) {
-      alert("Invalid frequency limit: Calibration frequency is not set. Please set a valid calibration frequency limit (e.g. 5).");
+      swalWarning("Invalid Frequency Limit", "Calibration frequency is not set. Please set a valid calibration frequency limit (e.g. 5).");
+      return;
+    }
+    if (!fCalibDate) {
+      swalWarning("Calibration Date Required", "Please select the Date of Calibration.");
+      return;
+    }
+    if (fNextCalibDate && !isDateRangeValid(fCalibDate, fNextCalibDate)) {
+      swalWarning("Invalid Next Calibration Date", "Next Calibration Date cannot be earlier than Date of Calibration.");
+      return;
+    }
+    const nonEmptyObsCount = obsRows.filter(r => r.actual.trim() || r.r1.trim()).length;
+    if (nonEmptyObsCount === 0 && !selectedRow.parameters?.length) {
+      swalWarning("Observations Required", "Please record at least one observed calibration reading before generating a certificate.");
       return;
     }
 
     setSavingCert(true);
     try {
-      const certSeq = Math.floor(1000 + Math.random() * 9000);
-      const generatedCertNo = `VMC-DC-${new Date().getFullYear().toString().slice(-2)}/10/${certSeq}`;
+      const gKey = normalizeGaugeKey(selectedRow.gaugeName || selectedRow.name);
+      const gMeta = gaugeMetaMap[gKey];
+      const certCode = gMeta?.cert_code || "DC";
+      const monthPrefix = buildCertNumber(certCode, 0).replace(/0$/, "");
+
+      // Compute deterministic sequential certificate number from existing calib_jobs
+      let generatedCertNo = selectedRow.certNo || selectedRow.calibJob?.certNo || "";
+      if (!generatedCertNo) {
+        const { data: existingCerts } = await supabase.from("calib_jobs").select("cert_no");
+        let maxSeq = 0;
+        for (const r of existingCerts ?? []) {
+          const c = String(r.cert_no || "");
+          if (c.startsWith(monthPrefix)) {
+            const tail = parseInt(c.slice(monthPrefix.length), 10);
+            if (!isNaN(tail) && tail > maxSeq) maxSeq = tail;
+          }
+        }
+        generatedCertNo = buildCertNumber(certCode, maxSeq + 1);
+      }
+
+      const computedNextDate = fNextCalibDate || computeNextCalibDate(fCalibDate || today, fFreq || selectedRow.calibFrequency || "12");
+      const typeANums = typeAReadings.map(v => parseFloat(v)).filter(v => !isNaN(v));
+      const typeAStats = calcTypeAStats(typeANums);
 
       const calibJobPayload: Record<string, any> = {
         inward_item_id: selectedRow.id,
@@ -876,10 +1230,14 @@ export default function CalibrationStatusPage() {
         dc_no: selectedRow.clientDcNo || "",
         dc_date: selectedRow.clientDcDate || null,
         calib_date: fCalibDate || today,
+        next_calib_date: computedNextDate || null,
         cert_issue_date: fIssueDate || today,
         cert_no: generatedCertNo,
-        make: selectedRow.make || "",
-        ref_is_std: fEquipmentUsed.join(", "),
+        ulr_no: formType === "nabl" ? fUlrNo : null,
+        make: (selectedRow as any).make || "",
+        ref_is_std: gMeta?.is_std || fEquipmentUsed.join(", "),
+        calib_method_use: gMeta?.method || selectedRow.method || "Tolerance Method",
+        traceability: gMeta?.traceability || "National / International Standards",
         party_id: selectedRow.partyId || null,
         condition_of_gauge: fCondition,
         date_received: selectedRow.inwardDate || today,
@@ -887,8 +1245,9 @@ export default function CalibrationStatusPage() {
         uncertainty: fUncertainty,
         calib_location: fLocation,
         observation: fRemark || "Visually Ok",
-        remark: fCalibratedBy ? `Calibrated by ${fCalibratedBy}` : "",
+        remark: fRemark || (fCalibratedBy ? `Calibrated by ${fCalibratedBy}` : ""),
         conformity_statement: fConformity || "-",
+        approved_by: fApprovedBy || "Authorized Signatory",
         status: "generated",
       };
 
@@ -897,35 +1256,107 @@ export default function CalibrationStatusPage() {
         calibJobPayload.calibrated_by_id = matchedEmp.id;
       }
 
-      // Check if certificate/job already exists for this inward item
       const { data: existingJob } = await supabase
         .from("calib_jobs")
         .select("id")
         .eq("inward_item_id", selectedRow.id)
         .maybeSingle();
 
-      let jobErr;
-      if (existingJob?.id) {
+      let savedJobId: string | null = existingJob?.id ?? null;
+      if (savedJobId) {
         const { error } = await supabase
           .from("calib_jobs")
           .update(calibJobPayload)
-          .eq("id", existingJob.id);
-        jobErr = error;
+          .eq("id", savedJobId);
+        if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { data: insJob, error } = await supabase
           .from("calib_jobs")
-          .insert(calibJobPayload);
-        jobErr = error;
+          .insert(calibJobPayload)
+          .select("id")
+          .single();
+        if (error) throw error;
+        savedJobId = insJob?.id ?? null;
       }
-      if (jobErr) throw jobErr;
+
+      // Persist child metrology tables (live DB already has calib_job_parameters, calib_job_readings, calib_job_equipments)
+      if (savedJobId) {
+        await Promise.all([
+          supabase.from("calib_job_parameters").delete().eq("calib_job_id", savedJobId),
+          supabase.from("calib_job_readings").delete().eq("calib_job_id", savedJobId),
+          supabase.from("calib_job_equipments").delete().eq("calib_job_id", savedJobId),
+        ]);
+
+        if (Array.isArray(selectedRow.parameters) && selectedRow.parameters.length > 0) {
+          await supabase.from("calib_job_parameters").insert(
+            selectedRow.parameters.map((p: any) => ({
+              calib_job_id: savedJobId,
+              parameter: p.parameter || "Go",
+              basic_size: p.basicSize ?? "",
+              spec_limit_max: p.specLimitMax ?? "",
+              spec_limit_min: p.specLimitMin ?? "",
+              wear_limit: p.wearLimit ?? null,
+            }))
+          );
+        }
+
+        const nonEmptyObs = obsRows.filter(r => r.dim || r.actual || r.r1 || r.r2 || r.r3);
+        if (nonEmptyObs.length > 0) {
+          await supabase.from("calib_job_readings").insert(
+            nonEmptyObs.map((r, idx) => ({
+              calib_job_id: savedJobId,
+              parameter: r.dim || `Row ${idx + 1}`,
+              row_label: String(idx + 1),
+              x1: r.r1 !== "" ? parseFloat(r.r1) : null,
+              x2: r.r2 !== "" ? parseFloat(r.r2) : null,
+              x3: r.r3 !== "" ? parseFloat(r.r3) : null,
+              avg: r.actual !== "" ? parseFloat(r.actual) : null,
+              observed_error: r.error !== "" ? parseFloat(r.error) : null,
+            }))
+          );
+        }
+
+        if (fEquipmentUsed.length > 0) {
+          await supabase.from("calib_job_equipments").insert(
+            fEquipmentUsed.map(eqLabel => {
+              const matchedEq = equipmentsList.find(e => e.name === eqLabel);
+              return {
+                calib_job_id: savedJobId,
+                equipment_id: matchedEq?.id ?? null,
+                equipment_name: eqLabel,
+              };
+            })
+          );
+        }
+
+        if (typeANums.length > 0) {
+          const { error: taErr } = await supabase
+            .from("calib_type_a_readings")
+            .upsert({
+              calib_job_id: savedJobId,
+              r1: typeANums[0] ?? null,
+              r2: typeANums[1] ?? null,
+              r3: typeANums[2] ?? null,
+              r4: typeANums[3] ?? null,
+              r5: typeANums[4] ?? null,
+              mean: typeAStats.mean,
+              std_dev_um: typeAStats.stdDevUm,
+              type_a_unc_um: typeAStats.typeAUncUm,
+            }, { onConflict: "calib_job_id" });
+          if (taErr && !isMissingSchemaError(taErr)) {
+            console.warn("calib_type_a_readings upsert:", taErr.message);
+          }
+        }
+      }
 
       await fetchAllData();
-      alert(`Certificate ${generatedCertNo} successfully generated!`);
+      swalSuccess("Certificate Generated", `Certificate ${generatedCertNo} saved and ready for printing.`);
 
-      // Immediately show the certificate in old format with PH & Print options
       const fullJob: CalibJob = {
         ...buildJobFromRow(selectedRow),
         certNo: generatedCertNo,
+        nextCalibDate: computedNextDate,
+        overallResult: fOverallResult,
         status: "generated",
       };
       setActiveCertJob(fullJob);
@@ -938,7 +1369,7 @@ export default function CalibrationStatusPage() {
         gauge: "ALL",
       });
     } catch (err: any) {
-      alert(`Error creating certificate: ${err.message}`);
+      swalError("Certificate Generation Failed", err.message);
     } finally {
       setSavingCert(false);
     }
@@ -1003,35 +1434,37 @@ export default function CalibrationStatusPage() {
       dcNo: selectedRow.clientDcNo || "—",
       dcDate: selectedRow.clientDcDate || "—",
       calibDate: selectedRow.inwardDate || today,
-      nextCalibDate: "—",
-      certNo: selectedRow.certNo || "VMC-DC-26/10/-",
+      nextCalibDate: computeNextCalibDate(selectedRow.inwardDate || today, selectedRow.calibFrequency || "12") || "—",
+      certNo: selectedRow.certNo || "DRAFT",
       certIssueDate: today,
       ulrNo: "—",
       srNo: selectedRow.srNo,
-      make: "",
-      lc: "0.010 mm",
-      refIsStd: "IS- 16491 (Part 2)",
-      calibMethodUse: "VMC/P/03",
-      toleranceMethod: "Tolerance Method",
-      standardEquipment: ["LONG SLIP GAUGE BOX", "SURFACE PLATE"],
+      make: (selectedRow as any).make || "",
+      lc: selectedRow.unit || "mm",
+      refIsStd: "IS / ISO Standard",
+      calibMethodUse: selectedRow.method || "Tolerance Method",
+      toleranceMethod: selectedRow.method || "Tolerance Method",
+      standardEquipment: [],
       clientName: selectedRow.coName,
-      clientAddress: selectedRow.clientAddress || "MIDC Shiroli, Kolhapur",
+      clientAddress: selectedRow.clientAddress || "",
       conditionOfGauge: selectedRow.gaugeCondition || "Visually Ok",
       dateReceived: selectedRow.inwardDate || today,
       traceability: "National Standards",
-      referenceStd: "IS Standard",
+      referenceStd: "IS / ISO Standard",
       calibTemp: "20°C ± 2°C & Humidity 40 to 60 % Rh.",
-      uncertainty: "± 11 μm.",
+      uncertainty: "± 1.12 µm.",
       calibLocation: selectedRow.calibLocation || "Permanent Facility",
       observation: "Visually Ok",
       conformityStatement: "-",
       remark: "",
-      calibratedBy: "Kiran Patil",
+      calibratedBy: user?.name || employeesList[0]?.name || "",
       approvedBy: "Authorized Signatory",
-      parameters: [],
+      parameters: Array.isArray(selectedRow.parameters) ? selectedRow.parameters : [],
       results: [],
+      obsRows: [],
       typeAReadings: { x1: 0, x2: 0, x3: 0, avg: 0, stdDev: 0 },
       stdDevNote: "",
+      unit: selectedRow.unit || "mm",
       status: "pending",
     };
 
@@ -1132,6 +1565,11 @@ export default function CalibrationStatusPage() {
               <span>CALIBRATION CERTIFICATE DETAILS</span>
             </div>
             <div className="p-4 space-y-3 text-xs">
+              {scopeWarning && (
+                <div className="bg-amber-50 border border-amber-300 text-amber-900 px-3 py-2 rounded text-[11px] font-medium">
+                  {scopeWarning}
+                </div>
+              )}
               <div className="flex items-center">
                 <span className="w-40 text-text-muted font-medium">Certificate Issue Date:</span>
                 <input
@@ -1146,8 +1584,40 @@ export default function CalibrationStatusPage() {
                 <input
                   type="date"
                   value={fCalibDate}
-                  onChange={e => setFCalibDate(e.target.value)}
+                  onChange={e => {
+                    const d = e.target.value;
+                    setFCalibDate(d);
+                    setFNextCalibDate(computeNextCalibDate(d, fFreq || selectedRow?.calibFrequency || "12"));
+                  }}
                   className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                />
+              </div>
+              <div className="flex items-center">
+                <span className="w-40 text-text-muted font-medium">Next Calibration Date:</span>
+                <input
+                  type="date"
+                  value={fNextCalibDate}
+                  onChange={e => setFNextCalibDate(e.target.value)}
+                  className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                />
+              </div>
+              {isNabl && (
+                <div className="flex items-center">
+                  <span className="w-40 text-text-muted font-medium">ULR No:</span>
+                  <input
+                    value={fUlrNo}
+                    onChange={e => setFUlrNo(e.target.value)}
+                    className="border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary font-mono focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
+                    placeholder="TC00002600000000F"
+                  />
+                </div>
+              )}
+              <div className="flex items-center">
+                <span className="w-40 text-text-muted font-medium">Conformity Statement:</span>
+                <input
+                  value={fConformity}
+                  onChange={e => setFConformity(e.target.value)}
+                  className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-xs bg-white text-text-primary focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
             </div>
@@ -1349,18 +1819,24 @@ export default function CalibrationStatusPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => alert("Forward command executed")}
-                className="bg-white hover:bg-gray-100 text-gray-800 text-xs font-medium px-3 py-1 rounded border border-gray-300 transition-colors shadow-sm"
+                onClick={() => {
+                  const nextMode: ErrorSignMode = errorSignMode === "actual_minus_measured" ? "measured_minus_actual" : "actual_minus_measured";
+                  setErrorSignMode(nextMode);
+                }}
+                className="bg-white hover:bg-gray-100 text-gray-800 text-[11px] font-medium px-2.5 py-1 rounded border border-gray-300 transition-colors shadow-sm"
+                title="Toggle sign convention (Actual-Nominal vs Nominal-Actual)"
               >
-                forward
+                {errorSignMode === "measured_minus_actual" ? "Err: Nom − Act" : "Err: Act − Nom"}
               </button>
-              <div className="w-28 h-6 bg-yellow-300 rounded-sm" />
+              {serialStatus && (
+                <span className="text-[11px] bg-yellow-200 text-gray-900 px-2 py-0.5 rounded font-mono">{serialStatus}</span>
+              )}
               <button
                 type="button"
-                onClick={() => alert("Serial Port Connection checked")}
+                onClick={handleConnectSerial}
                 className="bg-white hover:bg-gray-100 text-gray-800 text-xs font-medium px-3 py-1 rounded border border-gray-300 transition-colors shadow-sm"
               >
-                Connect Serial Port
+                Connect Serial Port (Sylvac)
               </button>
             </div>
           </div>
@@ -1381,22 +1857,22 @@ export default function CalibrationStatusPage() {
               <thead className="bg-[#222222] text-white font-semibold text-[11px]">
                 <tr>
                   <th className="px-3 py-2.5 border-r border-gray-700">
-                    MEASURED DIMENSION<br />(MM)
+                    MEASURED DIMENSION<br />({(selectedRow.unit || "mm").toUpperCase()})
                   </th>
                   <th className="px-3 py-2.5 border-r border-gray-700">
-                    READING 1 (MM)
+                    READING 1 ({(selectedRow.unit || "mm").toUpperCase()})
                   </th>
                   <th className="px-3 py-2.5 border-r border-gray-700">
-                    READING 2 (MM)
+                    READING 2 ({(selectedRow.unit || "mm").toUpperCase()})
                   </th>
                   <th className="px-3 py-2.5 border-r border-gray-700">
-                    READING 3 (MM)
+                    READING 3 ({(selectedRow.unit || "mm").toUpperCase()})
                   </th>
                   <th className="px-3 py-2.5 border-r border-gray-700">
-                    MEASURED DIMENSION ACTUAL<br />READING (MM)
+                    MEASURED DIMENSION ACTUAL<br />READING ({(selectedRow.unit || "mm").toUpperCase()})
                   </th>
                   <th className="px-3 py-2.5 border-r border-gray-700">
-                    OBSERVED ERROR<br />(MM)
+                    OBSERVED ERROR<br />(μm)
                   </th>
                   <th className="px-3 py-2.5 w-24">
                     ACTION
@@ -1566,12 +2042,18 @@ export default function CalibrationStatusPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="grid grid-cols-5 divide-x divide-gray-300 h-6 bg-white">
-                    <div />
-                    <div />
-                    <div />
-                    <div />
-                    <div />
+                  <div className="grid grid-cols-5 divide-x divide-gray-300 bg-gray-50 px-3 py-1.5 text-[11px] font-mono text-gray-700">
+                    {(() => {
+                      const st = calcTypeAStats(typeAReadings.map(v => parseFloat(v)).filter(v => !isNaN(v)));
+                      return (
+                        <>
+                          <div className="text-center">n: {st.n}</div>
+                          <div className="text-center col-span-2">Mean: {st.n > 0 ? st.mean : "—"}</div>
+                          <div className="text-center">s: {st.n >= 2 ? `${st.stdDevUm} μm` : "—"}</div>
+                          <div className="text-center font-bold text-[#e85d04]">uA: {st.n >= 2 ? `${st.typeAUncUm} μm` : "—"}</div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -1585,7 +2067,7 @@ export default function CalibrationStatusPage() {
                   <CustomSelect
                     value={fCalibratedBy}
                     onChange={setFCalibratedBy}
-                    options={["Kiran Patil", ...employeesList.map(emp => emp.name)]}
+                    options={[...(user?.name ? [user.name] : []), ...employeesList.map(emp => emp.name)].filter((v, i, a) => v && a.indexOf(v) === i)}
                   />
                 </div>
               </div>

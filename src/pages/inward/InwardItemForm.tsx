@@ -1,38 +1,65 @@
 import { useEffect, useState } from "react";
 import ComboSelect from "../../components/ComboSelect";
 import { InwardItem, InwardParameter } from "./types";
-import { calcPlugGauge, calcSnapGauge, fmt4, CalcResult } from "./toleranceCalc";
+import { calcPlugGauge, calcSnapGauge, fmt4, CalcResult, GaugeUnit } from "./toleranceCalc";
+import { DbThreadSpec, DbTaperReading, DbDialTable } from "../../lib/supabase";
 
 interface Props {
   form: Omit<InwardItem, "id" | "inwardBillId">;
-  editingItemId: number | null;
+  editingItemId: string | null;
   gaugeNames: string[];
   readingMastersMap?: Record<string, number>;
+  threadSpecs?: DbThreadSpec[];
+  taperReadings?: DbTaperReading[];
+  dialTables?: DbDialTable[];
+  gaugeTypeByName?: Record<string, string>;
   onChange: (field: keyof Omit<InwardItem, "id" | "inwardBillId">, value: any) => void;
   onSave: () => void;
   onUpdate: () => void;
   onBack: () => void;
 }
 
-// Gauge types that measure a shaft (outside measurement — IS 3455 Table 3)
-// Ring gauges check a shaft's OD → outside measurement
-// Snap gauges check a shaft's OD → outside measurement
-// Plug gauges check a hole's ID → inside measurement (Table 2)
+// Gauge types representing external shaft / OD checking (ID Limit / Snap / Ring Go-NoGo — original #gy2 idlimit.js)
 const SNAP_GAUGE_TYPES = new Set([
+  "ID Limit Gauge",
   "Fixed Snap Gauge",
+  "Snap Gauge",
   "Go,No-go Ring gauge",
   "Plain Ring Gauge",
+  "RING GAUGE (GO/NOGO)",
+  "Width Gauge (Snap Type)",
+  "FLUSH PIN GAUGE (SNAP TYPE)",
+]);
+
+const THREAD_TYPES = new Set(["Thread Plug Gauge", "Thread Ring Gauge", "Plain Thread Plug Gauge", "Plain Thread Ring Gauge"]);
+const TAPER_THREAD_TYPES = new Set(["Taper Thread Plug Gauge", "Taper Thread Ring Gauge", "Taper Plug Gauge", "Taper Ring Gauge"]);
+const DIAL_TYPES = new Set(["Dial Indicator", "Plunger Dial", "Lever Dial", "Digital Dial Gauge"]);
+const RANGE_TYPES = new Set([
+  "Vernier Caliper", "Caliper", "Depth Caliper", "Micrometer", "External Micrometer",
+  "Internal Micrometer", "Depth Micrometer", "Height Gauge", "2 D Height Gauge",
+  "Bore Gauge", "Dial Snap Gauge", "Pressure Gauge", "Fixe Range Gauge", "Surface Plate",
+  "Comparator Stand", "Angle Plate", "V Block",
 ]);
 
 function isSnapType(gaugeType: string): boolean {
   return SNAP_GAUGE_TYPES.has(gaugeType);
 }
 
-export default function InwardItemForm({ form, editingItemId, gaugeNames, readingMastersMap, onChange, onSave, onUpdate, onBack }: Props) {
+export default function InwardItemForm({
+  form, editingItemId, gaugeNames, readingMastersMap,
+  threadSpecs = [], taperReadings = [], dialTables = [], gaugeTypeByName = {},
+  onChange, onSave, onUpdate, onBack,
+}: Props) {
   const [calcInfo, setCalcInfo] = useState<CalcResult | null>(null);
   // Grade Method: K and G entered directly
   const [kValue, setKValue] = useState("");
   const [gValue, setGValue] = useState("");
+  // Range & Master spec helpers
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
+  const [leastCount, setLeastCount] = useState("");
+  const [selectedStdSpec, setSelectedStdSpec] = useState("");
+  const [selectedDialTbl, setSelectedDialTbl] = useState("");
 
   const getFreqWarning = () => {
     const raw = (form.calibFrequency || "").trim();
@@ -59,16 +86,21 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
   // ── Auto-calculate: Tolerance Method ──────────────────────────────────────
   useEffect(() => {
     if (form.method !== "Tolerance Method") return;
+    if (THREAD_TYPES.has(form.gaugeType) || TAPER_THREAD_TYPES.has(form.gaugeType) || RANGE_TYPES.has(form.gaugeType)) return;
     const D = parseFloat(form.size);
     const UT = parseFloat(form.upperTolerance);
     const LT = parseFloat(form.lowerTolerance);
     if (isNaN(D) || isNaN(UT) || isNaN(LT)) return;
 
+    const unit: GaugeUnit = form.unit === "inch" ? "inch" : "mm";
     const snap = isSnapType(form.gaugeType);
-    const result = snap ? calcSnapGauge(D, UT, LT) : calcPlugGauge(D, UT, LT);
+    const result = snap ? calcSnapGauge(D, UT, LT, unit) : calcPlugGauge(D, UT, LT, unit);
     setCalcInfo(result);
     applyResult(result);
-  }, [form.method, form.gaugeType, form.size, form.upperTolerance, form.lowerTolerance]);
+    const utFmt = (UT >= 0 ? "+" : "") + UT.toFixed(4);
+    const ltFmt = LT.toFixed(4);
+    onChange("specification", `${D.toFixed(4)} (${utFmt}/${ltFmt}) ${unit}.`);
+  }, [form.method, form.gaugeType, form.size, form.upperTolerance, form.lowerTolerance, form.unit]);
 
   // ── Auto-calculate: Grade Method (K and G entered directly) ───────────────
   useEffect(() => {
@@ -80,11 +112,53 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
     const D = (K + G) / 2;
     const UT = G - D;
     const LT = K - D;
+    const unit: GaugeUnit = form.unit === "inch" ? "inch" : "mm";
     const snap = isSnapType(form.gaugeType);
-    const result = snap ? calcSnapGauge(D, UT, LT) : calcPlugGauge(D, UT, LT);
+    const result = snap ? calcSnapGauge(D, UT, LT, unit) : calcPlugGauge(D, UT, LT, unit);
     setCalcInfo(result);
     applyResult(result);
-  }, [form.method, form.gaugeType, kValue, gValue]);
+  }, [form.method, form.gaugeType, kValue, gValue, form.unit]);
+
+  const handleThreadSpecSelect = (designation: string) => {
+    setSelectedStdSpec(designation);
+    const found = threadSpecs.find(t => t.designation === designation);
+    if (!found) return;
+    onChange("specification", designation);
+    const goMax = String(found.go_wear_max ?? found.major_dia_max ?? "");
+    const goMin = String(found.go_wear_min ?? found.major_dia_min ?? "");
+    const goWear = String(found.go_wear_lmt ?? found.pitch_dia_max ?? "");
+    const ngMax = String(found.nogo_wear_max ?? found.pitch_dia_min ?? "");
+    const ngMin = String(found.nogo_wear_min ?? found.minor_dia_min ?? "");
+    const ngWear = String(found.nogo_wear_lmt ?? found.minor_dia_max ?? "");
+    onChange("parameters", [
+      { parameter: "Go", basicSize: "", specLimitMax: goMax, specLimitMin: goMin, wearLimit: goWear },
+      { parameter: "No Go", basicSize: "", specLimitMax: ngMax, specLimitMin: ngMin, wearLimit: ngWear },
+    ]);
+  };
+
+  const handleTaperSpecSelect = (designation: string) => {
+    setSelectedStdSpec(designation);
+    const found = taperReadings.find(t => t.designation === designation);
+    if (!found) return;
+    onChange("specification", designation);
+    onChange("parameters", [
+      { parameter: "Pitch Dia", basicSize: "", specLimitMax: String(found.pitch_dia_max ?? found.small_end_dia ?? ""), specLimitMin: String(found.pitch_dia_min ?? found.large_end_dia ?? ""), wearLimit: "" },
+      { parameter: "Max Step", basicSize: String(found.max_step ?? found.gauge_length ?? ""), specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Basic Step", basicSize: String(found.basic_step ?? found.standoff ?? ""), specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Min Step", basicSize: String(found.min_step ?? found.is_std ?? ""), specLimitMax: "", specLimitMin: "", wearLimit: "" },
+      { parameter: "Total Length", basicSize: String(found.total_length ?? found.remark ?? ""), specLimitMax: "", specLimitMin: "", wearLimit: "" },
+    ]);
+  };
+
+  const updateRangeSpec = (rf: string, rt: string, lc: string) => {
+    setRangeFrom(rf);
+    setRangeTo(rt);
+    setLeastCount(lc);
+    const parts = [];
+    if (rf || rt) parts.push(`${rf || "0"} - ${rt || "0"} ${form.unit || "mm"}`);
+    if (lc) parts.push(`LC ${lc}`);
+    if (parts.length > 0) onChange("specification", parts.join(", "));
+  };
 
   function applyResult(result: CalcResult) {
     const updated: InwardParameter[] = [
@@ -148,6 +222,90 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
   };
 
   const renderMethodInputs = () => {
+    if (THREAD_TYPES.has(form.gaugeType) && threadSpecs.length > 0) {
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className={l}>Thread Standard Specification (Auto-fill Go/No-Go Limits)</label>
+              <ComboSelect
+                value={selectedStdSpec}
+                onChange={handleThreadSpecSelect}
+                options={["", ...threadSpecs.map(t => t.designation)]}
+                placeholder="Select thread designation..."
+              />
+            </div>
+            <div>
+              <label className={l}>Specification Text</label>
+              <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. M12 x 1.75 6H" />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (TAPER_THREAD_TYPES.has(form.gaugeType) && taperReadings.length > 0) {
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className={l}>Taper Thread Standard Specification</label>
+              <ComboSelect
+                value={selectedStdSpec}
+                onChange={handleTaperSpecSelect}
+                options={["", ...taperReadings.map(t => t.designation)]}
+                placeholder="Select taper designation..."
+              />
+            </div>
+            <div>
+              <label className={l}>Specification Text</label>
+              <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. 1/2 NPT" />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (RANGE_TYPES.has(form.gaugeType) || DIAL_TYPES.has(form.gaugeType)) {
+      const dialNames = dialTables.map(d => {
+        try {
+          if (d.remark?.startsWith("{")) {
+            const p = JSON.parse(d.remark);
+            if (p.tableName) return p.tableName;
+          }
+        } catch { /* ignore */ }
+        return `${d.gauge_type} (${d.range_from}-${d.range_to})`;
+      });
+      return (
+        <div className="md:col-span-2 lg:col-span-3 flex flex-col gap-3 bg-surface-muted rounded-lg px-4 py-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label className={l}>Range From</label>
+              <input value={rangeFrom} onChange={e => updateRangeSpec(e.target.value, rangeTo, leastCount)} className={f} placeholder="e.g. 0" />
+            </div>
+            <div>
+              <label className={l}>Range To</label>
+              <input value={rangeTo} onChange={e => updateRangeSpec(rangeFrom, e.target.value, leastCount)} className={f} placeholder="e.g. 150" />
+            </div>
+            <div>
+              <label className={l}>Least Count</label>
+              <input value={leastCount} onChange={e => updateRangeSpec(rangeFrom, rangeTo, e.target.value)} className={f} placeholder="e.g. 0.01" />
+            </div>
+            <div>
+              <label className={l}>Specification Summary</label>
+              <input value={form.specification} onChange={e => onChange("specification", e.target.value)} className={f} placeholder="e.g. 0 - 150 mm, LC 0.01" />
+            </div>
+          </div>
+          {DIAL_TYPES.has(form.gaugeType) && dialNames.length > 0 && (
+            <div className="w-72">
+              <label className={l}>Dial Table Preset</label>
+              <ComboSelect value={selectedDialTbl} onChange={v => { setSelectedDialTbl(v); if (v) onChange("specification", `${form.specification ? form.specification + " | " : ""}${v}`); }} options={["", ...dialNames]} placeholder="Select dial table..." />
+            </div>
+          )}
+        </div>
+      );
+    }
+
     if (form.method === "Tolerance Method") {
       return (
         <div className="md:col-span-2 flex flex-col gap-3">
@@ -257,8 +415,17 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
 
       <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div>
-          <label className={l}>Guage Name:</label>
-          <ComboSelect value={form.gaugeName} onChange={v => onChange("gaugeName", v)} options={gaugeNames} placeholder="Select or type gauge name..." />
+          <label className={l}>Gauge Name:</label>
+          <ComboSelect
+            value={form.gaugeName}
+            onChange={v => {
+              onChange("gaugeName", v);
+              const mappedType = gaugeTypeByName[v];
+              if (mappedType) onChange("gaugeType", mappedType);
+            }}
+            options={gaugeNames}
+            placeholder="Select or type gauge name..."
+          />
         </div>
         <div>
           <label className={l}>Class:</label>
@@ -314,20 +481,20 @@ export default function InwardItemForm({ form, editingItemId, gaugeNames, readin
         <div><label className={l}>Manf. SR. No:</label><input value={form.manuSrNo} onChange={e => onChange("manuSrNo", e.target.value)} className={f} /></div>
         <div>
           <label className={l}>Process:</label>
-          <ComboSelect value={form.process} onChange={v => onChange("process", v)} options={["Calibration", "Repair", "Repair & Calibration"]} />
+          <ComboSelect value={form.process} onChange={v => onChange("process", v)} options={["Calibration", "Repair", "Calibration & Repairing", "Data Save Only"]} />
         </div>
         <div>
           <label className={l}>Unit:</label>
-          <ComboSelect value={form.unit} onChange={v => onChange("unit", v)} options={["mm", "inch", "degree", "bar", "N.m", "kg", "N", "μm"]} />
+          <ComboSelect value={form.unit} onChange={v => onChange("unit", v)} options={["mm", "inch", "μm", "Kg/cm2", "bar", "Pa", "Degree", "°C", "Psi"]} />
         </div>
 
         <div>
           <label className={l}>Calibration Location:</label>
-          <ComboSelect value={form.calibLocation} onChange={v => onChange("calibLocation", v)} options={["Permanent Facility", "On-Site", "Customer Premises"]} />
+          <ComboSelect value={form.calibLocation} onChange={v => onChange("calibLocation", v)} options={["Permanent Facility", "Site Facility", "Mobile Facility"]} />
         </div>
         <div className="lg:col-span-2">
           <label className={l}>Calibration to be done under:</label>
-          <ComboSelect value={form.calibUnder} onChange={v => onChange("calibUnder", v)} options={["NABL", "Non-NABL", "ILC"]} />
+          <ComboSelect value={form.calibUnder} onChange={v => onChange("calibUnder", v)} options={["NABL", "Non NABL", "ILC"]} />
         </div>
 
         <div className="md:col-span-2 lg:col-span-3">

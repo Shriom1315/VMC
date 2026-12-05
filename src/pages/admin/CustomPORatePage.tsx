@@ -89,6 +89,12 @@ export default function CustomPORatePage() {
     setTimeout(() => setNotification(null), 4000);
   };
 
+  const [standardRates, setStandardRates] = useState<{ id: string; gauge_type: string; calib_rate: number; repair_rate: number }[]>([]);
+
+  const fetchStandardRates = async () => {
+    const { data } = await supabase.from("rates").select("id, gauge_type, calib_rate, repair_rate");
+    setStandardRates((data ?? []) as any[]);
+  };
   const fetchRecords = async () => {
     setLoading(true);
     try {
@@ -123,6 +129,7 @@ export default function CustomPORatePage() {
 
   useEffect(() => {
     fetchRecords();
+    fetchStandardRates();
     supabase
       .from("parties")
       .select("id, name")
@@ -174,11 +181,36 @@ export default function CustomPORatePage() {
     }, 50);
   };
 
-  const buildPayload = () => {
+  const getStdRateForGauge = (gt: string) =>
+    standardRates.find(r => (r.gauge_type || "").toLowerCase() === (gt || "").toLowerCase());
+
+  const handleCalibRateChange = (val: string) => {
+    setCalibRate(val);
+    const std = getStdRateForGauge(gaugeType);
+    const num = parseFloat(val);
+    if (std && std.calib_rate > 0 && !isNaN(num)) {
+      const disc = ((1 - num / std.calib_rate) * 100).toFixed(1);
+      setDiscountPercent(disc);
+    }
+  };
+
+  const handleDiscountChange = (val: string) => {
+    setDiscountPercent(val);
+    const std = getStdRateForGauge(gaugeType);
+    const d = parseFloat(val);
+    if (std && std.calib_rate > 0 && !isNaN(d)) {
+      const net = (std.calib_rate * (1 - d / 100)).toFixed(2);
+      setCalibRate(net);
+    }
+  };
+
+  const buildPayload = (includeRateId = true) => {
     const matched = partyList.find(p => p.name === partyName);
+    const matchedRate = getStdRateForGauge(gaugeType);
     return {
       party_id: matched?.id ?? null,
       party_name: partyName,
+      ...(includeRateId && matchedRate?.id ? { rate_id: matchedRate.id } : {}),
       gauge_type: gaugeType,
       process_type: processType,
       calib_type: calibType,
@@ -198,7 +230,10 @@ export default function CustomPORatePage() {
     }
 
     try {
-      const { error: err } = await supabase.from("custom_po_rates").insert(buildPayload());
+      let { error: err } = await supabase.from("custom_po_rates").insert(buildPayload(true));
+      if (err) {
+        ({ error: err } = await supabase.from("custom_po_rates").insert(buildPayload(false)));
+      }
       if (err) throw err;
 
       showNotification("success", "Custom PO Rate saved successfully!");
@@ -216,11 +251,10 @@ export default function CustomPORatePage() {
     if (!editingId) return;
 
     try {
-      const { error: err } = await supabase
-        .from("custom_po_rates")
-        .update(buildPayload())
-        .eq("id", editingId);
-
+      let { error: err } = await supabase.from("custom_po_rates").update(buildPayload(true)).eq("id", editingId);
+      if (err) {
+        ({ error: err } = await supabase.from("custom_po_rates").update(buildPayload(false)).eq("id", editingId));
+      }
       if (err) throw err;
 
       showNotification("success", "Custom PO Rate updated successfully!");
@@ -400,7 +434,15 @@ export default function CustomPORatePage() {
                 <label className={labelCls}>Gauge Type</label>
                 <CustomSelect
                   value={gaugeType}
-                  onChange={setGaugeType}
+                  onChange={(gt) => {
+                    setGaugeType(gt);
+                    const std = getStdRateForGauge(gt);
+                    if (std) {
+                      setRepairRate(String(std.repair_rate || 0));
+                      setCalibRate(String(std.calib_rate || 0));
+                      setDiscountPercent("0");
+                    }
+                  }}
                   options={GAUGE_TYPES}
                   accentColor={formMode === "edit" ? "red" : "orange"}
                 />
@@ -448,7 +490,7 @@ export default function CustomPORatePage() {
                   min="0"
                   step="0.01"
                   value={calibRate}
-                  onChange={e => setCalibRate(e.target.value)}
+                  onChange={e => handleCalibRateChange(e.target.value)}
                   placeholder="0.00"
                   className={inputCls(formMode === "edit")}
                 />
@@ -462,7 +504,7 @@ export default function CustomPORatePage() {
                   max="100"
                   step="0.1"
                   value={discountPercent}
-                  onChange={e => setDiscountPercent(e.target.value)}
+                  onChange={e => handleDiscountChange(e.target.value)}
                   placeholder="0.0"
                   className={inputCls(formMode === "edit")}
                 />

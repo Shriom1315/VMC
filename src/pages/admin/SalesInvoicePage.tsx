@@ -10,7 +10,9 @@ import {
   X,
   Check,
 } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { supabase, isMissingSchemaError, type DbFirm } from "../../lib/supabase";
+import { swalError, swalSuccess, swalToast, swalWarning } from "../../lib/sweetAlert";
+import { isValidPercent } from "../../lib/validators";
 import ComboSelect from "../../components/ComboSelect";
 import CustomSelect from "../../components/CustomSelect";
 
@@ -20,6 +22,9 @@ interface Party {
   address?: string;
   contact?: string;
   gst_no?: string;
+  gst_type?: string;
+  rate_type?: string;
+  discount_rate?: number;
   email?: string;
 }
 
@@ -133,8 +138,16 @@ export default function SalesInvoicePage() {
 
   // Core Data
   const [parties, setParties] = useState<Party[]>([]);
+  const [firmsList, setFirmsList] = useState<DbFirm[]>([]);
+  const [ratesByGauge, setRatesByGauge] = useState<Record<string, number>>({});
+  const [customRatesMap, setCustomRatesMap] = useState<Record<string, Record<string, number>>>({});
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
+
+  const firmNames = useMemo(
+    () => (firmsList.length > 0 ? firmsList.map(f => f.firm_name) : DEFAULT_FIRMS),
+    [firmsList]
+  );
 
   // List View Controls
   const [searchTerm, setSearchTerm] = useState("");
@@ -177,24 +190,67 @@ export default function SalesInvoicePage() {
   // Print mode variant: "A" or "B"
   const [printVariant, setPrintVariant] = useState<"A" | "B">("A");
 
-  // Load Invoices and Parties
+  // Load Invoices, Parties, Firms & Rates
   const loadData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const { data: partyData } = await supabase.from("parties").select("*").order("name");
-      const pList: Party[] = partyData || [];
+      const [partyRes, firmRes, ratesRes, customRes, invRes, invItemsRes] = await Promise.all([
+        supabase.from("parties").select("*").order("name"),
+        supabase.from("firms").select("*").order("firm_name"),
+        supabase.from("rates").select("gauge_name, rate_amt"),
+        supabase.from("custom_po_rates").select("party_id, gauge_name, custom_rate, rate_amt"),
+        supabase.from("invoices").select("*").order("created_at", { ascending: false }),
+        supabase.from("invoice_items").select("*").order("sn"),
+      ]);
+
+      const pList: Party[] = partyRes.data || [];
       setParties(pList);
+      setFirmsList((firmRes.data || []) as DbFirm[]);
+
+      const rMap: Record<string, number> = {};
+      (ratesRes.data || []).forEach((r: any) => {
+        if (r.gauge_name) rMap[String(r.gauge_name).trim().toLowerCase()] = Number(r.rate_amt || 0);
+      });
+      setRatesByGauge(rMap);
+
+      const cMap: Record<string, Record<string, number>> = {};
+      (customRes.data || []).forEach((c: any) => {
+        if (!c.party_id || !c.gauge_name) return;
+        if (!cMap[c.party_id]) cMap[c.party_id] = {};
+        cMap[c.party_id][String(c.gauge_name).trim().toLowerCase()] = Number(c.custom_rate ?? c.rate_amt ?? 0);
+      });
+      setCustomRatesMap(cMap);
+
+      const itemsByInvoice: Record<string, InvoiceItemRow[]> = {};
+      if (!invItemsRes.error && invItemsRes.data) {
+        (invItemsRes.data as any[]).forEach((row, idx) => {
+          if (!row.invoice_id) return;
+          if (!itemsByInvoice[row.invoice_id]) itemsByInvoice[row.invoice_id] = [];
+          itemsByInvoice[row.invoice_id].push({
+            id: String(row.id),
+            sn: row.sn || idx + 1,
+            sys_iw_id: row.sys_iw_id || "",
+            gauge_name: row.gauge_name || "",
+            specification: row.specification || "",
+            identification: row.identification || "-",
+            dc_no: row.dc_no || "",
+            hsn: row.hsn || "998346",
+            qty: Number(row.qty || 1),
+            calib_rate: Number(row.calib_rate || 0),
+            repair_rate: Number(row.repair_rate || 0),
+            amount: Number(row.amount || 0),
+          });
+        });
+      } else if (invItemsRes.error && !isMissingSchemaError(invItemsRes.error)) {
+        console.warn("invoice_items load warning:", invItemsRes.error.message);
+      }
 
       const partyMap: Record<string, string> = {};
       pList.forEach(p => { partyMap[p.id] = p.name; });
 
-      const { data: invData, error: invErr } = await supabase
-        .from("invoices")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (invErr) throw invErr;
+      if (invRes.error) throw invRes.error;
+      const invData = invRes.data;
 
       const mapped: InvoiceRecord[] = (invData || []).map((r: any) => {
         let meta: any = {};
@@ -202,13 +258,14 @@ export default function SalesInvoicePage() {
           if (r.dc_ref && r.dc_ref.startsWith("{")) {
             meta = JSON.parse(r.dc_ref);
           }
-        } catch (e) {
+        } catch {
           meta = {};
         }
 
+        const normItems = itemsByInvoice[r.id];
         return {
           id: r.id,
-          sys_id: meta.sys_id || parseInt(r.invoice_no.split("/").pop() || "1448") || 1448,
+          sys_id: meta.sys_id || parseInt(r.invoice_no.split("/").pop() || "0") || 0,
           invoice_no: r.invoice_no,
           party_id: r.party_id,
           party_name: partyMap[r.party_id] || "Unknown Client",
@@ -220,7 +277,7 @@ export default function SalesInvoicePage() {
           created_at: r.created_at,
           order_no: meta.order_no || "-",
           order_date: meta.order_date || r.invoice_date,
-          billing_firm: meta.billing_firm || DEFAULT_FIRMS[0],
+          billing_firm: meta.billing_firm || (firmRes.data?.[0]?.firm_name ?? DEFAULT_FIRMS[0]),
           discount_calib_pct: meta.discount_calib_pct || 0,
           discount_repair_pct: meta.discount_repair_pct || 0,
           total_calib: meta.total_calib || r.amount || 0,
@@ -230,22 +287,9 @@ export default function SalesInvoicePage() {
           pf_amount: meta.pf_amount || 0,
           gross_amount: meta.gross_amount || r.total || 0,
           net_amount: meta.net_amount || r.total || 0,
-          items: Array.isArray(meta.items) && meta.items.length > 0 ? meta.items : [
-            {
-              id: "item-1",
-              sn: 1,
-              sys_iw_id: "193715",
-              gauge_name: "Lever Dial",
-              specification: "0 TO 0.8 0",
-              identification: "-",
-              dc_no: "106",
-              hsn: "998346",
-              qty: 1,
-              calib_rate: r.amount || 150,
-              repair_rate: 0,
-              amount: r.amount || 150,
-            }
-          ]
+          items: (normItems && normItems.length > 0)
+            ? normItems
+            : (Array.isArray(meta.items) ? meta.items : []),
         };
       });
 
@@ -353,7 +397,7 @@ export default function SalesInvoicePage() {
   // Pull items from Outward Challan if Outward No is entered
   const handleFetchOutwardGauges = async () => {
     if (!formOutwardNo) {
-      alert("Please enter an Outward No.");
+      swalWarning("Outward No Required", "Please enter an Outward Challan No. to load gauges.");
       return;
     }
 
@@ -365,23 +409,37 @@ export default function SalesInvoicePage() {
         .single();
 
       if (!disp) {
-        alert(`Outward Challan #${formOutwardNo} not found.`);
+        swalWarning("Challan Not Found", `Outward Challan #${formOutwardNo} was not found.`);
         return;
       }
 
-      // If party is not set, set party
+      // If party is not set, set party + auto-apply party discount
+      let dispPartyObj: Party | undefined;
       if (disp.party_id) {
-        const pObj = parties.find(p => p.id === disp.party_id);
-        if (pObj) setFormParty(pObj.name);
+        dispPartyObj = parties.find(p => p.id === disp.party_id);
+        if (dispPartyObj) {
+          setFormParty(dispPartyObj.name);
+          if (dispPartyObj.discount_rate && calibDiscountPct === 0) {
+            setCalibDiscountPct(Number(dispPartyObj.discount_rate) || 0);
+          }
+        }
       }
 
-      // Fetch items attached
+      // Fetch items attached from dispatch_items first, fallback to tracking_no JSON
       let itemIds: string[] = [];
-      try {
-        const parsed = JSON.parse(disp.tracking_no || "{}");
-        if (Array.isArray(parsed.item_ids)) itemIds = parsed.item_ids;
-      } catch (e) {
-        itemIds = [];
+      const { data: diRows, error: diErr } = await supabase
+        .from("dispatch_items")
+        .select("inward_item_id")
+        .eq("dispatch_id", disp.id);
+      if (!diErr && diRows && diRows.length > 0) {
+        itemIds = diRows.map((x: any) => x.inward_item_id);
+      } else {
+        try {
+          const parsed = JSON.parse(disp.tracking_no || "{}");
+          if (Array.isArray(parsed.item_ids)) itemIds = parsed.item_ids;
+        } catch {
+          itemIds = [];
+        }
       }
 
       if (itemIds.length > 0) {
@@ -391,25 +449,36 @@ export default function SalesInvoicePage() {
           .in("id", itemIds);
 
         if (gauges && gauges.length > 0) {
-          const loadedRows: InvoiceItemRow[] = gauges.map((g: any, idx: number) => ({
-            id: String(Math.random()),
-            sn: idx + 1,
-            sys_iw_id: g.inward_bills?.inward_no || "",
-            gauge_name: g.gauge_name || "",
-            specification: g.specification || (g.size ? `Range ${g.size} ${g.unit || "mm"}` : ""),
-            identification: g.identification_no || "-",
-            dc_no: g.inward_bills?.client_dc_no || disp.dc_no,
-            hsn: "998346",
-            qty: 1,
-            calib_rate: 150,
-            repair_rate: 0,
-            amount: 150,
-          }));
+          const partyCustom = disp.party_id ? (customRatesMap[disp.party_id] || {}) : {};
+          const loadedRows: InvoiceItemRow[] = gauges.map((g: any, idx: number) => {
+            const gKey = String(g.gauge_name || "").trim().toLowerCase();
+            const isPoParty = String(dispPartyObj?.rate_type || "").toLowerCase().includes("po");
+            const unitRate = (isPoParty && partyCustom[gKey] != null)
+              ? partyCustom[gKey]
+              : (partyCustom[gKey] ?? ratesByGauge[gKey] ?? 0);
+            const isRepair = String(g.process || "").toLowerCase() === "repair";
+            const calibRate = isRepair ? 0 : unitRate;
+            const repairRate = isRepair ? unitRate : 0;
+            return {
+              id: String(Math.random()),
+              sn: idx + 1,
+              sys_iw_id: g.inward_bills?.inward_no || "",
+              gauge_name: g.gauge_name || "",
+              specification: g.specification || (g.size ? `Range ${g.size} ${g.unit || "mm"}` : ""),
+              identification: g.identification_no || "-",
+              dc_no: g.inward_bills?.client_dc_no || disp.dc_no,
+              hsn: "998346",
+              qty: 1,
+              calib_rate: calibRate,
+              repair_rate: repairRate,
+              amount: calibRate + repairRate,
+            };
+          });
           setFormItems(loadedRows);
         }
       }
     } catch (err: any) {
-      alert("Error fetching outward challan: " + err.message);
+      swalError("Outward Fetch Failed", err.message);
     }
   };
 
@@ -491,22 +560,32 @@ export default function SalesInvoicePage() {
 
       setShowEditInfo(false);
       setEditInfoTarget(null);
+      swalToast("Invoice info updated");
       loadData();
     } catch (err: any) {
-      alert("Error saving edit info: " + err.message);
+      swalError("Update Failed", err.message);
     }
   };
 
   // Save New Invoice
   const handleSaveInvoice = async (andPrint: boolean) => {
     if (!formParty) {
-      alert("Please select a Client / Party Name.");
+      swalWarning("Party Required", "Please select a Client / Party Name.");
       return;
     }
 
     const matchedParty = parties.find(p => p.name === formParty || p.id === formParty);
     if (!matchedParty) {
-      alert("Selected party not recognized in database.");
+      swalWarning("Party Not Found", "Selected party not recognized in database.");
+      return;
+    }
+    if (!isValidPercent(calibDiscountPct) || !isValidPercent(repairDiscountPct) || !isValidPercent(pfPct)) {
+      swalWarning("Invalid Percentage", "Discount and P&F percentages must be between 0% and 100%.");
+      return;
+    }
+    const validLineItems = formItems.filter(it => it.gauge_name.trim() !== "");
+    if (validLineItems.length === 0) {
+      swalWarning("Line Items Required", "Please add at least one calibration or repair item before saving the invoice.");
       return;
     }
 
@@ -563,6 +642,26 @@ export default function SalesInvoicePage() {
       const { data, error } = await supabase.from("invoices").insert(newRecord).select().single();
       if (error) throw error;
 
+      if (data?.id && formItems.length > 0) {
+        const { error: iiErr } = await supabase.from("invoice_items").insert(
+          formItems.map((it, idx) => ({
+            invoice_id: data.id,
+            sn: it.sn || idx + 1,
+            sys_iw_id: it.sys_iw_id || null,
+            gauge_name: it.gauge_name,
+            specification: it.specification || null,
+            identification: it.identification || null,
+            dc_no: it.dc_no || null,
+            hsn: it.hsn || "998346",
+            qty: Number(it.qty || 1),
+            calib_rate: Number(it.calib_rate || 0),
+            repair_rate: Number(it.repair_rate || 0),
+            amount: Number(it.amount || 0),
+          }))
+        );
+        if (iiErr && !isMissingSchemaError(iiErr)) console.warn("invoice_items insert:", iiErr.message);
+      }
+
       const created: InvoiceRecord = {
         ...data,
         sys_id: nextSysId,
@@ -571,6 +670,7 @@ export default function SalesInvoicePage() {
       };
 
       setInvoices(prev => [created, ...prev]);
+      swalSuccess("Invoice Created", `Tax Invoice ${created.invoice_no} saved successfully.`);
 
       if (andPrint) {
         setSelectedInvoice(created);
@@ -579,7 +679,7 @@ export default function SalesInvoicePage() {
         setViewMode("list");
       }
     } catch (err: any) {
-      alert("Error saving invoice: " + err.message);
+      swalError("Save Failed", err.message);
     }
   };
 
@@ -626,6 +726,28 @@ export default function SalesInvoicePage() {
 
       if (error) throw error;
 
+      const { error: delIiErr } = await supabase.from("invoice_items").delete().eq("invoice_id", selectedInvoice.id);
+      if (!delIiErr && formItems.length > 0) {
+        await supabase.from("invoice_items").insert(
+          formItems.map((it, idx) => ({
+            invoice_id: selectedInvoice.id,
+            sn: it.sn || idx + 1,
+            sys_iw_id: it.sys_iw_id || null,
+            gauge_name: it.gauge_name,
+            specification: it.specification || null,
+            identification: it.identification || null,
+            dc_no: it.dc_no || null,
+            hsn: it.hsn || "998346",
+            qty: Number(it.qty || 1),
+            calib_rate: Number(it.calib_rate || 0),
+            repair_rate: Number(it.repair_rate || 0),
+            amount: Number(it.amount || 0),
+          }))
+        );
+      } else if (delIiErr && !isMissingSchemaError(delIiErr)) {
+        console.warn("invoice_items update:", delIiErr.message);
+      }
+
       const updated: InvoiceRecord = {
         ...selectedInvoice,
         party_id: partyId,
@@ -638,6 +760,7 @@ export default function SalesInvoicePage() {
       };
 
       setInvoices(prev => prev.map(inv => (inv.id === updated.id ? updated : inv)));
+      swalToast(`Invoice ${updated.invoice_no} updated`);
 
       if (andPrint) {
         setSelectedInvoice(updated);
@@ -646,12 +769,14 @@ export default function SalesInvoicePage() {
         setViewMode("list");
       }
     } catch (err: any) {
-      alert("Error updating invoice: " + err.message);
+      swalError("Update Failed", err.message);
     }
   };
 
   // Filtered invoices for Data Table
   const filteredInvoices = useMemo(() => {
+    const fromIso = filterFrom ? parseDMYtoYMD(filterFrom) : "";
+    const toIso = filterTo ? parseDMYtoYMD(filterTo) : "";
     return invoices.filter(inv => {
       const q = searchTerm.toLowerCase();
       const matchSearch =
@@ -662,14 +787,19 @@ export default function SalesInvoicePage() {
 
       if (!matchSearch) return false;
 
-      // Bottom card filter
+      if (filterFirm && inv.billing_firm !== filterFirm) {
+        return false;
+      }
       if (filterParty !== "ALL" && inv.party_name !== filterParty && inv.party_id !== filterParty) {
         return false;
       }
+      const invIso = (inv.invoice_date || "").slice(0, 10);
+      if (fromIso && fromIso.length === 10 && invIso && invIso < fromIso) return false;
+      if (toIso && toIso.length === 10 && invIso && invIso > toIso) return false;
 
       return true;
     });
-  }, [invoices, searchTerm, filterParty]);
+  }, [invoices, searchTerm, filterFirm, filterParty, filterFrom, filterTo]);
 
   const totalPages = Math.ceil(filteredInvoices.length / pageSize) || 1;
   const paginatedInvoices = useMemo(() => {
@@ -699,22 +829,9 @@ export default function SalesInvoicePage() {
   // VIEW 4: PRINT VIEW (Tax Invoice & Delivery Challan Bill)
   // ═════════════════════════════════════════════════════════════════════════════
   if (viewMode === "print" && selectedInvoice) {
-    const itemsToPrint = selectedInvoice.items.length > 0 ? selectedInvoice.items : [
-      {
-        id: "1",
-        sn: 1,
-        sys_iw_id: "193715",
-        gauge_name: "Lever Dial",
-        specification: "0 TO 0.8 0",
-        identification: "-",
-        dc_no: "106",
-        hsn: "998346",
-        qty: 1,
-        calib_rate: selectedInvoice.amount,
-        repair_rate: 0,
-        amount: selectedInvoice.amount,
-      }
-    ];
+    const itemsToPrint = selectedInvoice.items;
+    const isIgst = String(printPartyObj?.gst_type || "").toUpperCase() === "IGST";
+    const firmObj = firmsList.find(f => f.firm_name === selectedInvoice.billing_firm) || firmsList[0];
 
     return (
       <div>
@@ -769,13 +886,14 @@ export default function SalesInvoicePage() {
             {/* Header */}
             <div className="border-b-2 border-black pb-4 text-center">
               <h1 className="text-[17px] font-bold tracking-wide text-black">
-                {selectedInvoice.billing_firm || "VIKRAMADITYA METROLOGY CENTRE LLP."}
+                {firmObj?.firm_name || selectedInvoice.billing_firm || firmNames[0]}
               </h1>
               <p className="text-[11.5px] text-black mt-0.5">
-                Plot No, A-15/1 Near Ultratech, MIDC Shiroli (P), Tal. Hatkanagale, Dist Kolhapur. 416122. Maharashtra
+                {firmObj?.address || "Plot No, A-15/1 Near Ultratech, MIDC Shiroli (P), Tal. Hatkanagale, Dist Kolhapur. 416122. Maharashtra"}
               </p>
               <p className="text-[11.5px] text-black">
-                Contact: 9503601616 / 7262831818 | Email: vikramadityametrologycenter@gmail.com
+                Contact: {firmObj?.contact || firmObj?.phone || "9503601616 / 7262831818"} | Email: {firmObj?.email || "vikramadityametrologycenter@gmail.com"}
+                {(firmObj?.gstin || firmObj?.gst_no) ? ` | GSTIN: ${firmObj?.gstin || firmObj?.gst_no}` : ""}
               </p>
               <div className="mt-2 inline-block px-4 py-0.5 border border-black font-bold text-[13px] uppercase">
                 {printVariant === "B" ? "DELIVERY CHALLAN & BILL" : "TAX INVOICE"}
@@ -841,17 +959,24 @@ export default function SalesInvoicePage() {
                     <td className="py-1.5 px-3 text-right font-mono font-semibold">{selectedInvoice.amount.toFixed(2)}</td>
                   </tr>
 
-                  {/* CGST */}
-                  <tr className="border-b border-black">
-                    <td colSpan={5} className="border-r border-black py-1 px-3 text-right text-[11px]">CGST @ 9%</td>
-                    <td className="py-1 px-3 text-right font-mono text-[11px]">{(selectedInvoice.gst_amount / 2).toFixed(2)}</td>
-                  </tr>
-
-                  {/* SGST */}
-                  <tr className="border-b border-black">
-                    <td colSpan={5} className="border-r border-black py-1 px-3 text-right text-[11px]">SGST @ 9%</td>
-                    <td className="py-1 px-3 text-right font-mono text-[11px]">{(selectedInvoice.gst_amount / 2).toFixed(2)}</td>
-                  </tr>
+                  {/* GST Breakup (IGST vs CGST+SGST from Party profile) */}
+                  {isIgst ? (
+                    <tr className="border-b border-black">
+                      <td colSpan={5} className="border-r border-black py-1 px-3 text-right text-[11px]">IGST @ 18%</td>
+                      <td className="py-1 px-3 text-right font-mono text-[11px]">{selectedInvoice.gst_amount.toFixed(2)}</td>
+                    </tr>
+                  ) : (
+                    <>
+                      <tr className="border-b border-black">
+                        <td colSpan={5} className="border-r border-black py-1 px-3 text-right text-[11px]">CGST @ 9%</td>
+                        <td className="py-1 px-3 text-right font-mono text-[11px]">{(selectedInvoice.gst_amount / 2).toFixed(2)}</td>
+                      </tr>
+                      <tr className="border-b border-black">
+                        <td colSpan={5} className="border-r border-black py-1 px-3 text-right text-[11px]">SGST @ 9%</td>
+                        <td className="py-1 px-3 text-right font-mono text-[11px]">{(selectedInvoice.gst_amount / 2).toFixed(2)}</td>
+                      </tr>
+                    </>
+                  )}
 
                   {/* Net Amount */}
                   <tr className="border-b border-black font-bold bg-gray-50/50">
@@ -935,7 +1060,7 @@ export default function SalesInvoicePage() {
                 <CustomSelect
                   value={formBillingFirm}
                   onChange={setFormBillingFirm}
-                  options={DEFAULT_FIRMS}
+                  options={firmNames}
                   placeholder="Select Billing Firm"
                 />
               </div>
@@ -960,7 +1085,11 @@ export default function SalesInvoicePage() {
               <div className="md:col-span-3 relative z-30">
                 <ComboSelect
                   value={formParty}
-                  onChange={setFormParty}
+                  onChange={(name) => {
+                    setFormParty(name);
+                    const p = parties.find(x => x.name === name);
+                    if (p && p.discount_rate != null) setCalibDiscountPct(Number(p.discount_rate) || 0);
+                  }}
                   options={["", ...parties.map(p => p.name)]}
                   placeholder="Select an Option"
                 />
@@ -1696,8 +1825,8 @@ export default function SalesInvoicePage() {
             <div className="md:col-span-3">
               <CustomSelect
                 value={filterFirm}
-                onChange={setFilterFirm}
-                options={["", ...DEFAULT_FIRMS]}
+                onChange={v => { setFilterFirm(v); setCurrentPage(1); }}
+                options={["", ...firmNames]}
                 placeholder="Select Billing Firm"
               />
             </div>

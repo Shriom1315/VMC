@@ -1,6 +1,9 @@
 import { motion } from "motion/react";
 import { MapPin, Phone, Mail, Clock, Send, AlertCircle, CheckCircle2 } from "lucide-react";
 import React, { useState } from "react";
+import { escapeHtml } from "../lib/emailService";
+import { isValidEmail, isValidPhone } from "../lib/validators";
+import { swalError, swalSuccess, swalWarning } from "../lib/sweetAlert";
 
 export default function ContactPage() {
   const [name, setName]         = useState("");
@@ -27,24 +30,38 @@ export default function ContactPage() {
 
     // Client-side validations
     const cleanEmail = email.trim();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) {
-      setErrorMsg("Please enter a valid email address.");
+    if (!isValidEmail(cleanEmail)) {
+      const msg = "Please enter a valid email address.";
+      setErrorMsg(msg);
+      swalWarning("Invalid Email", msg);
+      return;
+    }
+
+    if (phone.trim() && !isValidPhone(phone)) {
+      const msg = "Please enter a valid 10–15 digit phone number.";
+      setErrorMsg(msg);
+      swalWarning("Invalid Phone Number", msg);
       return;
     }
 
     if (name.trim().length < 2) {
-      setErrorMsg("Please enter your full name.");
+      const msg = "Please enter your full name (minimum 2 characters).";
+      setErrorMsg(msg);
+      swalWarning("Name Required", msg);
       return;
     }
 
     if (subject.trim().length < 3) {
-      setErrorMsg("Please enter a descriptive subject.");
+      const msg = "Please enter a descriptive subject (minimum 3 characters).";
+      setErrorMsg(msg);
+      swalWarning("Subject Required", msg);
       return;
     }
 
     if (message.trim().length < 10) {
-      setErrorMsg("Please write a message with at least 10 characters.");
+      const msg = "Please write a message with at least 10 characters.";
+      setErrorMsg(msg);
+      swalWarning("Message Too Short", msg);
       return;
     }
 
@@ -56,16 +73,17 @@ export default function ContactPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           to: "kiranpatil24586@gmail.com",
+          isContactInquiry: true,
           subject: `Website Enquiry from ${name}: ${subject}`,
           html: `
             <h2>New Website Enquiry - Vikramaditya Metrology</h2>
-            <p><strong>Name:</strong> ${name}</p>
-            <p><strong>Email:</strong> ${email}</p>
-            <p><strong>Phone:</strong> ${phone || "Not provided"}</p>
-            <p><strong>Subject:</strong> ${subject}</p>
+            <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+            <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+            <p><strong>Phone:</strong> ${escapeHtml(phone || "Not provided")}</p>
+            <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
             <hr />
             <p><strong>Message:</strong></p>
-            <p>${message.replace(/\n/g, "<br/>")}</p>
+            <p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>
           `,
         }),
       });
@@ -82,8 +100,11 @@ export default function ContactPage() {
       }
 
       setSent(true);
+      swalSuccess("Enquiry Submitted", "Thank you for contacting Vikramaditya Metrology Centre. Our team will respond shortly.");
     } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred while sending your message.");
+      const msg = err.message || "An unexpected error occurred while sending your message.";
+      setErrorMsg(msg);
+      swalError("Submission Failed", msg);
     } finally {
       setSubmitting(false);
     }

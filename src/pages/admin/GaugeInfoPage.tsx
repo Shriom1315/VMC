@@ -9,6 +9,7 @@ import {
 import { supabase } from "../../lib/supabase";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 import CustomSelect from "../../components/CustomSelect";
+import { swalConfirmDelete, swalError, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 interface Gauge {
   id: string;
@@ -206,7 +207,7 @@ export default function GaugeInfoPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!gaugeName.trim()) {
-      alert("Please enter Gauge Name");
+      swalWarning("Gauge Name Required", "Please enter a valid Gauge / Instrument Name.");
       return;
     }
 
@@ -233,28 +234,31 @@ export default function GaugeInfoPage() {
           .eq("id", editingId);
 
         if (error) throw error;
+        swalToast("Gauge master updated");
         handleCloseForm();
       } else {
         const { error } = await supabase.from("gauges").insert(payload);
         if (error) throw error;
+        swalToast("New gauge added");
         handleCloseForm();
       }
 
       fetchGauges();
     } catch (err: any) {
-      alert("Error saving gauge: " + err.message);
+      swalError("Save Failed", err.message);
     }
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete gauge "${name}"?`)) return;
+    if (!(await swalConfirmDelete(`Gauge "${name}"`))) return;
     try {
       const { error } = await supabase.from("gauges").delete().eq("id", id);
       if (error) throw error;
       if (editingId === id) handleCloseForm();
+      swalToast(`Deleted "${name}"`, "info");
       fetchGauges();
     } catch (err: any) {
-      alert("Error deleting gauge: " + err.message);
+      swalError("Delete Failed", err.message);
     }
   };
 

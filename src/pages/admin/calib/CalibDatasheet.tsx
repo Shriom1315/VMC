@@ -107,7 +107,7 @@ export default function CalibDatasheet({ job }: Props) {
             <td className={`${cell} w-1/3 align-top`}>
               <div>Ref. IS Std : {job.refIsStd}</div>
               <div className="mt-2">Calibration Method Use</div>
-              <div>Tolerance Method</div>
+              <div>{job.calibMethodUse || "Tolerance Method"}</div>
             </td>
             <td className={`${cell} w-2/3 align-top`}>
               <div className="font-bold">Standard / Equipment use for calibration</div>
@@ -173,8 +173,7 @@ export default function CalibDatasheet({ job }: Props) {
               <td className={`${cell} text-center font-bold`}>{r.avg.toFixed(3)}</td>
               {i === 0 && (
                 <td className={`${cell} text-center`} rowSpan={goResults.length + noGoResults.length + 2}>
-                  {/* std dev placeholder */}
-                  <div className="mt-8">0.0000</div>
+                  <div className="mt-8 font-mono">{job.typeAReadings.stdDev.toFixed(4)}</div>
                 </td>
               )}
             </tr>
@@ -204,6 +203,34 @@ export default function CalibDatasheet({ job }: Props) {
           </tr>
         </tbody>
       </table>
+
+      {/* Optional dimensional observation readings if recorded */}
+      {job.obsRows && job.obsRows.length > 0 && job.obsRows.some(r => r.dim || r.actual || r.r1) && (
+        <table className="w-full border-collapse mb-2">
+          <thead>
+            <tr>
+              <td className={hcell}>Measured Dim ({job.unit || "mm"})</td>
+              <td className={hcell}>R1</td>
+              <td className={hcell}>R2</td>
+              <td className={hcell}>R3</td>
+              <td className={hcell}>Actual ({job.unit || "mm"})</td>
+              <td className={hcell}>Error (μm)</td>
+            </tr>
+          </thead>
+          <tbody>
+            {job.obsRows.filter(r => r.dim || r.actual || r.r1).map((r, i) => (
+              <tr key={i}>
+                <td className={`${cell} text-center`}>{r.dim}</td>
+                <td className={`${cell} text-center`}>{r.r1 || "-"}</td>
+                <td className={`${cell} text-center`}>{r.r2 || "-"}</td>
+                <td className={`${cell} text-center`}>{r.r3 || "-"}</td>
+                <td className={`${cell} text-center font-bold`}>{r.actual || "-"}</td>
+                <td className={`${cell} text-center font-bold`}>{r.error || "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {/* Std dev note */}
       <table className="w-full border-collapse mb-1">

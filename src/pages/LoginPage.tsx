@@ -3,6 +3,8 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { isValidEmail } from "../lib/validators";
+import { swalError, swalToast, swalWarning } from "../lib/sweetAlert";
 
 export default function LoginPage() {
   const { login, isAuthenticated, loading } = useAuth();
@@ -26,12 +28,27 @@ export default function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!isValidEmail(email)) {
+      const msg = "Please enter a valid email address.";
+      setError(msg);
+      swalWarning("Invalid Email", msg);
+      return;
+    }
+    if (password.length < 4) {
+      const msg = "Please enter your password (at least 4 characters).";
+      setError(msg);
+      swalWarning("Invalid Password", msg);
+      return;
+    }
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
+      swalToast("Signed in successfully");
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.message || "Invalid email or password.");
+      const msg = err.message || "Invalid email or password.";
+      setError(msg);
+      swalError("Sign In Failed", msg);
     } finally {
       setSubmitting(false);
     }

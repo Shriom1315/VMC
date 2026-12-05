@@ -9,7 +9,8 @@ import {
   Search,
   ExternalLink,
 } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { supabase, isMissingSchemaError } from "../../lib/supabase";
+import { swalConfirmDelete, swalError, swalToast, swalWarning } from "../../lib/sweetAlert";
 import ComboSelect from "../../components/ComboSelect";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
@@ -118,8 +119,9 @@ export default function DispatchPage() {
   // Core Data
   const [parties, setParties] = useState<Party[]>([]);
   const [dispatches, setDispatches] = useState<DispatchRecord[]>([]);
+  const [dispatchItemsMap, setDispatchItemsMap] = useState<Record<string, string[]>>({});
   const [inwardItems, setInwardItems] = useState<InwardItem[]>([]);
-  const [fallbackJobId, setFallbackJobId] = useState<string>("bdebd555-cceb-4ad9-81bb-ac19c2235204");
+  const [firstJobId, setFirstJobId] = useState<string | null>(null);
 
   // Selection
   const [currentDispatch, setCurrentDispatch] = useState<DispatchRecord | null>(null);
@@ -138,6 +140,7 @@ export default function DispatchPage() {
 
   // Detail View State
   const [detailSearchOutward, setDetailSearchOutward] = useState("");
+  const [detailPageSize, setDetailPageSize] = useState(10);
   const [detailSearchInward, setDetailSearchInward] = useState("");
   const [showAllInward, setShowAllInward] = useState(false);
 
@@ -185,10 +188,26 @@ export default function DispatchPage() {
       if (itemErr) throw itemErr;
       setInwardItems(itemData || []);
 
-      // 4. Calib job fallback
-      const { data: jobData } = await supabase.from("calib_jobs").select("id").limit(1);
-      if (jobData && jobData[0]) {
-        setFallbackJobId(jobData[0].id);
+      // 4. Normalized dispatch_items (if migrated) + calib_jobs fallback for legacy FK
+      const [diRes, jobRes] = await Promise.all([
+        supabase.from("dispatch_items").select("dispatch_id, inward_item_id"),
+        supabase.from("calib_jobs").select("id").limit(1),
+      ]);
+      if (!diRes.error && diRes.data) {
+        const diMap: Record<string, string[]> = {};
+        (diRes.data as any[]).forEach(r => {
+          if (!r.dispatch_id || !r.inward_item_id) return;
+          if (!diMap[r.dispatch_id]) diMap[r.dispatch_id] = [];
+          diMap[r.dispatch_id].push(r.inward_item_id);
+        });
+        setDispatchItemsMap(diMap);
+      } else if (diRes.error && !isMissingSchemaError(diRes.error)) {
+        console.warn("dispatch_items load warning:", diRes.error.message);
+      }
+      if (jobRes.data && jobRes.data[0]) {
+        setFirstJobId(jobRes.data[0].id);
+      } else {
+        setFirstJobId(null);
       }
     } catch (err: any) {
       console.error("Error loading outward data:", err);
@@ -214,7 +233,11 @@ export default function DispatchPage() {
   const handleCreateChalan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formClient) {
-      alert("Please select a Client Name");
+      swalWarning("Client Required", "Please select a Client Name before creating an outward challan.");
+      return;
+    }
+    if (!formDate) {
+      swalWarning("Outward Date Required", "Please enter a valid Outward Date.");
       return;
     }
 
@@ -235,9 +258,8 @@ export default function DispatchPage() {
       const nextDcNo = String(maxId + 1);
       const isoDate = parseDMYtoYMD(formDate);
 
-      const newRecord = {
+      const newRecord: Record<string, any> = {
         dc_no: nextDcNo,
-        job_id: fallbackJobId,
         party_id: partyId,
         dispatch_date: isoDate,
         courier: formTransport || "-",
@@ -245,6 +267,9 @@ export default function DispatchPage() {
         tracking_no: JSON.stringify({ item_ids: [] }),
         status: "dispatched"
       };
+      if (firstJobId) {
+        newRecord.job_id = firstJobId;
+      }
 
       const { data, error } = await supabase.from("dispatches").insert(newRecord).select().single();
       if (error) throw error;
@@ -266,17 +291,20 @@ export default function DispatchPage() {
     }
   };
 
-  // Helper to extract item IDs attached to current dispatch
+  // Helper to extract item IDs attached to current dispatch (normalized dispatch_items first, tracking_no JSON fallback)
   const currentItemIds = useMemo<string[]>(() => {
-    if (!currentDispatch || !currentDispatch.tracking_no) return [];
+    if (!currentDispatch) return [];
+    const normalized = dispatchItemsMap[currentDispatch.id];
+    if (Array.isArray(normalized) && normalized.length > 0) return normalized;
+    if (!currentDispatch.tracking_no) return [];
     try {
       const parsed = JSON.parse(currentDispatch.tracking_no);
       if (Array.isArray(parsed.item_ids)) return parsed.item_ids;
-    } catch (e) {
-      // fallback
+    } catch {
+      // ignore non-JSON tracking strings
     }
     return [];
-  }, [currentDispatch]);
+  }, [currentDispatch, dispatchItemsMap]);
 
   // Outward items attached to current challan
   const outwardItemsForChalan = useMemo<InwardItem[]>(() => {
@@ -303,11 +331,21 @@ export default function DispatchPage() {
   // Add an item to current challan
   const handleAddItem = async (itemId: string) => {
     if (!currentDispatch) return;
-    const newIds = [...currentItemIds, itemId];
+    const newIds = Array.from(new Set([...currentItemIds, itemId]));
     const itemToAdd = inwardItems.find(i => i.id === itemId);
     const names = [currentDispatch.instruments, itemToAdd?.gauge_name].filter(Boolean).join(", ");
 
     try {
+      const { error: diErr } = await supabase
+        .from("dispatch_items")
+        .upsert({
+          dispatch_id: currentDispatch.id,
+          inward_item_id: itemId,
+        }, { onConflict: "dispatch_id,inward_item_id" });
+      if (diErr && !isMissingSchemaError(diErr)) {
+        throw diErr;
+      }
+
       const newTracking = JSON.stringify({ item_ids: newIds });
       const { error } = await supabase
         .from("dispatches")
@@ -319,16 +357,17 @@ export default function DispatchPage() {
 
       if (error) throw error;
 
-      // Update local state
       const updated = {
         ...currentDispatch,
         tracking_no: newTracking,
         instruments: names
       };
+      setDispatchItemsMap(prev => ({ ...prev, [currentDispatch.id]: newIds }));
       setCurrentDispatch(updated);
       setDispatches(prev => prev.map(d => (d.id === updated.id ? updated : d)));
+      swalToast("Item added to outward challan");
     } catch (err: any) {
-      alert("Error adding item: " + err.message);
+      swalError("Add Item Failed", err.message);
     }
   };
 
@@ -337,6 +376,15 @@ export default function DispatchPage() {
     if (!currentDispatch) return;
     const newIds = currentItemIds.filter(id => id !== itemId);
     try {
+      const { error: diErr } = await supabase
+        .from("dispatch_items")
+        .delete()
+        .eq("dispatch_id", currentDispatch.id)
+        .eq("inward_item_id", itemId);
+      if (diErr && !isMissingSchemaError(diErr)) {
+        throw diErr;
+      }
+
       const newTracking = JSON.stringify({ item_ids: newIds });
       const { error } = await supabase
         .from("dispatches")
@@ -345,54 +393,30 @@ export default function DispatchPage() {
 
       if (error) throw error;
 
-      // Update local state
       const updated = {
         ...currentDispatch,
         tracking_no: newTracking
       };
+      setDispatchItemsMap(prev => ({ ...prev, [currentDispatch.id]: newIds }));
       setCurrentDispatch(updated);
       setDispatches(prev => prev.map(d => (d.id === updated.id ? updated : d)));
+      swalToast("Item removed from outward challan", "info");
     } catch (err: any) {
-      alert("Error removing item: " + err.message);
+      swalError("Remove Item Failed", err.message);
     }
   };
 
-  // Quick Seed / Create sample inward items for this client if none exist
-  const handleCreateSampleInward = async () => {
-    if (!currentDispatch) return;
+  const handleDeleteDispatch = async (disp: DispatchRecord) => {
+    if (!(await swalConfirmDelete(`Outward Challan #${disp.dc_no}`))) return;
     try {
-      const nextBillNo = String(Math.floor(193700 + Math.random() * 100));
-      const { data: bill, error: bErr } = await supabase.from("inward_bills").insert({
-        inward_no: nextBillNo,
-        party_id: currentDispatch.party_id,
-        client_dc_no: `DC/${Math.floor(1000 + Math.random() * 9000)}`,
-        client_dc_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
-        inward_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
-        receive_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
-        commit_date: currentDispatch.dispatch_date || new Date().toISOString().split("T")[0],
-        calib_method: "Lab Method",
-        method_of_reporting: "Lab Format",
-        mode_of_collection: "By Hand",
-        mode_of_dispatch: "By Hand"
-      }).select().single();
-      if (bErr) throw bErr;
-
-      const nextLabId = `2610${Math.floor(3000 + Math.random() * 900)}`;
-      const { data: item, error: iErr } = await supabase.from("inward_items").insert({
-        inward_bill_id: bill.id,
-        lab_id: nextLabId,
-        gauge_name: "Plain Plug Gauge",
-        identification_no: `ID-${Math.floor(100 + Math.random() * 900)}`,
-        manu_sr_no: `SR-${Math.floor(1000 + Math.random() * 9000)}`,
-        process: "Calibration",
-        calib_under: "NABL",
-        specification: "Range 0 to 25 mm, LC: 0.001 mm"
-      }).select("*, inward_bills(*)").single();
-      if (iErr) throw iErr;
-
-      setInwardItems(prev => [item, ...prev]);
+      const { error: diErr } = await supabase.from("dispatch_items").delete().eq("dispatch_id", disp.id);
+      if (diErr && !isMissingSchemaError(diErr)) throw diErr;
+      const { error } = await supabase.from("dispatches").delete().eq("id", disp.id);
+      if (error) throw error;
+      setDispatches(prev => prev.filter(d => d.id !== disp.id));
+      swalToast(`Outward Challan #${disp.dc_no} deleted`, "info");
     } catch (err: any) {
-      alert("Error creating sample inward item: " + err.message);
+      swalError("Delete Failed", err.message);
     }
   };
 
@@ -716,10 +740,14 @@ export default function DispatchPage() {
           <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-subtle border-b border-border text-xs">
             <div className="flex items-center gap-2">
               <span className="text-text-secondary">Show</span>
-              <select className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs">
-                <option>10</option>
-                <option>25</option>
-                <option>50</option>
+              <select
+                value={detailPageSize}
+                onChange={e => setDetailPageSize(Number(e.target.value))}
+                className="border border-gray-300 rounded px-2 py-1 bg-white text-text-primary text-xs"
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
               </select>
               <span className="text-text-secondary">entries</span>
             </div>
@@ -758,7 +786,7 @@ export default function DispatchPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredOutwardItems.map((item, idx) => (
+                  filteredOutwardItems.slice(0, detailPageSize).map((item, idx) => (
                     <tr key={item.id} className="hover:bg-surface-subtle transition-colors">
                       <td className="px-4 py-3 border-r border-border text-center font-medium text-text-secondary">
                         {idx + 1}
@@ -865,13 +893,7 @@ export default function DispatchPage() {
                 {filteredInwardItems.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-text-muted">
-                      <p className="mb-2">No pending inwarded items found for this client.</p>
-                      <button
-                        onClick={handleCreateSampleInward}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold rounded transition-colors shadow-sm"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Quick Add Inwarded Item for Testing
-                      </button>
+                      <p>No pending inwarded items found for this client.</p>
                     </td>
                   </tr>
                 ) : (
@@ -1121,6 +1143,12 @@ export default function DispatchPage() {
                           className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-[11px] font-semibold py-1 px-3 rounded transition-colors shadow-sm"
                         >
                           Print
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDispatch(d)}
+                          className="border border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-semibold py-1 px-2.5 rounded transition-colors"
+                        >
+                          Delete
                         </button>
                       </div>
                     </td>

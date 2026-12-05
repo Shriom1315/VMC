@@ -13,7 +13,8 @@ import {
   Printer,
   ChevronDown,
 } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { supabase, isMissingSchemaError } from "../../lib/supabase";
+import { swalConfirmDelete, swalToast } from "../../lib/sweetAlert";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
 
@@ -168,12 +169,27 @@ export default function InstrumentRepairPage() {
   const fetchRecords = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("instrument_repairs")
-        .select("*")
-        .order("created_at", { ascending: true });
+      const [{ data, error }, partsRes] = await Promise.all([
+        supabase.from("instrument_repairs").select("*").order("created_at", { ascending: true }),
+        supabase.from("instrument_repair_parts").select("*"),
+      ]);
 
       if (error) throw error;
+
+      const partsByRepairId: Record<string, RepairPartItem[]> = {};
+      if (!partsRes.error && partsRes.data) {
+        (partsRes.data as any[]).forEach(pr => {
+          if (!pr.repair_id) return;
+          if (!partsByRepairId[pr.repair_id]) partsByRepairId[pr.repair_id] = [];
+          partsByRepairId[pr.repair_id].push({
+            description: pr.part_description || "",
+            rate: pr.rate != null ? String(pr.rate) : "",
+            makeOther: pr.make_other || "",
+          });
+        });
+      } else if (partsRes.error && !isMissingSchemaError(partsRes.error)) {
+        console.warn("instrument_repair_parts warning:", partsRes.error.message);
+      }
 
       const mapped: RepairInstrumentRecord[] = (data || []).map((row: any, idx: number) => {
         let parsedFault: any = {};
@@ -207,7 +223,9 @@ export default function InstrumentRepairPage() {
           rangeTo: parsedFault.range_to ?? "",
           leastCount: parsedFault.least_count ?? "",
           otherInfo: parsedFault.other_info ?? row.remark ?? "-",
-          parts: parsedParts.length > 0 ? parsedParts : [
+          parts: partsByRepairId[row.id]?.length
+            ? partsByRepairId[row.id]
+            : parsedParts.length > 0 ? parsedParts : [
             {
               description: row.fault_description || "",
               rate: String(row.cost || ""),
@@ -318,8 +336,20 @@ export default function InstrumentRepairPage() {
         remark: otherInfo.trim(),
       };
 
-      const { error } = await supabase.from("instrument_repairs").insert([payload]);
+      const { data: insRow, error } = await supabase.from("instrument_repairs").insert([payload]).select("id").single();
       if (error) throw error;
+
+      if (insRow?.id && parts.length > 0) {
+        const { error: pErr } = await supabase.from("instrument_repair_parts").insert(
+          parts.filter(p => p.description.trim()).map(p => ({
+            repair_id: insRow.id,
+            part_description: p.description.trim(),
+            rate: parseFloat(p.rate) || 0,
+            make_other: p.makeOther.trim() || null,
+          }))
+        );
+        if (pErr && !isMissingSchemaError(pErr)) console.warn("instrument_repair_parts insert:", pErr.message);
+      }
 
       showNotification("success", "Repair instrument record saved successfully!");
       resetForm();
@@ -364,6 +394,20 @@ export default function InstrumentRepairPage() {
 
       if (error) throw error;
 
+      const { error: delErr } = await supabase.from("instrument_repair_parts").delete().eq("repair_id", editingId);
+      if (!delErr && parts.length > 0) {
+        await supabase.from("instrument_repair_parts").insert(
+          parts.filter(p => p.description.trim()).map(p => ({
+            repair_id: editingId,
+            part_description: p.description.trim(),
+            rate: parseFloat(p.rate) || 0,
+            make_other: p.makeOther.trim() || null,
+          }))
+        );
+      } else if (delErr && !isMissingSchemaError(delErr)) {
+        console.warn("instrument_repair_parts update:", delErr.message);
+      }
+
       showNotification("success", "Repair instrument record updated successfully!");
       resetForm();
       setFormMode(null);
@@ -376,7 +420,7 @@ export default function InstrumentRepairPage() {
 
   // ── Delete Record ────────────────────────────────────────────────────────────
   const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete repair record for "${name}"?`)) {
+    if (!(await swalConfirmDelete(`Repair record for "${name}"`))) {
       return;
     }
 
@@ -388,6 +432,7 @@ export default function InstrumentRepairPage() {
 
       if (error) throw error;
 
+      swalToast(`Record for "${name}" deleted`, "info");
       showNotification("success", `Record for "${name}" deleted successfully.`);
       if (editingId === id) {
         resetForm();

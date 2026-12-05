@@ -61,7 +61,10 @@
 
 // ─── Shared types ────────────────────────────────────────────────────────────
 
+export const INCH_TO_MM = 25.400000025908;
+
 export type GaugeKind = "plug" | "snap";
+export type GaugeUnit = "mm" | "inch";
 
 interface PlugEntry {
   grade: string;
@@ -153,9 +156,9 @@ const PLUG_TABLE: Record<string, PlugEntry[]> = {
     { grade:"IT9",  T:52,   halfH:2,    halfHs:1.25, Y:0,   Z:9,    at:0 },
     { grade:"IT10", T:84,   halfH:2,    halfHs:1.25, Y:0,   Z:9,    at:0 },
     { grade:"IT11", T:130,  halfH:4.5,  halfHs:3,    Y:0,   Z:19,   at:0 },
-    { grade:"IT12", T:210,  halfH:10.5, halfHs:6.5,  Y:0,   Z:36,   at:0 },
+    { grade:"IT12", T:210,  halfH:10.5, halfHs:6.5,  Y:0,   Z:19,   at:0 },
     { grade:"IT13", T:330,  halfH:10.5, halfHs:6.5,  Y:0,   Z:36,   at:0 },
-    { grade:"IT14", T:520,  halfH:10.5, halfHs:6.5,  Y:0,   Z:72,   at:0 },
+    { grade:"IT14", T:520,  halfH:10.5, halfHs:6.5,  Y:0,   Z:36,   at:0 },
     { grade:"IT15", T:840,  halfH:10.5, halfHs:6.5,  Y:0,   Z:72,   at:0 },
     { grade:"IT16", T:1300, halfH:10.5, halfHs:6.5,  Y:0,   Z:72,   at:0 },
   ],
@@ -167,9 +170,9 @@ const PLUG_TABLE: Record<string, PlugEntry[]> = {
     { grade:"IT9",  T:62,   halfH:2,    halfHs:1.25, Y:0,   Z:11,   at:0 },
     { grade:"IT10", T:100,  halfH:2,    halfHs:1.25, Y:0,   Z:11,   at:0 },
     { grade:"IT11", T:160,  halfH:5.5,  halfHs:3.5,  Y:0,   Z:22,   at:0 },
-    { grade:"IT12", T:250,  halfH:12.5, halfHs:8,    Y:0,   Z:42,   at:0 },
+    { grade:"IT12", T:250,  halfH:12.5, halfHs:8,    Y:0,   Z:22,   at:0 },
     { grade:"IT13", T:390,  halfH:12.5, halfHs:8,    Y:0,   Z:42,   at:0 },
-    { grade:"IT14", T:620,  halfH:12.5, halfHs:8,    Y:0,   Z:80,   at:0 },
+    { grade:"IT14", T:620,  halfH:12.5, halfHs:8,    Y:0,   Z:42,   at:0 },
     { grade:"IT15", T:1000, halfH:12.5, halfHs:8,    Y:0,   Z:80,   at:0 },
     { grade:"IT16", T:1600, halfH:12.5, halfHs:8,    Y:0,   Z:80,   at:0 },
   ],
@@ -181,9 +184,9 @@ const PLUG_TABLE: Record<string, PlugEntry[]> = {
     { grade:"IT9",  T:74,   halfH:2.5,  halfHs:1.5,  Y:0,   Z:13,   at:0 },
     { grade:"IT10", T:120,  halfH:2.5,  halfHs:1.5,  Y:0,   Z:13,   at:0 },
     { grade:"IT11", T:190,  halfH:6.5,  halfHs:4,    Y:0,   Z:25,   at:0 },
-    { grade:"IT12", T:300,  halfH:15,   halfHs:9.5,  Y:0,   Z:48,   at:0 },
+    { grade:"IT12", T:300,  halfH:15,   halfHs:9.5,  Y:0,   Z:25,   at:0 },
     { grade:"IT13", T:460,  halfH:15,   halfHs:9.5,  Y:0,   Z:48,   at:0 },
-    { grade:"IT14", T:740,  halfH:15,   halfHs:9.5,  Y:0,   Z:90,   at:0 },
+    { grade:"IT14", T:740,  halfH:15,   halfHs:9.5,  Y:0,   Z:48,   at:0 },
     { grade:"IT15", T:1200, halfH:15,   halfHs:9.5,  Y:0,   Z:90,   at:0 },
     { grade:"IT16", T:1900, halfH:15,   halfHs:9.5,  Y:0,   Z:90,   at:0 },
   ],
@@ -195,9 +198,9 @@ const PLUG_TABLE: Record<string, PlugEntry[]> = {
     { grade:"IT9",  T:87,   halfH:3,    halfHs:2,    Y:0,   Z:15,   at:0 },
     { grade:"IT10", T:140,  halfH:3,    halfHs:2,    Y:0,   Z:15,   at:0 },
     { grade:"IT11", T:220,  halfH:7.5,  halfHs:5,    Y:0,   Z:28,   at:0 },
-    { grade:"IT12", T:350,  halfH:17.5, halfHs:11,   Y:0,   Z:54,   at:0 },
+    { grade:"IT12", T:350,  halfH:17.5, halfHs:11,   Y:0,   Z:28,   at:0 },
     { grade:"IT13", T:540,  halfH:17.5, halfHs:11,   Y:0,   Z:54,   at:0 },
-    { grade:"IT14", T:870,  halfH:17.5, halfHs:11,   Y:0,   Z:100,  at:0 },
+    { grade:"IT14", T:870,  halfH:17.5, halfHs:11,   Y:0,   Z:54,   at:0 },
     { grade:"IT15", T:1400, halfH:17.5, halfHs:11,   Y:0,   Z:100,  at:0 },
     { grade:"IT16", T:2200, halfH:17.5, halfHs:11,   Y:0,   Z:100,  at:0 },
   ],
@@ -209,9 +212,9 @@ const PLUG_TABLE: Record<string, PlugEntry[]> = {
     { grade:"IT9",  T:100,  halfH:4,    halfHs:2.5,  Y:0,   Z:18,   at:0 },
     { grade:"IT10", T:160,  halfH:4,    halfHs:2.5,  Y:0,   Z:18,   at:0 },
     { grade:"IT11", T:250,  halfH:9,    halfHs:6,    Y:0,   Z:32,   at:0 },
-    { grade:"IT12", T:400,  halfH:20,   halfHs:12.5, Y:0,   Z:60,   at:0 },
+    { grade:"IT12", T:400,  halfH:20,   halfHs:12.5, Y:0,   Z:32,   at:0 },
     { grade:"IT13", T:630,  halfH:20,   halfHs:12.5, Y:0,   Z:60,   at:0 },
-    { grade:"IT14", T:1000, halfH:20,   halfHs:12.5, Y:0,   Z:110,  at:0 },
+    { grade:"IT14", T:1000, halfH:20,   halfHs:12.5, Y:0,   Z:60,   at:0 },
     { grade:"IT15", T:1600, halfH:20,   halfHs:12.5, Y:0,   Z:110,  at:0 },
     { grade:"IT16", T:2500, halfH:20,   halfHs:12.5, Y:0,   Z:110,  at:0 },
   ],
@@ -346,9 +349,9 @@ const SNAP_TABLE: Record<string, SnapEntry[]> = {
     { grade:"IT9",  T:52,   halfH1:3,    halfHp:1.25, Y1:0,  Z1:9,    at:0 },
     { grade:"IT10", T:84,   halfH1:3,    halfHp:1.25, Y1:0,  Z1:9,    at:0 },
     { grade:"IT11", T:130,  halfH1:4.5,  halfHp:1.25, Y1:0,  Z1:19,   at:0 },
-    { grade:"IT12", T:210,  halfH1:10.5, halfHp:2,    Y1:0,  Z1:36,   at:0 },
+    { grade:"IT12", T:210,  halfH1:10.5, halfHp:2,    Y1:0,  Z1:19,   at:0 },
     { grade:"IT13", T:330,  halfH1:10.5, halfHp:2,    Y1:0,  Z1:36,   at:0 },
-    { grade:"IT14", T:520,  halfH1:10.5, halfHp:2,    Y1:0,  Z1:72,   at:0 },
+    { grade:"IT14", T:520,  halfH1:10.5, halfHp:2,    Y1:0,  Z1:36,   at:0 },
     { grade:"IT15", T:840,  halfH1:10.5, halfHp:2,    Y1:0,  Z1:72,   at:0 },
     { grade:"IT16", T:1300, halfH1:10.5, halfHp:2,    Y1:0,  Z1:72,   at:0 },
   ],
@@ -361,9 +364,9 @@ const SNAP_TABLE: Record<string, SnapEntry[]> = {
     { grade:"IT9",  T:62,   halfH1:3.5,  halfHp:1.25, Y1:0,  Z1:11,   at:0 },
     { grade:"IT10", T:100,  halfH1:3.5,  halfHp:1.25, Y1:0,  Z1:11,   at:0 },
     { grade:"IT11", T:160,  halfH1:5.5,  halfHp:1.25, Y1:0,  Z1:22,   at:0 },
-    { grade:"IT12", T:250,  halfH1:12.5, halfHp:2,    Y1:0,  Z1:42,   at:0 },
+    { grade:"IT12", T:250,  halfH1:12.5, halfHp:2,    Y1:0,  Z1:22,   at:0 },
     { grade:"IT13", T:390,  halfH1:12.5, halfHp:2,    Y1:0,  Z1:42,   at:0 },
-    { grade:"IT14", T:620,  halfH1:12.5, halfHp:2,    Y1:0,  Z1:80,   at:0 },
+    { grade:"IT14", T:620,  halfH1:12.5, halfHp:2,    Y1:0,  Z1:42,   at:0 },
     { grade:"IT15", T:1000, halfH1:12.5, halfHp:2,    Y1:0,  Z1:80,   at:0 },
     { grade:"IT16", T:1600, halfH1:12.5, halfHp:2,    Y1:0,  Z1:80,   at:0 },
   ],
@@ -376,24 +379,24 @@ const SNAP_TABLE: Record<string, SnapEntry[]> = {
     { grade:"IT9",  T:74,   halfH1:4,    halfHp:1.5,  Y1:0,  Z1:13,   at:0 },
     { grade:"IT10", T:120,  halfH1:4,    halfHp:1.5,  Y1:0,  Z1:13,   at:0 },
     { grade:"IT11", T:190,  halfH1:6.5,  halfHp:1.5,  Y1:0,  Z1:25,   at:0 },
-    { grade:"IT12", T:300,  halfH1:15,   halfHp:2.5,  Y1:0,  Z1:48,   at:0 },
+    { grade:"IT12", T:300,  halfH1:15,   halfHp:2.5,  Y1:0,  Z1:25,   at:0 },
     { grade:"IT13", T:460,  halfH1:15,   halfHp:2.5,  Y1:0,  Z1:48,   at:0 },
-    { grade:"IT14", T:740,  halfH1:15,   halfHp:2.5,  Y1:0,  Z1:90,   at:0 },
+    { grade:"IT14", T:740,  halfH1:15,   halfHp:2.5,  Y1:0,  Z1:48,   at:0 },
     { grade:"IT15", T:1200, halfH1:15,   halfHp:2.5,  Y1:0,  Z1:90,   at:0 },
     { grade:"IT16", T:1900, halfH1:15,   halfHp:2.5,  Y1:0,  Z1:90,   at:0 },
   ],
   // Over 80 | Up to & incl. 120
   "80-120": [
-    { grade:"IT5",  T:15,   halfH1:2,    halfHp:1.25, Y1:3,  Z1:25,   at:0 }, // Z1=25 per sheet
+    { grade:"IT5",  T:15,   halfH1:2,    halfHp:1.25, Y1:3,  Z1:2.5,  at:0 },
     { grade:"IT6",  T:22,   halfH1:3,    halfHp:1.25, Y1:3,  Z1:5,    at:0 },
     { grade:"IT7",  T:35,   halfH1:3,    halfHp:1.25, Y1:4,  Z1:5,    at:0 },
     { grade:"IT8",  T:54,   halfH1:5,    halfHp:2,    Y1:6,  Z1:8,    at:0 },
     { grade:"IT9",  T:87,   halfH1:5,    halfHp:2,    Y1:0,  Z1:15,   at:0 },
     { grade:"IT10", T:140,  halfH1:5,    halfHp:2,    Y1:0,  Z1:15,   at:0 },
     { grade:"IT11", T:220,  halfH1:7.5,  halfHp:2,    Y1:0,  Z1:28,   at:0 },
-    { grade:"IT12", T:350,  halfH1:17.5, halfHp:3,    Y1:0,  Z1:54,   at:0 },
+    { grade:"IT12", T:350,  halfH1:17.5, halfHp:3,    Y1:0,  Z1:28,   at:0 },
     { grade:"IT13", T:540,  halfH1:17.5, halfHp:3,    Y1:0,  Z1:54,   at:0 },
-    { grade:"IT14", T:870,  halfH1:17.5, halfHp:3,    Y1:0,  Z1:100,  at:0 },
+    { grade:"IT14", T:870,  halfH1:17.5, halfHp:3,    Y1:0,  Z1:54,   at:0 },
     { grade:"IT15", T:1400, halfH1:17.5, halfHp:3,    Y1:0,  Z1:100,  at:0 },
     { grade:"IT16", T:2200, halfH1:17.5, halfHp:3,    Y1:0,  Z1:100,  at:0 },
   ],
@@ -406,9 +409,9 @@ const SNAP_TABLE: Record<string, SnapEntry[]> = {
     { grade:"IT9",  T:100,  halfH1:6,    halfHp:2.5,  Y1:0,  Z1:18,   at:0 },
     { grade:"IT10", T:160,  halfH1:6,    halfHp:2.5,  Y1:0,  Z1:18,   at:0 },
     { grade:"IT11", T:250,  halfH1:9,    halfHp:2.5,  Y1:0,  Z1:32,   at:0 },
-    { grade:"IT12", T:400,  halfH1:20,   halfHp:4,    Y1:0,  Z1:60,   at:0 },
+    { grade:"IT12", T:400,  halfH1:20,   halfHp:4,    Y1:0,  Z1:32,   at:0 },
     { grade:"IT13", T:630,  halfH1:20,   halfHp:4,    Y1:0,  Z1:60,   at:0 },
-    { grade:"IT14", T:1000, halfH1:20,   halfHp:4,    Y1:0,  Z1:110,  at:0 },
+    { grade:"IT14", T:1000, halfH1:20,   halfHp:4,    Y1:0,  Z1:60,   at:0 },
     { grade:"IT15", T:1600, halfH1:20,   halfHp:4,    Y1:0,  Z1:110,  at:0 },
     { grade:"IT16", T:2500, halfH1:20,   halfHp:4,    Y1:0,  Z1:110,  at:0 },
   ],
@@ -540,100 +543,91 @@ export interface CalcResult {
   };
 }
 
-// ─── Plug Gauge (Inside / Holes) ─────────────────────────────────────────────
+// ─── Plug Gauge (Inside / Holes — matches original odlimit.js) ───────────────
 
 /**
- * @param D   Nominal size in mm
- * @param UT  Upper tolerance in mm (e.g. +0.200)
- * @param LT  Lower tolerance in mm (e.g. -0.200)
+ * @param D    Nominal size (in `unit`, default mm)
+ * @param UT   Upper tolerance (in `unit`)
+ * @param LT   Lower tolerance (in `unit`)
+ * @param unit "mm" | "inch"
  */
-export function calcPlugGauge(D: number, UT: number, LT: number): CalcResult {
-  const K    = r4(D + LT);
-  const G    = r4(D + UT);
-  const T_mm = r4(G - K);
-  const T_um = Math.round(T_mm * 1000);
+export function calcPlugGauge(D: number, UT: number, LT: number, unit: GaugeUnit = "mm"): CalcResult {
+  const factor = unit === "inch" ? INCH_TO_MM : 1;
+  const K_raw  = D + LT;
+  const G_raw  = D + UT;
+  const K_mm   = K_raw * factor;
+  const G_mm   = G_raw * factor;
+  const T_mm   = G_mm - K_mm;
+  const T_um   = Math.round(T_mm * 1000 * 100) / 100;
 
-  const entry  = lookupPlugGrade(D, T_um);
-  const Z      = entry.Z      / 1000;
-  const halfH  = entry.halfH  / 1000;
-  const Y      = entry.Y      / 1000;
-  const at     = entry.at     / 1000;  // @ correction (0 for D ≤ 180)
+  const entry  = lookupPlugGrade(K_mm, T_um);
+  const Z      = entry.Z     / 1000;
+  const halfH  = entry.halfH / 1000;
+  const Y      = entry.Y     / 1000;
+  const at     = entry.at    / 1000;
 
-  const largeSize = D > 180;
-
-  // Go gauge
-  const goMax = r4(K + Z + halfH);
-  const goMin = r4(K + Z - halfH);
-  // Wear limit: K + Y (≤180 mm); K + Y + @ (>180 mm per sheet formula)
-  const wear = largeSize ? r4(K + Y + at) : r4(K + Y);
-
-  // No-Go gauge
-  // ≤180: G ± H/2
-  // >180: (G - @) ± H/2
-  const noGoBase = largeSize ? r4(G - at) : G;
-  const noGoMax  = r4(noGoBase + halfH);
-  const noGoMin  = r4(noGoBase - halfH);
+  // Matches original odlimit.js: Go = (K + Z) ± h2, Wear = K - Y + @, NoGo = (G - @) ± h2
+  const goMax_mm    = K_mm + Z + halfH;
+  const goMin_mm    = K_mm + Z - halfH;
+  const wear_mm     = K_mm - Y + at;
+  const noGoMax_mm  = G_mm - at + halfH;
+  const noGoMin_mm  = G_mm - at - halfH;
 
   return {
     kind: "plug",
-    K, G, T_mm, T_um,
+    K: r4(K_raw), G: r4(G_raw), T_mm: r4(T_mm), T_um,
     grade:      entry.grade,
     Z_um:       entry.Z,
     halfH_um:   entry.halfH,
     halfHs_um:  entry.halfHs,
     Y_um:       entry.Y,
     at_um:      entry.at,
-    go:   { basicSize: K, specLimitMax: goMax,   specLimitMin: goMin,   wearLimit: wear },
-    noGo: { basicSize: G, specLimitMax: noGoMax, specLimitMin: noGoMin },
+    go:   { basicSize: r4(K_raw), specLimitMax: r4(goMax_mm / factor),   specLimitMin: r4(goMin_mm / factor),   wearLimit: r4(wear_mm / factor) },
+    noGo: { basicSize: r4(G_raw), specLimitMax: r4(noGoMax_mm / factor), specLimitMin: r4(noGoMin_mm / factor) },
   };
 }
 
-// ─── Snap Gauge / Ring Gauge (Outside / Shaft) ────────────────────────────────
+// ─── Snap / Ring Gauge (Outside / Shaft — matches original idlimit.js) ────────
 
 /**
- * @param D   Nominal size in mm
- * @param UT  Upper tolerance in mm (e.g. +0.350)  → G = D + UT  (higher limit)
- * @param LT  Lower tolerance in mm (e.g. -0.350)  → K = D + LT  (lower limit)
+ * @param D    Nominal size (in `unit`, default mm)
+ * @param UT   Upper tolerance (in `unit`) -> G = D + UT
+ * @param LT   Lower tolerance (in `unit`) -> K = D + LT
+ * @param unit "mm" | "inch"
  */
-export function calcSnapGauge(D: number, UT: number, LT: number): CalcResult {
-  const K    = r4(D + LT);
-  const G    = r4(D + UT);
-  const T_mm = r4(G - K);
-  const T_um = Math.round(T_mm * 1000);
+export function calcSnapGauge(D: number, UT: number, LT: number, unit: GaugeUnit = "mm"): CalcResult {
+  const factor = unit === "inch" ? INCH_TO_MM : 1;
+  const K_raw  = D + LT;
+  const G_raw  = D + UT;
+  const K_mm   = K_raw * factor;
+  const G_mm   = G_raw * factor;
+  const T_mm   = G_mm - K_mm;
+  const T_um   = Math.round(T_mm * 1000 * 100) / 100;
 
-  const entry   = lookupSnapGrade(D, T_um);
-  const Z1      = entry.Z1     / 1000;
-  const halfH1  = entry.halfH1 / 1000;
-  const Y1      = entry.Y1     / 1000;
-  const at      = entry.at     / 1000;
+  const entry  = lookupSnapGrade(G_mm, T_um);
+  const Z1     = entry.Z1     / 1000;
+  const halfH1 = entry.halfH1 / 1000;
+  const Y1     = entry.Y1     / 1000;
+  const at     = entry.at     / 1000;
 
-  const largeSize = D > 180;
-
-  // Go gauge  (≤180): (G - Z1) ± H1/2
-  // Go gauge  (>180): (G + Y1 - @) ± H1/2
-  const goBase   = largeSize ? r4(G + Y1 - at) : r4(G - Z1);
-  const goMax    = r4(goBase + halfH1);
-  const goMin    = r4(goBase - halfH1);
-  // Wear limit: G + Y1 (≤180); G + Y1 - @ (>180)
-  const wear     = largeSize ? r4(G + Y1 - at) : r4(G + Y1);
-
-  // No-Go gauge (≤180): K ± H1/2
-  // No-Go gauge (>180): (K + @) ± H1/2
-  const noGoBase = largeSize ? r4(K + at) : K;
-  const noGoMax  = r4(noGoBase + halfH1);
-  const noGoMin  = r4(noGoBase - halfH1);
+  // Matches original idlimit.js: Go = (G - Z1) ± H1/2, Wear = G + Y1 - @, NoGo = (K + @) ± H1/2
+  const goMax_mm   = G_mm - Z1 + halfH1;
+  const goMin_mm   = G_mm - Z1 - halfH1;
+  const wear_mm    = G_mm + Y1 - at;
+  const noGoMax_mm = K_mm + at + halfH1;
+  const noGoMin_mm = K_mm + at - halfH1;
 
   return {
     kind: "snap",
-    K, G, T_mm, T_um,
-    grade:       entry.grade,
-    Z1_um:       entry.Z1,
-    halfH1_um:   entry.halfH1,
-    halfHp_um:   entry.halfHp,
-    Y1_um:       entry.Y1,
-    at_um:       entry.at,
-    go:   { basicSize: G, specLimitMax: goMax,   specLimitMin: goMin,   wearLimit: wear },
-    noGo: { basicSize: K, specLimitMax: noGoMax, specLimitMin: noGoMin },
+    K: r4(K_raw), G: r4(G_raw), T_mm: r4(T_mm), T_um,
+    grade:      entry.grade,
+    Z1_um:      entry.Z1,
+    halfH1_um:  entry.halfH1,
+    halfHp_um:  entry.halfHp,
+    Y1_um:      entry.Y1,
+    at_um:      entry.at,
+    go:   { basicSize: r4(G_raw), specLimitMax: r4(goMax_mm / factor),   specLimitMin: r4(goMin_mm / factor),   wearLimit: r4(wear_mm / factor) },
+    noGo: { basicSize: r4(K_raw), specLimitMax: r4(noGoMax_mm / factor), specLimitMin: r4(noGoMin_mm / factor) },
   };
 }
 

@@ -16,17 +16,37 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
   },
 });
 
+/** Detects PostgREST missing-table / missing-column errors so UI can fall back gracefully prior to DDL execution. */
+export function isMissingSchemaError(err: any): boolean {
+  const code = String(err?.code || "");
+  const msg = String(err?.message || "").toLowerCase();
+  return (
+    code === "PGRST205" ||
+    code === "PGRST204" ||
+    code === "42P01" ||
+    code === "42703" ||
+    msg.includes("could not find the table") ||
+    msg.includes("could not find the") ||
+    msg.includes("does not exist")
+  );
+}
+
 // ─── 3NF Normalized Database Types ───────────────────────────────────────────
 
 export interface DbFirm {
   id: string;
   firm_name: string;
   address?: string;
+  contact?: string;
   phone?: string;
   email?: string;
+  gstin?: string;
   gst_no?: string;
   gst_type?: string;
   pan_no?: string;
+  cst_tin?: string;
+  sst_tin?: string;
+  ecc_no?: string;
   bank_name?: string;
   account_no?: string;
   ifsc_code?: string;
@@ -113,6 +133,12 @@ export interface DbThreadSpec {
   pitch_dia_max?: string;
   minor_dia_min?: string;
   minor_dia_max?: string;
+  go_wear_max?: string | number | null;
+  go_wear_min?: string | number | null;
+  go_wear_lmt?: string | number | null;
+  nogo_wear_max?: string | number | null;
+  nogo_wear_min?: string | number | null;
+  nogo_wear_lmt?: string | number | null;
   tolerance_class?: string;
   is_std?: string;
   remark?: string;
@@ -129,6 +155,12 @@ export interface DbTaperReading {
   large_end_dia?: string;
   gauge_length?: string;
   standoff?: string;
+  pitch_dia_max?: string | number | null;
+  pitch_dia_min?: string | number | null;
+  max_step?: string | number | null;
+  basic_step?: string | number | null;
+  min_step?: string | number | null;
+  total_length?: string | number | null;
   is_std?: string;
   remark?: string;
   created_at?: string;
@@ -544,4 +576,83 @@ export interface DbReceipt {
   // Relations & backward compatibility
   party?: string | DbParty;
   invoice?: DbInvoice;
+}
+
+export interface DbInwardItemParameter {
+  id: string;
+  inward_item_id: string;
+  parameter_name: string;
+  basic_size?: number | null;
+  spec_limit_max?: number | null;
+  spec_limit_min?: number | null;
+  wear_limit?: number | null;
+  unit?: string;
+  display_order?: number;
+}
+
+export interface DbProformaInvoice {
+  id: string;
+  pi_no: string;
+  inward_bill_id: string;
+  party_id: string;
+  pi_date: string;
+  calib_discount_pct?: number;
+  repair_discount_pct?: number;
+  pf_pct?: number;
+  courier_charge?: number;
+  gst_pct?: number;
+  net_amount?: number;
+  gross_amount?: number;
+}
+
+export interface DbCalibTypeAReading {
+  id: string;
+  job_id: string;
+  reading_no: number;
+  reading_val: number;
+  mean_val?: number;
+  std_dev_um?: number;
+  type_a_unc?: number;
+}
+
+export interface DbDispatchItem {
+  id: string;
+  dispatch_id: string;
+  inward_item_id: string;
+  calib_job_id?: string | null;
+  qty?: number;
+}
+
+export interface DbInvoiceItem {
+  id: string;
+  invoice_id: string;
+  inward_item_id?: string | null;
+  dispatch_id?: string | null;
+  gauge_name: string;
+  specification?: string;
+  identification?: string;
+  dc_no?: string;
+  hsn_code?: string;
+  qty: number;
+  calib_rate: number;
+  repair_rate: number;
+  line_total: number;
+}
+
+export interface DbDialTableStep {
+  id: string;
+  dial_table_id: string;
+  turn_no: number;
+  range_label?: string;
+  nominal_val: number;
+  is_reading_pt: boolean;
+  display_order: number;
+}
+
+export interface DbInstrumentRepairPart {
+  id: string;
+  repair_id: string;
+  part_desc: string;
+  rate: number;
+  make_or_other?: string;
 }

@@ -1,33 +1,57 @@
 import { motion } from "motion/react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Download } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 
-const MONTHS = ["April 2026", "March 2026", "February 2026"];
+interface GSTRow { invoiceNo: string; party: string; date: string; monthKey: string; taxable: number; cgst: number; sgst: number; igst: number; total: number; }
 
-interface GSTRow { invoiceNo: string; party: string; date: string; taxable: number; cgst: number; sgst: number; igst: number; total: number; }
+function formatMonthLabel(ym: string): string {
+  if (ym === "ALL") return "All Months";
+  const [y, m] = ym.split("-");
+  const d = new Date(Number(y), Number(m) - 1, 1);
+  if (isNaN(d.getTime())) return ym;
+  return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
 
 export default function GSTReportPage() {
-  const [month,   setMonth]   = useState(MONTHS[0]);
-  const [rows,    setRows]    = useState<GSTRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState<string | null>(null);
+  const [month,    setMonth]    = useState("ALL");
+  const [allRows,  setAllRows]  = useState<GSTRow[]>([]);
+  const [loading,  setLoading]  = useState(true);
+  const [error,    setError]    = useState<string | null>(null);
 
   useEffect(() => {
     const fetch = async () => {
       setLoading(true); setError(null);
-      const { data, error: err } = await supabase.from("invoices").select("*, parties(name)").order("invoice_date", { ascending: false });
+      const { data, error: err } = await supabase.from("invoices").select("*, parties(name, gst_type)").order("invoice_date", { ascending: false });
       if (err) { setError(err.message); }
       else {
-        setRows((data ?? []).map((r: any) => {
+        setAllRows((data ?? []).map((r: any) => {
           const taxable = Number(r.amount ?? 0);
-          return { invoiceNo: r.invoice_no ?? "", party: r.parties?.name ?? r.party ?? "", date: r.invoice_date ?? "", taxable, cgst: taxable * 0.09, sgst: taxable * 0.09, igst: 0, total: taxable * 1.18 };
+          const storedGst = r.gst_amount != null ? Number(r.gst_amount) : Number((taxable * 0.18).toFixed(2));
+          const isIgst = String(r.parties?.gst_type || "").toUpperCase() === "IGST";
+          const cgst = isIgst ? 0 : +(storedGst / 2).toFixed(2);
+          const sgst = isIgst ? 0 : +(storedGst / 2).toFixed(2);
+          const igst = isIgst ? +storedGst.toFixed(2) : 0;
+          const total = r.total != null ? Number(r.total) : +(taxable + storedGst).toFixed(2);
+          const dateStr = String(r.invoice_date ?? "").slice(0, 10);
+          const monthKey = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : "Other";
+          return { invoiceNo: r.invoice_no ?? "", party: r.parties?.name ?? r.party ?? "", date: dateStr, monthKey, taxable, cgst, sgst, igst, total };
         }));
       }
       setLoading(false);
     };
     fetch();
   }, []);
+
+  const monthOptions = useMemo(() => {
+    const keys = Array.from(new Set(allRows.map(r => r.monthKey).filter(Boolean))).sort().reverse();
+    return ["ALL", ...keys];
+  }, [allRows]);
+
+  const rows = useMemo(
+    () => (month === "ALL" ? allRows : allRows.filter(r => r.monthKey === month)),
+    [allRows, month]
+  );
 
   const totals = rows.reduce((acc, r) => ({ taxable: acc.taxable + r.taxable, cgst: acc.cgst + r.cgst, sgst: acc.sgst + r.sgst, igst: acc.igst + r.igst, total: acc.total + r.total }), { taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0 });
 
@@ -38,8 +62,8 @@ export default function GSTReportPage() {
       <div className="flex items-center justify-between">
         <div><h1 className="text-lg font-semibold text-text-primary">Sales GST Report</h1><p className="text-xs text-text-secondary mt-0.5">Monthly GST summary for filing — CGST / SGST / IGST breakup</p></div>
         <div className="flex items-center gap-2">
-          <select value={month} onChange={e => setMonth(e.target.value)} className="border border-gray-300 rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange">
-            {MONTHS.map(m => <option key={m}>{m}</option>)}
+          <select aria-label="Select GST month" value={month} onChange={e => setMonth(e.target.value)} className="border border-gray-300 rounded-md px-3 py-2 text-xs text-text-primary bg-white focus:outline-none focus:ring-1 focus:ring-brand-orange">
+            {monthOptions.map(m => <option key={m} value={m}>{formatMonthLabel(m)}</option>)}
           </select>
           <button
             onClick={() => {

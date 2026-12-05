@@ -4,6 +4,8 @@ import { Plus, Shield, UserCheck, Wrench } from "lucide-react";
 import { Role, useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import ComboSelect from "../../components/ComboSelect";
+import { isValidEmail } from "../../lib/validators";
+import { swalError, swalSuccess, swalToast, swalWarning } from "../../lib/sweetAlert";
 
 interface AppUser {
   id: string; name: string; email: string; role: Role;
@@ -26,7 +28,27 @@ export default function UserManagementPage() {
   const [showForm, setShowForm] = useState(false);
   const [name,     setName]     = useState("");
   const [email,    setEmail]    = useState("");
+  const [password, setPassword] = useState("");
   const [role,     setRole]     = useState<Role>(currentRole === "admin" ? "manager" : "staff");
+  const [notice,   setNotice]   = useState<string | null>(null);
+
+  const invokeManageUsers = async (payload: Record<string, unknown>) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error("Active session required");
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-users`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session.access_token}`,
+        "apikey": import.meta.env.VITE_SUPABASE_ANON_KEY ?? "",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json?.error || `HTTP ${res.status}`);
+    }
+  };
 
   const fetchUsers = async () => {
     setLoading(true); setError(null);
@@ -42,22 +64,68 @@ export default function UserManagementPage() {
   const assignableRoles: Role[] = currentRole === "admin" ? ["manager", "staff"] : ["staff"];
 
   const handleAdd = async () => {
-    if (!name || !email) return;
-    const { error: err } = await supabase.from("app_users").insert({ name, email, role, status: "active", created_by: currentRole });
-    if (err) { setError(err.message); return; }
-    setName(""); setEmail(""); setRole(currentRole === "admin" ? "manager" : "staff"); setShowForm(false); fetchUsers();
+    if (name.trim().length < 2) {
+      setError("Full name must be at least 2 characters.");
+      swalWarning("Validation Error", "Full name must be at least 2 characters.");
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setError("Please enter a valid email address.");
+      swalWarning("Invalid Email", "Please enter a valid email address.");
+      return;
+    }
+    if (password.trim().length < 6) {
+      setError("Initial password must be at least 6 characters.");
+      swalWarning("Weak Password", "Initial password must be at least 6 characters to provision login.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      await invokeManageUsers({ action: "create", name: name.trim(), email: email.trim(), password: password.trim(), role });
+      const msg = `User ${email.trim()} provisioned in Supabase Auth and app_users.`;
+      setNotice(msg);
+      swalSuccess("User Created", msg);
+    } catch (fnErr: any) {
+      const msg = String(fnErr?.message || "");
+      if (msg.includes("Failed to fetch") || msg.includes("404")) {
+        const { error: err } = await supabase.from("app_users").insert({ name: name.trim(), email: email.trim(), role, status: "active", created_by: currentRole });
+        if (err) { setError(err.message); swalError("Failed", err.message); return; }
+        const dirMsg = "Saved to app_users directory. Deploy `supabase/functions/manage-users` to auto-provision Supabase Auth login.";
+        setNotice(dirMsg);
+        swalSuccess("Directory Entry Saved", dirMsg);
+      } else {
+        setError(msg);
+        swalError("Provisioning Failed", msg);
+        return;
+      }
+    }
+    setName(""); setEmail(""); setPassword(""); setRole(currentRole === "admin" ? "manager" : "staff"); setShowForm(false); fetchUsers();
   };
 
   const toggleStatus = async (id: string, currentStatus: "active" | "inactive") => {
-    const { error: err } = await supabase.from("app_users").update({ status: currentStatus === "active" ? "inactive" : "active" }).eq("id", id);
-    if (err) { setError(err.message); return; }
+    const nextStatus = currentStatus === "active" ? "inactive" : "active";
+    setError(null);
+    try {
+      await invokeManageUsers({ action: "set_status", id, status: nextStatus });
+    } catch {
+      const { error: err } = await supabase.from("app_users").update({ status: nextStatus }).eq("id", id);
+      if (err) { setError(err.message); swalError("Error", err.message); return; }
+    }
+    swalToast(`Account marked ${nextStatus}`);
     fetchUsers();
   };
 
   const changeRole = async (id: string, newRole: Role) => {
     if (currentRole === "manager" && newRole !== "staff") return;
-    const { error: err } = await supabase.from("app_users").update({ role: newRole }).eq("id", id);
-    if (err) { setError(err.message); return; }
+    setError(null);
+    try {
+      await invokeManageUsers({ action: "set_role", id, role: newRole });
+    } catch {
+      const { error: err } = await supabase.from("app_users").update({ role: newRole }).eq("id", id);
+      if (err) { setError(err.message); swalError("Error", err.message); return; }
+    }
+    swalToast(`Role updated to ${newRole}`);
     fetchUsers();
   };
 
@@ -85,6 +153,7 @@ export default function UserManagementPage() {
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2.5">{error}</div>}
+      {notice && <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-3 py-2.5">{notice}</div>}
 
       <div className={`grid grid-cols-1 gap-4 ${currentRole === "admin" ? "sm:grid-cols-3" : "sm:grid-cols-1 max-w-sm"}`}>
         {(Object.entries(ROLE_CONFIG) as [Role, typeof ROLE_CONFIG[Role]][]).filter(([key]) => currentRole === "admin" || key === "staff").map(([key, cfg]) => {
@@ -108,10 +177,11 @@ export default function UserManagementPage() {
       {showForm && (
         <div className="bg-white rounded-xl border border-border shadow-sm">
           <div className="px-5 py-4 border-b border-border text-sm font-semibold text-text-primary">{currentRole === "admin" ? "New User" : "New Staff Member"}</div>
-          <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><label className={labelCls}>Full Name</label><input value={name} onChange={e => setName(e.target.value)} className={inputCls} placeholder="Full name" /></div>
-            <div><label className={labelCls}>Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} placeholder="user@vikramaditya.com" /></div>
-            <div><label className={labelCls}>Role</label>
+          <div className="p-5 grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div><label htmlFor="u-name" className={labelCls}>Full Name</label><input id="u-name" value={name} onChange={e => setName(e.target.value)} className={inputCls} placeholder="Full name" /></div>
+            <div><label htmlFor="u-email" className={labelCls}>Email</label><input id="u-email" type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} placeholder="user@vikramaditya.com" /></div>
+            <div><label htmlFor="u-pass" className={labelCls}>Initial Password</label><input id="u-pass" type="password" value={password} onChange={e => setPassword(e.target.value)} className={inputCls} placeholder="Min 6 characters" /></div>
+            <div><label htmlFor="u-role" className={labelCls}>Role</label>
               <ComboSelect
                 value={role.charAt(0).toUpperCase() + role.slice(1)}
                 onChange={v => setRole(v.toLowerCase() as Role)}

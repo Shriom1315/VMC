@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   const gmailUser = env.GMAIL_USER || process.env.GMAIL_USER;
   const gmailPass = env.GMAIL_APP_PASSWORD || process.env.GMAIL_APP_PASSWORD;
+  const supabaseUrl = env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
   return {
     plugins: [
@@ -33,7 +35,26 @@ export default defineConfig(({ mode }) => {
             req.on('end', async () => {
               try {
                 const body = JSON.parse(bodyStr);
-                const { to, subject, html, attachments } = body;
+                const { to, subject, html, attachments, isContactInquiry } = body;
+
+                if (!isContactInquiry) {
+                  const authHeader = req.headers['authorization'];
+                  if (!authHeader || !authHeader.startsWith('Bearer ') || !supabaseUrl || !supabaseAnonKey) {
+                    res.statusCode = 401;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Authentication required to dispatch client emails' }));
+                    return;
+                  }
+                  const authRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+                    headers: { Authorization: authHeader, apikey: supabaseAnonKey },
+                  });
+                  if (!authRes.ok) {
+                    res.statusCode = 401;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Invalid or expired authentication token' }));
+                    return;
+                  }
+                }
 
                 if (!to || !subject || !html) {
                   res.statusCode = 400;
@@ -59,9 +80,11 @@ export default defineConfig(({ mode }) => {
                   },
                 });
 
+                const targetRecipient = isContactInquiry ? gmailUser : to;
+
                 const mailOptions: any = {
                   from: `"Vikramaditya Metrology" <${gmailUser}>`,
-                  to,
+                  to: targetRecipient,
                   subject,
                   html,
                 };

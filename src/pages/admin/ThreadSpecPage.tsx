@@ -4,6 +4,7 @@ import { Table as TableIcon, Search, AlertCircle, CheckCircle2, Plus, X } from "
 import { supabase } from "../../lib/supabase";
 import CustomSelect from "../../components/CustomSelect";
 import ExportToolbar, { ColumnDef } from "../../components/ExportToolbar";
+import { swalConfirmDelete, swalToast } from "../../lib/sweetAlert";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -98,12 +99,12 @@ export default function ThreadSpecPage() {
           sysId,
           gaugeType: r.gauge_type || "Thread Ring Gauge",
           stdSpeci: r.designation || "-",
-          goWearMax: r.major_dia_max || "0",
-          goWearMin: r.major_dia_min || "0",
-          goWear: r.pitch_dia_max || "0",
-          nogoWearMax: r.pitch_dia_min || "0",
-          nogoWearMin: r.minor_dia_min || "0",
-          nogoWear: r.minor_dia_max || "0",
+          goWearMax: String(r.go_wear_max ?? r.major_dia_max ?? "0"),
+          goWearMin: String(r.go_wear_min ?? r.major_dia_min ?? "0"),
+          goWear: String(r.go_wear_lmt ?? r.pitch_dia_max ?? "0"),
+          nogoWearMax: String(r.nogo_wear_max ?? r.pitch_dia_min ?? "0"),
+          nogoWearMin: String(r.nogo_wear_min ?? r.minor_dia_min ?? "0"),
+          nogoWear: String(r.nogo_wear_lmt ?? r.minor_dia_max ?? "0"),
           created_at: r.created_at,
         };
       });
@@ -157,7 +158,7 @@ export default function ThreadSpecPage() {
   // ── Save New ─────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     try {
-      const payload = {
+      const basePayload = {
         gauge_type: gaugeType,
         designation: stdSpeci.trim() || "-",
         major_dia_max: goWearMax.trim() || "0",
@@ -166,10 +167,21 @@ export default function ThreadSpecPage() {
         pitch_dia_min: nogoWearMax.trim() || "0",
         minor_dia_min: nogoWearMin.trim() || "0",
         minor_dia_max: nogoWear.trim() || "0",
-        is_std: String(Math.floor(100 + Math.random() * 900)),
+      };
+      const extPayload = {
+        ...basePayload,
+        go_wear_max: parseFloat(goWearMax) || 0,
+        go_wear_min: parseFloat(goWearMin) || 0,
+        go_wear_lmt: parseFloat(goWear) || 0,
+        nogo_wear_max: parseFloat(nogoWearMax) || 0,
+        nogo_wear_min: parseFloat(nogoWearMin) || 0,
+        nogo_wear_lmt: parseFloat(nogoWear) || 0,
       };
 
-      const { error } = await supabase.from("thread_specs").insert([payload]);
+      let { error } = await supabase.from("thread_specs").insert([extPayload]);
+      if (error) {
+        ({ error } = await supabase.from("thread_specs").insert([basePayload]));
+      }
       if (error) throw error;
 
       showNotification("success", "Thread specification saved successfully!");
@@ -187,7 +199,7 @@ export default function ThreadSpecPage() {
     if (!editingId) return;
 
     try {
-      const payload = {
+      const basePayload = {
         gauge_type: gaugeType,
         designation: stdSpeci.trim() || "-",
         major_dia_max: goWearMax.trim() || "0",
@@ -197,12 +209,20 @@ export default function ThreadSpecPage() {
         minor_dia_min: nogoWearMin.trim() || "0",
         minor_dia_max: nogoWear.trim() || "0",
       };
+      const extPayload = {
+        ...basePayload,
+        go_wear_max: parseFloat(goWearMax) || 0,
+        go_wear_min: parseFloat(goWearMin) || 0,
+        go_wear_lmt: parseFloat(goWear) || 0,
+        nogo_wear_max: parseFloat(nogoWearMax) || 0,
+        nogo_wear_min: parseFloat(nogoWearMin) || 0,
+        nogo_wear_lmt: parseFloat(nogoWear) || 0,
+      };
 
-      const { error } = await supabase
-        .from("thread_specs")
-        .update(payload)
-        .eq("id", editingId);
-
+      let { error } = await supabase.from("thread_specs").update(extPayload).eq("id", editingId);
+      if (error) {
+        ({ error } = await supabase.from("thread_specs").update(basePayload).eq("id", editingId));
+      }
       if (error) throw error;
 
       showNotification("success", "Thread specification updated successfully!");
@@ -212,6 +232,20 @@ export default function ThreadSpecPage() {
     } catch (err: any) {
       console.error("Error updating thread spec:", err);
       showNotification("error", err.message || "Failed to update specification.");
+    }
+  };
+
+  const handleDelete = async (rec: ThreadSpecRecord) => {
+    if (!(await swalConfirmDelete(`Thread spec "${rec.stdSpeci}"`))) return;
+    try {
+      const { error } = await supabase.from("thread_specs").delete().eq("id", rec.id);
+      if (error) throw error;
+      swalToast(`Thread spec "${rec.stdSpeci}" deleted`, "info");
+      showNotification("success", `Thread spec "${rec.stdSpeci}" deleted.`);
+      if (editingId === rec.id) { resetForm(); setFormMode(null); }
+      fetchRecords();
+    } catch (err: any) {
+      showNotification("error", err.message || "Failed to delete specification.");
     }
   };
 
@@ -667,13 +701,22 @@ export default function ThreadSpecPage() {
                       </td>
                     )}
                     <td className="px-3 py-2.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(r)}
-                        className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3.5 rounded shadow-sm transition-colors cursor-pointer"
-                      >
-                        Edit
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(r)}
+                          className="bg-[#e85d04] hover:bg-[#c74e03] text-white text-xs font-semibold py-1 px-3 rounded shadow-sm transition-colors cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r)}
+                          className="border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold py-1 px-2.5 rounded transition-colors cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
