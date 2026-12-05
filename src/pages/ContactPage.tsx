@@ -193,42 +193,53 @@ export default function ContactPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Your Name <span className="text-red-500">*</span></label>
+                  <label htmlFor="contact-name" className={labelCls}>Your Name <span className="text-red-500">*</span></label>
                   <input
+                    id="contact-name"
+                    name="name"
                     value={name}
                     onChange={e => setName(e.target.value)}
                     className={inputCls}
                     placeholder="Full name"
                     required
+                    autoComplete="name"
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Email Address <span className="text-red-500">*</span></label>
+                  <label htmlFor="contact-email" className={labelCls}>Email Address <span className="text-red-500">*</span></label>
                   <input
+                    id="contact-email"
+                    name="email"
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     className={inputCls}
                     placeholder="you@example.com"
                     required
+                    autoComplete="email"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Phone Number</label>
+                  <label htmlFor="contact-phone" className={labelCls}>Phone Number</label>
                   <input
+                    id="contact-phone"
+                    name="phone"
                     type="tel"
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
                     className={inputCls}
                     placeholder="+91 9876543210"
+                    autoComplete="tel"
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Subject <span className="text-red-500">*</span></label>
+                  <label htmlFor="contact-subject" className={labelCls}>Subject <span className="text-red-500">*</span></label>
                   <input
+                    id="contact-subject"
+                    name="subject"
                     value={subject}
                     onChange={e => setSubject(e.target.value)}
                     className={inputCls}
@@ -239,8 +250,10 @@ export default function ContactPage() {
               </div>
 
               <div>
-                <label className={labelCls}>Message <span className="text-red-500">*</span></label>
+                <label htmlFor="contact-message" className={labelCls}>Message <span className="text-red-500">*</span></label>
                 <textarea
+                  id="contact-message"
+                  name="message"
                   value={message}
                   onChange={e => setMessage(e.target.value)}
                   rows={5}

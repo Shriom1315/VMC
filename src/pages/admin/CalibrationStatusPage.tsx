@@ -25,6 +25,7 @@ import ComboSelect from "../../components/ComboSelect";
 import CustomSelect from "../../components/CustomSelect";
 import CalibDatasheet from "./calib/CalibDatasheet";
 import CalibCertificate from "./calib/CalibCertificate";
+import { calcPlugGauge, calcSnapGauge, fmt4 } from "../inward/toleranceCalc";
 import { swalError, swalInfo, swalSuccess, swalWarning } from "../../lib/sweetAlert";
 import { isDateRangeValid } from "../../lib/validators";
 
@@ -287,7 +288,7 @@ export function buildCalibCertPdfDoc(job: CalibJob) {
 
 export default function CalibrationStatusPage() {
   const { user } = useAuth();
-  const today = new Date().toISOString().split("T")[0];
+  const today = new Date().toLocaleDateString("en-CA");
 
   // Search parameters for browser history navigation synchronization
   const [searchParams, setSearchParams] = useSearchParams();
@@ -678,7 +679,21 @@ export default function CalibrationStatusPage() {
           size: r.size || "",
           upperTolerance: r.upper_tolerance || "",
           lowerTolerance: r.lower_tolerance || "",
-          parameters: inwardParamsByItem[r.id] ?? [],
+          parameters: inwardParamsByItem[r.id]?.length
+            ? inwardParamsByItem[r.id]
+            : (() => {
+                const D = parseFloat(r.size || "");
+                const UT = parseFloat(r.upper_tolerance || "");
+                const LT = parseFloat(r.lower_tolerance || "");
+                if (isNaN(D) || isNaN(UT) || isNaN(LT)) return [];
+                const u = String(r.unit || "").toLowerCase() === "inch" ? "inch" : "mm";
+                const isSnap = ["ID Limit Gauge", "Fixed Snap Gauge", "Snap Gauge", "Go,No-go Ring gauge", "Plain Ring Gauge", "RING GAUGE (GO/NOGO)", "Width Gauge (Snap Type)", "FLUSH PIN GAUGE (SNAP TYPE)"].includes(r.gauge_type || "");
+                const res = isSnap ? calcSnapGauge(D, UT, LT, u) : calcPlugGauge(D, UT, LT, u);
+                return [
+                  { parameter: "Go", basicSize: Number(fmt4(res.go.basicSize)), specLimitMax: Number(fmt4(res.go.specLimitMax)), specLimitMin: Number(fmt4(res.go.specLimitMin)), wearLimit: Number(fmt4(res.go.wearLimit)) },
+                  { parameter: "No Go", basicSize: Number(fmt4(res.noGo.basicSize)), specLimitMax: Number(fmt4(res.noGo.specLimitMax)), specLimitMin: Number(fmt4(res.noGo.specLimitMin)), wearLimit: null },
+                ];
+              })(),
           status: existingJob ? "generated" : "pending",
           certNo: existingJob?.cert_no,
           createdAt: r.created_at ?? "",
@@ -714,20 +729,21 @@ export default function CalibrationStatusPage() {
       return false;
     }
 
-    // 4. Lab ID Filter
-    if (activeFilter.labId && activeFilter.labId.trim()) {
-      if (!row.labId.toLowerCase().includes(activeFilter.labId.trim().toLowerCase())) {
+    // 4. Lab ID Filter (exact/partial Lab ID lookup should not be hidden by default today date range)
+    const hasLabFilter = Boolean(activeFilter.labId && activeFilter.labId.trim());
+    if (hasLabFilter) {
+      if (!row.labId.toLowerCase().includes(activeFilter.labId!.trim().toLowerCase())) {
         return false;
       }
-    }
-
-    // 5. Date Filter (using inwardDate or createdAt)
-    const rowDate = row.inwardDate || row.createdAt.slice(0, 10);
-    if (activeFilter.from && rowDate && rowDate < activeFilter.from) {
-      return false;
-    }
-    if (activeFilter.to && rowDate && rowDate > activeFilter.to) {
-      return false;
+    } else {
+      // 5. Date Filter (only applied when not doing a targeted Lab ID lookup)
+      const rowDate = row.inwardDate || row.createdAt.slice(0, 10);
+      if (activeFilter.from && rowDate && rowDate < activeFilter.from) {
+        return false;
+      }
+      if (activeFilter.to && rowDate && rowDate > activeFilter.to) {
+        return false;
+      }
     }
 
     // 6. Free text search
@@ -2279,12 +2295,20 @@ export default function CalibrationStatusPage() {
                 <input
                   value={newLabId}
                   onChange={e => setNewLabId(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      setFilterMode("new");
+                      setActiveFilter({ mode: "new", company: newCompany, gauge: newGauge, from: newFrom, to: newTo, labId: newLabId });
+                      setPage(1);
+                    }
+                  }}
                   placeholder="Enter LAB ID"
                   className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#e85d04]"
                 />
               </div>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -2302,6 +2326,18 @@ export default function CalibrationStatusPage() {
                 className="bg-[#e85d04] hover:bg-[#c74e03] text-white font-semibold text-xs px-6 py-2 rounded transition-colors shadow-sm"
               >
                 View
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCompany("ALL"); setNewGauge("ALL"); setNewLabId("");
+                  setFilterMode("new");
+                  setActiveFilter({ mode: "new", company: "ALL", gauge: "ALL" });
+                  setPage(1);
+                }}
+                className="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium text-xs px-4 py-2 rounded transition-colors"
+              >
+                Show All Pending
               </button>
             </div>
           </div>

@@ -86,10 +86,12 @@ export default function LoginPage() {
 
         {/* Form card */}
         <div className="bg-white rounded-xl border border-border shadow-sm p-6">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             <div>
-              <label className={labelCls}>Email address</label>
+              <label htmlFor="login-email" className={labelCls}>Email address</label>
               <input
+                id="login-email"
+                name="email"
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
@@ -102,9 +104,11 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className={labelCls}>Password</label>
+              <label htmlFor="login-password" className={labelCls}>Password</label>
               <div className="relative">
                 <input
+                  id="login-password"
+                  name="password"
                   type={showPw ? "text" : "password"}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
